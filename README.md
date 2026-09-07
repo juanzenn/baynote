@@ -19,3 +19,5 @@ To publish the backlog as GitHub issues (needs `issues:write` on this repo):
 python3 scripts/create-github-issues.py --dry-run
 python3 scripts/create-github-issues.py
 ```
+
+After this is on `main`, you can also run **Actions → Import MVP issues**.

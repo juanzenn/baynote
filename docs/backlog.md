@@ -9,7 +9,7 @@ python3 scripts/create-github-issues.py --dry-run
 python3 scripts/create-github-issues.py
 ```
 
-The cloud agent token cannot create issues on this repo (GitHub returns 403 for `POST /issues`).
+The cloud agent token cannot create issues on this repo (GitHub returns 403 for `POST /issues`). After this lands on `main`, run **Actions → Import MVP issues**, or the command above.
 
 ## Priority
 
