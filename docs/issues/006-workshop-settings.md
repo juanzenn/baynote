@@ -16,13 +16,13 @@ As a mechanic, I want to name my workshop, set a parts markup, set my default ho
 
 ## Acceptance criteria
 
-- [ ] Settings page fields: workshop name, parts markup (%), default labor $/hour, change password
+- [ ] Settings page (`Ajustes`) fields in Spanish: nombre del taller, recargo de repuestos (%), tarifa por hora, cambiar contraseña
 - [ ] Markup stored as integer basis points; UI shows percent
 - [ ] Labor rate stored as integer cents; UI shows dollars
-- [ ] No currency or km/miles switcher
+- [ ] No currency, km/miles, or language switcher
 - [ ] Password change via Supabase `updateUser`
 - [ ] Zod + React Hook Form; server action re-validates
-- [ ] Sign out control lives here (or is linked from here)
+- [ ] Sign out (`Cerrar sesión`) lives here (or is linked from here)
 
 ## Technical notes
 
@@ -32,4 +32,4 @@ Defaults: empty/placeholder name, `0` bps markup, a sensible labor default (e.g.
 
 ## Out of scope
 
-Taxes, discounts, multiple locations, staff, locale switchers.
+Taxes, discounts, multiple locations, staff, locale or language switchers.

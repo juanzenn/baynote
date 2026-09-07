@@ -16,8 +16,8 @@ As a mechanic, I want to create an account with email and password and only see 
 
 ## Acceptance criteria
 
-- [ ] Sign-up page: email, password, confirm password
-- [ ] Sign-in page: email, password
+- [ ] Sign-up page in Spanish: email, contraseña, confirmar contraseña (`Crear cuenta`)
+- [ ] Sign-in page in Spanish: email, contraseña (`Iniciar sesión`)
 - [ ] No magic-link UI or copy
 - [ ] On sign-up, create a `profiles` row for the auth user
 - [ ] Unauthenticated users cannot open dashboard / customers / vehicles / settings

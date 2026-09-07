@@ -19,11 +19,12 @@ As a mechanic, I want to add one or more vehicles to a customer with make, model
 - [ ] Add vehicle from the customer page
 - [ ] Edit vehicle
 - [ ] Required: make, model, year (1950–current year + 1), current km (≥ 0 integer)
-- [ ] Optional: registration/plate, VIN, color, fuel type, transmission, nickname, notes
+- [ ] Optional: placa, VIN, color, fuel type, transmission, nickname, notes
 - [ ] Cover photo field is **not** required here (M2)
-- [ ] km labeled as km, not miles; dates `DD/MM/YYYY` if any date is shown
-- [ ] Registration and VIN unique per user when provided
-- [ ] Vehicle list exists (global Vehicles nav + on customer)
+- [ ] km labeled as km / Kilometraje, not miles; dates `DD/MM/YYYY` if any date is shown
+- [ ] Placa and VIN unique per user when provided
+- [ ] Vehicle list exists (global Vehículos nav + on customer)
+- [ ] Field labels are Spanish (glossary in the spec)
 - [ ] No transfer-to-another-customer action
 - [ ] No search UI
 

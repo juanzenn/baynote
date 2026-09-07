@@ -22,6 +22,7 @@ As a mechanic, I want to add labor time and rate on a job and see the line total
 - [ ] Rate stored as integer cents; line total `round_half_up(minutes × rate_cents / 60)`
 - [ ] **No technician field**
 - [ ] Duration cannot be negative
+- [ ] Section labeled **Mano de obra**
 
 ## Out of scope
 

@@ -16,13 +16,13 @@ As a mechanic, I want a home screen with counts, upcoming service, recent comple
 
 ## Acceptance criteria
 
-- [ ] Cards: total customers (active), total vehicles (active), this month’s **completed** records, upcoming service count
+- [ ] Cards: total customers (active), total vehicles (active), this month’s **completed** records, upcoming service count — Spanish labels (`Clientes`, `Vehículos`, `Trabajos este mes`, `Próximo servicio`)
 - [ ] Recent activity list (completed jobs): title, vehicle, customer, date, total
-- [ ] Quick action: add customer
-- [ ] Quick action: add maintenance record
+- [ ] Quick action: add customer (`Agregar cliente`)
+- [ ] Quick action: add maintenance record (`Agregar trabajo`)
 - [ ] Uses the same upcoming helper as vehicle detail
 - [ ] Empty workshop still looks intentional (zeros + empty recent list)
-- [ ] Nav Dashboard item routes here
+- [ ] Nav **Inicio** item routes here
 
 ## Out of scope
 

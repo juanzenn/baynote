@@ -24,6 +24,7 @@ As a developer, I want Playwright to sign in, create a customer, add two cars, l
 - [ ] Flow: complete the job; vehicle timeline shows it; vehicle km updates if higher
 - [ ] Flow: archive customer; history still reachable via archived toggle
 - [ ] No tests for search or in-app contact
+- [ ] Visible UI copy asserted in Spanish (e.g. Clientes, Agregar trabajo), not English
 
 ## Technical notes
 

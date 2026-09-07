@@ -16,7 +16,7 @@ As a mechanic, I want each job to show parts subtotal, labor subtotal, and total
 
 ## Acceptance criteria
 
-- [ ] Record summary shows parts subtotal, labor subtotal, total
+- [ ] Record summary shows parts subtotal, labor subtotal, total (`Repuestos`, `Mano de obra`, `Total`)
 - [ ] Totals recompute when lines or Settings markup change
 - [ ] No discount line, no tax line
 - [ ] Customer historical spend and vehicle total cost sum **completed** records only

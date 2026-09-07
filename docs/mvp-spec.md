@@ -24,7 +24,7 @@ The first real user is a mechanic in Venezuela. The repo is also a portfolio pie
 | Currency | USD only. Store as integer cents. |
 | Distance | Kilometers only. Integer, never negative. |
 | Dates | Date-only. Display `DD/MM/YYYY`. |
-| UI language | English for MVP. Spanish is post-MVP. |
+| UI language | Spanish (Venezuela) for all mechanic-facing copy. No language switcher. English UI is post-MVP. |
 | Dark mode | Out of MVP. |
 | Package manager | npm. |
 | Backend | Real Supabase (Auth, Postgres, Storage, RLS). No mock auth. |
@@ -65,6 +65,7 @@ Customer-facing notes may still be stored as “what I would show the owner late
 - Discount and tax lines
 - Audit log of edits
 - Hard delete of historical records
+- English UI or a language switcher
 
 ## Information architecture
 
@@ -82,14 +83,48 @@ A vehicle may also have one optional cover photo (not a maintenance photo).
 ### Navigation
 
 ```text
-Dashboard
-Customers
-Vehicles
-Add maintenance record
-Settings
+Inicio
+Clientes
+Vehículos
+Agregar trabajo
+Ajustes
 ```
 
-Dashboard ships last.
+(`Inicio` is the dashboard and ships last.)
+
+## Language and copy
+
+Every mechanic-facing string is Spanish. Code, GitHub issues, and this spec stay in English so the portfolio repo is readable.
+
+- `<html lang="es">`
+- Address the user as **tú**, not vos and not usted-in-every-sentence
+- No i18n framework and no English message catalog in MVP. A single Spanish copy module is fine so strings are not hardcoded in twenty files.
+- Auth emails that Supabase sends may stay in English unless the project’s email templates are customized; customize them to Spanish if it is low-effort
+
+Use these labels unless a screen needs shorter type:
+
+| Concept | UI copy |
+|---|---|
+| Dashboard | Inicio |
+| Customers | Clientes |
+| Vehicle | Vehículo |
+| Add maintenance record | Agregar trabajo |
+| Settings | Ajustes |
+| Workshop | Taller |
+| Registration / plate | Placa |
+| Odometer | Kilometraje |
+| Parts | Repuestos |
+| Labor | Mano de obra |
+| Parts markup | Recargo de repuestos |
+| Hourly labor rate | Tarifa por hora |
+| Next service | Próximo servicio |
+| Archive | Archivar |
+| Draft | Borrador |
+| In progress | En curso |
+| Completed | Completado |
+| Cancelled | Cancelado |
+| Before / during / after / general | Antes / Durante / Después / General |
+| Sign in / sign up / sign out | Iniciar sesión / Crear cuenta / Cerrar sesión |
 
 ## Locale and money
 

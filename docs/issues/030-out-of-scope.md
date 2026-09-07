@@ -30,7 +30,7 @@ As a maintainer, I want a single issue that records what we explicitly refused i
 - Dark mode
 - Multiple currencies or km/miles switcher
 - Audit log
-- Spanish UI (English first)
+- English UI or a language switcher (Spanish is the product language)
 - Domain/DNS (later: `baynote.juanalvarez.dev`)
 
 ## Acceptance criteria

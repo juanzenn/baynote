@@ -18,7 +18,7 @@ As a mechanic, I want to attach before-and-after photos to a job (and during/gen
 
 - [ ] On a draft or in-progress record, add one or more photos
 - [ ] Each photo has type: before, during, after, general
-- [ ] UI emphasizes Before and After groups; during/general still available
+- [ ] UI groups labeled Antes / Durante / Después / General; emphasize Antes and Después
 - [ ] Optional caption
 - [ ] Client pipeline (HEIC, compress, preview) is required
 - [ ] Signed upload (or equivalent) to Supabase Storage, then a `photos` row

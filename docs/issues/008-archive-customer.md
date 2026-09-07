@@ -16,12 +16,12 @@ As a mechanic, I want to archive a customer I no longer work with without losing
 
 ## Acceptance criteria
 
-- [ ] Archive action on customer detail (confirm dialog)
+- [ ] Archive action on customer detail (confirm dialog, **Archivar**)
 - [ ] Archived customers are hidden from the default customers list
-- [ ] There is a way to view archived customers (filter or toggle — not search)
+- [ ] There is a way to view archived customers (filter or toggle — not search; e.g. **Ver archivados**)
 - [ ] Archived customer stays linked to vehicles and records
 - [ ] No hard-delete control
-- [ ] Unarchive is allowed
+- [ ] Unarchive is allowed (**Restaurar** or equivalent)
 
 ## Out of scope
 

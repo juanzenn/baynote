@@ -2,6 +2,8 @@
 
 Workshop maintenance logger for independent mechanics. A digital notebook: customers, vehicles, jobs, parts vs labor, and before/after photos.
 
+The product UI is **Spanish** (Venezuela). This repo’s docs stay in English.
+
 MVP spec: [`docs/mvp-spec.md`](./docs/mvp-spec.md)  
 Issue backlog: [`docs/backlog.md`](./docs/backlog.md)
 

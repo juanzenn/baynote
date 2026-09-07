@@ -35,6 +35,7 @@ Do **not** install pnpm-only tooling. Use `npm`.
 - [ ] Path aliases (`@/`) work
 - [ ] README has run instructions (`npm install`, `npm run dev`)
 - [ ] No Pages Router
+- [ ] Root layout can set `<html lang="es">` (copy lands in the app-shell issue)
 
 ## Technical notes
 

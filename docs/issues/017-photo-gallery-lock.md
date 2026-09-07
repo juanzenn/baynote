@@ -16,7 +16,7 @@ As a mechanic, I want to review photos in a gallery on the job, remove mistakes 
 
 ## Acceptance criteria
 
-- [ ] Gallery on the record, grouped by type
+- [ ] Gallery on the record, grouped by type (Antes / Durante / Después / General)
 - [ ] Thumbnails; tap/click for a larger view
 - [ ] Draft + in progress: add and remove photos (remove deletes storage object + row)
 - [ ] Completed + cancelled: photos are read-only (no add, no remove)

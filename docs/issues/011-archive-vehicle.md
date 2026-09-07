@@ -16,10 +16,10 @@ As a mechanic, I want to archive a vehicle that left the workshop without erasin
 
 ## Acceptance criteria
 
-- [ ] Archive with confirmation
+- [ ] Archive with confirmation (**Archivar**)
 - [ ] Hidden from default vehicle lists; toggle/filter to see archived
 - [ ] Still attached to the customer and to maintenance records
-- [ ] Unarchive allowed
+- [ ] Unarchive allowed (**Restaurar**)
 - [ ] No hard delete
 - [ ] No transfer
 

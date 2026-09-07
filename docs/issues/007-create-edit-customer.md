@@ -16,15 +16,15 @@ As a mechanic, I want to add a customer with their name and at least a phone num
 
 ## Acceptance criteria
 
-- [ ] Customers list (active customers; newest first is fine)
-- [ ] Add customer form
-- [ ] Edit customer form
-- [ ] Required: full name
+- [ ] Customers list (`Clientes`; active customers; newest first is fine)
+- [ ] Add customer form in Spanish (`Agregar cliente`)
+- [ ] Edit customer form in Spanish
+- [ ] Required: full name (`Nombre`)
 - [ ] Required: at least one of phone **or** email (both allowed)
 - [ ] Optional: the other contact field, address, notes, preferred contact method (`phone` | `email` | `either`)
 - [ ] Status defaults to `active`
 - [ ] Customer is scoped to the signed-in user (RLS + app)
-- [ ] Validation errors are inline; cannot save name-only
+- [ ] Validation errors are inline Spanish; cannot save name-only
 - [ ] No search UI
 
 ## Technical notes

@@ -16,6 +16,7 @@ As a mechanic on a phone, I want the app to load, fail, and sit empty without fe
 
 ## Acceptance criteria
 
+- [ ] Empty, loading, and error copy is Spanish
 - [ ] Empty states for customers, vehicles, records, photos, dashboard
 - [ ] Loading states on list and detail fetches
 - [ ] Form and upload errors are visible and recoverable
