@@ -1,0 +1,154 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
+
+import { DiscardDraftButton } from "@/components/discard-draft-button";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { copy } from "@/lib/copy";
+import { getMaintenanceRecord } from "@/lib/maintenance";
+import { routes } from "@/lib/routes";
+import { formatDateDisplay } from "@/lib/validations/maintenance";
+
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const record = await getMaintenanceRecord(id);
+  return {
+    title: record?.title ?? copy.maintenance.detail,
+  };
+}
+
+export default async function TrabajoDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const record = await getMaintenanceRecord(id);
+
+  if (!record) {
+    notFound();
+  }
+
+  return (
+    <div className="mx-auto grid max-w-3xl gap-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="grid gap-2">
+          <Button asChild variant="ghost" className="h-9 w-fit px-0 text-muted-foreground">
+            <Link href={routes.vehicle(record.vehicleId)}>
+              {copy.maintenance.backToVehicle}
+            </Link>
+          </Button>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-3xl font-medium">{record.title}</h1>
+            <Badge variant="outline">
+              {copy.maintenance.statusOptions[record.status]}
+            </Badge>
+          </div>
+          {record.vehicleLabel ? (
+            <p className="text-muted-foreground">{record.vehicleLabel}</p>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {record.status === "draft" ? (
+            <DiscardDraftButton recordId={record.id} />
+          ) : null}
+          <Button asChild variant="outline" className="h-10">
+            <Link href={routes.workEdit(record.id)}>{copy.common.edit}</Link>
+          </Button>
+        </div>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{copy.maintenance.detail}</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-4 text-sm">
+          <DetailRow
+            label={copy.maintenance.date}
+            value={formatDateDisplay(record.date)}
+          />
+          <DetailRow
+            label={copy.maintenance.km}
+            value={
+              <span className="numeric">
+                {record.km.toLocaleString("es-VE")} km
+              </span>
+            }
+          />
+          <div className="grid gap-1">
+            <p className="text-muted-foreground">
+              {copy.maintenance.description}
+            </p>
+            <p className="whitespace-pre-wrap">{record.description}</p>
+          </div>
+          {record.internalNotes ? (
+            <div className="grid gap-1">
+              <p className="text-muted-foreground">
+                {copy.maintenance.internalNotes}
+              </p>
+              <p className="whitespace-pre-wrap">{record.internalNotes}</p>
+            </div>
+          ) : null}
+          {record.ownerNotes ? (
+            <div className="grid gap-1">
+              <p className="text-muted-foreground">
+                {copy.maintenance.ownerNotes}
+              </p>
+              <p className="whitespace-pre-wrap">{record.ownerNotes}</p>
+            </div>
+          ) : null}
+          <DetailRow
+            label={copy.maintenance.nextServiceDate}
+            value={
+              record.nextServiceDate
+                ? formatDateDisplay(record.nextServiceDate)
+                : null
+            }
+          />
+          <DetailRow
+            label={copy.maintenance.nextServiceKm}
+            value={
+              record.nextServiceKm != null ? (
+                <span className="numeric">
+                  {record.nextServiceKm.toLocaleString("es-VE")} km
+                </span>
+              ) : null
+            }
+          />
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function DetailRow({
+  label,
+  value,
+}: {
+  label: string;
+  value: ReactNode;
+}) {
+  if (value == null || value === "") {
+    return null;
+  }
+
+  return (
+    <div className="grid gap-1 sm:grid-cols-[10rem_1fr] sm:gap-4">
+      <p className="text-muted-foreground">{label}</p>
+      <div>{value}</div>
+    </div>
+  );
+}

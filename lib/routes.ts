@@ -13,6 +13,8 @@ export const routes = {
   vehicle: (id: string) => `/vehiculos/${id}` as const,
   vehicleEdit: (id: string) => `/vehiculos/${id}/editar` as const,
   addWork: "/agregar-trabajo",
+  work: (id: string) => `/trabajos/${id}` as const,
+  workEdit: (id: string) => `/trabajos/${id}/editar` as const,
   settings: "/ajustes",
 } as const;
 

@@ -75,7 +75,9 @@ export default async function VehiculoDetailPage({
             <Link href={routes.vehicleEdit(vehicle.id)}>{copy.common.edit}</Link>
           </Button>
           <Button asChild className="h-10">
-            <Link href={routes.addWork}>{copy.vehicles.addWork}</Link>
+            <Link href={`${routes.addWork}?vehiculo=${vehicle.id}`}>
+              {copy.vehicles.addWork}
+            </Link>
           </Button>
         </div>
       </div>
