@@ -204,6 +204,19 @@ export const copy = {
     preview: "Vista previa",
     processing: "Procesando imagen…",
     confirm: "Usar esta foto",
+    section: "Fotos del trabajo",
+    add: "Agregar fotos",
+    caption: "Leyenda (opcional)",
+    captionPlaceholder: "Ej. Fuga en el cárter",
+    typeLabel: "Tipo de foto",
+    count: (n: number) => (n === 1 ? "1 foto" : `${n} fotos`),
+    maxReached: "Este trabajo ya tiene el máximo de 20 fotos.",
+    uploadPartial: (ok: number, total: number) =>
+      `Se subieron ${ok} de ${total} fotos. Revisa las que fallaron.`,
+    uploadSuccess: (n: number) =>
+      n === 1 ? "Foto subida." : `${n} fotos subidas.`,
+    empty: "Todavía no hay fotos en este trabajo.",
+    lockedHint: "Las fotos se pueden agregar en borrador o en curso.",
     types: {
       before: "Antes",
       during: "Durante",
@@ -217,6 +230,8 @@ export const copy = {
       compressFailed: "No se pudo comprimir la imagen. Prueba otra foto.",
       tooLarge: "La imagen sigue siendo demasiado grande después de comprimir.",
       upload: "No se pudo subir la foto. Inténtalo de nuevo.",
+      maxPhotos: "No se pueden agregar más de 20 fotos por trabajo.",
+      locked: "No se pueden agregar fotos en este estado.",
     },
   },
 

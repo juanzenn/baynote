@@ -12,3 +12,15 @@ export function recordPhotoPrefix(
 ) {
   return `${userId}/vehicles/${vehicleId}/records/${recordId}/${kind}/`;
 }
+
+export function recordPhotoPath(
+  userId: string,
+  vehicleId: string,
+  recordId: string,
+  kind: "before" | "during" | "after" | "general",
+  fileName: string,
+) {
+  return `${recordPhotoPrefix(userId, vehicleId, recordId, kind)}${fileName}`;
+}
+
+export const MAX_PHOTOS_PER_RECORD = 20;

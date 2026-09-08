@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { DiscardDraftButton } from "@/components/discard-draft-button";
+import { RecordPhotoGroups } from "@/components/record-photo-groups";
+import { RecordPhotoUploader } from "@/components/record-photo-uploader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,6 +15,7 @@ import {
 } from "@/components/ui/card";
 import { copy } from "@/lib/copy";
 import { getMaintenanceRecord } from "@/lib/maintenance";
+import { listRecordPhotos } from "@/lib/photos";
 import { routes } from "@/lib/routes";
 import { formatDateDisplay } from "@/lib/validations/maintenance";
 
@@ -41,6 +44,10 @@ export default async function TrabajoDetailPage({
   if (!record) {
     notFound();
   }
+
+  const photos = await listRecordPhotos(record.id);
+  const canAddPhotos =
+    record.status === "draft" || record.status === "in_progress";
 
   return (
     <div className="mx-auto grid max-w-3xl gap-6">
@@ -128,6 +135,28 @@ export default async function TrabajoDetailPage({
               ) : null
             }
           />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+          <CardTitle>{copy.photos.section}</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            {copy.photos.count(photos.length)}
+          </p>
+        </CardHeader>
+        <CardContent className="grid gap-6">
+          <RecordPhotoGroups photos={photos} />
+          {canAddPhotos ? (
+            <RecordPhotoUploader
+              recordId={record.id}
+              currentCount={photos.length}
+            />
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              {copy.photos.lockedHint}
+            </p>
+          )}
         </CardContent>
       </Card>
     </div>
