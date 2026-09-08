@@ -15,6 +15,7 @@ Next.js (App Router), TypeScript, Tailwind, shadcn/ui, Supabase, Drizzle, React 
 
 ```bash
 npm install
+cp .env.example .env.local
 npm run dev
 ```
 
@@ -24,3 +25,7 @@ Open [http://localhost:3000](http://localhost:3000).
 npm run typecheck
 npm run lint
 ```
+
+Copy [`.env.example`](./.env.example) to `.env.local` when you have a Supabase project. This CL only wires the clients; schema, auth, and RLS come next.
+
+CRUD must use the cookie-scoped **anon** client. The service role key is for migrations and admin tasks only.
