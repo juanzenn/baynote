@@ -1,14 +1,18 @@
 import type { ReactNode } from "react";
 
 import { AppShell } from "@/components/app-shell";
-import { copy } from "@/lib/copy";
+import { getWorkshopProfile, workshopDisplayName } from "@/lib/profile";
 
-export default function AppGroupLayout({
+export const dynamic = "force-dynamic";
+
+export default async function AppGroupLayout({
   children,
 }: {
   children: ReactNode;
 }) {
+  const profile = await getWorkshopProfile();
+
   return (
-    <AppShell workshopName={copy.nav.untitledWorkshop}>{children}</AppShell>
+    <AppShell workshopName={workshopDisplayName(profile)}>{children}</AppShell>
   );
 }

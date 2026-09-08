@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 
-import { routes } from "@/lib/routes";
+import { defaultSignedInRoute } from "@/lib/routes";
 
 export default function Home() {
-  redirect(routes.customers);
+  redirect(defaultSignedInRoute);
 }

@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { getSupabasePublicEnv } from "@/lib/env";
+import { authRoutes, defaultSignedInRoute, routes } from "@/lib/routes";
 
 export async function updateSession(request: NextRequest) {
   const env = getSupabasePublicEnv();
@@ -28,6 +29,30 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const { pathname } = request.nextUrl;
+  const isAuthRoute = authRoutes.some((route) => pathname === route);
+
+  if (pathname === routes.root) {
+    const url = request.nextUrl.clone();
+    url.pathname = user ? defaultSignedInRoute : routes.signIn;
+    return NextResponse.redirect(url);
+  }
+
+  if (!user && !isAuthRoute) {
+    const url = request.nextUrl.clone();
+    url.pathname = routes.signIn;
+    return NextResponse.redirect(url);
+  }
+
+  if (user && isAuthRoute) {
+    const url = request.nextUrl.clone();
+    url.pathname = defaultSignedInRoute;
+    return NextResponse.redirect(url);
+  }
+
   return supabaseResponse;
 }
