@@ -195,6 +195,29 @@ export const copy = {
     },
   },
 
+  photos: {
+    pick: "Elegir foto",
+    change: "Cambiar foto",
+    remove: "Quitar foto",
+    preview: "Vista previa",
+    processing: "Procesando imagen…",
+    confirm: "Usar esta foto",
+    types: {
+      before: "Antes",
+      during: "Durante",
+      after: "Después",
+      general: "General",
+    },
+    errors: {
+      notImage:
+        "Ese archivo no es una imagen válida. Usa JPEG, PNG, WebP, HEIC o HEIF.",
+      convertFailed: "No se pudo convertir la foto HEIC/HEIF. Prueba otra.",
+      compressFailed: "No se pudo comprimir la imagen. Prueba otra foto.",
+      tooLarge: "La imagen sigue siendo demasiado grande después de comprimir.",
+      upload: "No se pudo subir la foto. Inténtalo de nuevo.",
+    },
+  },
+
   placeholders: {
     comingSoon: "Esta sección llega pronto.",
     home: "Aquí vas a ver el resumen de tu taller: trabajos del mes y próximos servicios.",
