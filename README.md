@@ -61,7 +61,7 @@ Copy into `.env.local`:
 | `NEXT_PUBLIC_SUPABASE_URL` | Project Settings → API → Project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Project Settings → API → `anon` `public` key |
 | `SUPABASE_SERVICE_ROLE_KEY` | Project Settings → API → `service_role` (server-only; **never** used for CRUD) |
-| `DATABASE_URL` | Project Settings → Database → URI (for `drizzle-kit` only) |
+| `DATABASE_URL` | Project Settings → Database → **Session pooler** URI (port **5432**, user `postgres.<project-ref>`). Not Transaction (`6543`). Direct `db.*:5432` is IPv6-only. |
 
 CRUD always goes through the cookie-scoped Supabase client and the **anon** key plus the user JWT. Row Level Security is what keeps one mechanic from seeing another’s rows. The service role key is for migrations and admin tasks only.
 

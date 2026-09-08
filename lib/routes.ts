@@ -4,7 +4,14 @@ export const routes = {
   signUp: "/crear-cuenta",
   home: "/inicio",
   customers: "/clientes",
+  customerNew: "/clientes/nuevo",
+  customer: (id: string) => `/clientes/${id}` as const,
+  customerEdit: (id: string) => `/clientes/${id}/editar` as const,
+  customerVehicleNew: (customerId: string) =>
+    `/clientes/${customerId}/vehiculos/nuevo` as const,
   vehicles: "/vehiculos",
+  vehicle: (id: string) => `/vehiculos/${id}` as const,
+  vehicleEdit: (id: string) => `/vehiculos/${id}/editar` as const,
   addWork: "/agregar-trabajo",
   settings: "/ajustes",
 } as const;

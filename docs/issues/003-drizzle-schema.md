@@ -25,12 +25,14 @@ As a developer, I want an explicit relational model (customer → vehicles → r
 - [ ] Status / photo / fuel / transmission / preferred-contact enums as in the spec
 - [ ] Registration and VIN unique **per user** when not null/empty
 - [ ] `user_id` (or equivalent join) on every tenant table so RLS can be written
-- [ ] Migrations generate and apply against Supabase Postgres
+- [ ] Migrations generate and apply against Supabase Postgres (`npm run db:generate` then `npm run db:migrate`; no hand-written files under `drizzle/`)
 - [ ] Timestamp `created_at` / `updated_at` where listed in the original draft
 
 ## Technical notes
 
 Calculated totals are **not** stored. Derive at read time.
+
+Schema SQL is generated: after changing `db/schema.ts`, run `npm run db:generate` and commit the kit output. Do not invent `drizzle/*.sql` files or journal rows by hand.
 
 Suggested labor columns: `duration_minutes`, `hourly_rate_cents`.
 

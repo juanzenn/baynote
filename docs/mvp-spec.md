@@ -14,7 +14,7 @@ The first real user is a mechanic in Venezuela. The repo is also a portfolio pie
 | Auth | Email + password. No magic links. |
 | Tenancy | One login = one workshop. No staff accounts or roles. |
 | Customer contact | Name required. At least one of phone **or** email (or both). |
-| Archive | Archive only. No hard-delete of customers, vehicles, or completed records. Draft records may be discarded. |
+| Archive | Archive only. No hard-delete of customers, vehicles, or completed records. Draft records may be discarded. Archiving a customer cascade-archives that customer’s currently **active** vehicles and sets `vehicles.archived_via_customer = true` on those rows. Restoring the customer restores **only** vehicles with that flag (then clears it). Vehicles the mechanic archived individually stay archived and keep `archived_via_customer = false`. |
 | Vehicle transfer | Out of MVP. |
 | Search | Out of MVP. |
 | In-app contact | Out of MVP. Mechanic messages customers themselves. |
@@ -28,6 +28,7 @@ The first real user is a mechanic in Venezuela. The repo is also a portfolio pie
 | Dark mode | Out of MVP. |
 | Package manager | npm. |
 | Backend | Real Supabase (Auth, Postgres, Storage, RLS). No mock auth. |
+| Schema migrations | Change `db/schema.ts`, then `npm run db:generate`. Never hand-write SQL under `drizzle/` or edit `drizzle/meta/_journal.json` / snapshots. Apply with `npm run db:migrate`. RLS, triggers, and Storage stay in the dedicated RLS SQL (`supabase/rls.sql` / the matching Drizzle SQL), not in invented migration files. |
 
 ## Primary user
 
@@ -200,6 +201,14 @@ To change photos on a completed job, move the status back to `draft` or `in_prog
 
 Draft records may be discarded (deleted), including their photos in Storage. Completed, cancelled, in-progress, customers, and vehicles are archived or kept — not hard-deleted.
 
+### Customer and vehicle archive
+
+- Customer and vehicle status: `active` | `archived`. Default lists show `active` only; a **Ver archivados** toggle reveals archived rows.
+- Archiving a **customer** sets that customer to `archived`, and for every **active** vehicle on that customer sets `status = archived` and `archived_via_customer = true`. Vehicles already archived (individually) are left untouched.
+- Restoring a **customer** sets the customer to `active`, and restores only vehicles where `archived_via_customer = true` (status → `active`, flag → `false`). Individually archived vehicles stay archived.
+- Archiving or restoring a **vehicle** alone never changes the customer. Individual vehicle archive always leaves `archived_via_customer = false`.
+- `vehicles.archived_via_customer` exists so restore does not resurrect cars the mechanic already hid on purpose.
+
 ## Photos
 
 Allowed types: `jpeg`, `png`, `webp`, `heic` (iPhone). Convert HEIC to JPEG on the client.
@@ -264,7 +273,10 @@ User (auth.users)
 
 Suggested columns match the original draft, with these MVP changes:
 
+- `Customer.address` optional
 - `Vehicle.mileage` → `current_km` (integer km)
+- `Vehicle.nickname` optional
+- `Vehicle.archived_via_customer` boolean (default false) for cascade restore
 - `MaintenanceRecord.mileage` → `km`
 - `MaintenanceRecord.next_service_mileage` → `next_service_km`
 - `LaborEntry.technician` removed
@@ -273,6 +285,8 @@ Suggested columns match the original draft, with these MVP changes:
 - `Profile` holds Settings
 - `Vehicle.cover_image_path` optional
 - Every tenant-owned row is scoped to the authenticated user (directly or through the parent chain)
+
+Column and table changes ship as Drizzle-generated migrations. The workflow is: update `db/schema.ts` → `npm run db:generate` → commit the generated SQL and `drizzle/meta` snapshot together → `npm run db:migrate` against Supabase. Hand-authored files under `drizzle/` (including a journal entry without a matching snapshot) break `drizzle-kit migrate`. Do not use `db:push` against a shared Supabase project once migration files exist.
 
 ## Security
 
