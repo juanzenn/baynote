@@ -1,0 +1,30 @@
+---
+description: Link GitHub Issues in every PR body with closing keywords
+alwaysApply: true
+---
+
+# PR bodies must link the GitHub Issue
+
+This already failed twice: Foundation PRs and the M1 stack. The user had to annotate Issues on GitHub by hand. Do not repeat it.
+
+When creating or editing a PR:
+
+1. Look up the **GitHub issue number** with `gh issue list` (match by title). The `docs/issues/007-….md` prefix is **not** the GitHub number (007 is issue **#8**).
+2. Put a closing keyword in the PR **body** (not only the title, not only a markdown file link):
+
+```text
+Fixes #8
+```
+
+Use `Fixes #<n>` or `Closes #<n>`. A bare `#8` or a link to `docs/issues/*.md` does **not** fill GitHub’s Development / Issue annotation.
+
+3. Optional: keep the docs file link **in addition** to `Fixes #<n>`.
+4. After `gh pr create`, verify the link:
+
+```bash
+gh pr view <n> --json closingIssuesReferences
+```
+
+If that array is empty, `gh pr edit` the body so it contains `Fixes #<issue>` and re-check.
+
+Stacked PRs that target a non-`main` base still need `Fixes #<n>` so the Issue is linked immediately; GitHub closes the issue when the work lands on the default branch.
