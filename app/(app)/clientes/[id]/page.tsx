@@ -14,6 +14,7 @@ import { Separator } from "@/components/ui/separator";
 import { copy } from "@/lib/copy";
 import { getCustomer } from "@/lib/customers";
 import { routes } from "@/lib/routes";
+import { listCustomerVehicles, vehicleLabel } from "@/lib/vehicles";
 
 export const dynamic = "force-dynamic";
 
@@ -41,7 +42,7 @@ export default async function ClienteDetailPage({
     notFound();
   }
 
-  const vehicleCount = 0;
+  const vehicles = await listCustomerVehicles(customer.id, "all");
   const preferredLabel =
     copy.customers.preferredContactOptions[customer.preferredContact];
 
@@ -101,7 +102,7 @@ export default async function ClienteDetailPage({
           <div>
             <CardTitle>{copy.customers.vehicles}</CardTitle>
             <p className="mt-1 text-sm text-muted-foreground">
-              {copy.customers.vehicleCount(vehicleCount)}
+              {copy.customers.vehicleCount(vehicles.length)}
             </p>
           </div>
           {customer.status === "active" ? (
@@ -113,9 +114,30 @@ export default async function ClienteDetailPage({
           ) : null}
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-muted-foreground">
-            {copy.customers.vehiclesEmpty}
-          </p>
+          {vehicles.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {copy.customers.vehiclesEmpty}
+            </p>
+          ) : (
+            <ul className="grid gap-3">
+              {vehicles.map((vehicle) => (
+                <li key={vehicle.id}>
+                  <Link
+                    href={routes.vehicle(vehicle.id)}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-3 hover:bg-muted/40"
+                  >
+                    <span className="font-medium">{vehicleLabel(vehicle)}</span>
+                    <span className="numeric text-sm text-muted-foreground">
+                      {vehicle.currentKm.toLocaleString("es-VE")} km
+                      {vehicle.status === "archived"
+                        ? ` · ${copy.vehicles.statusArchived}`
+                        : ""}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </CardContent>
       </Card>
     </div>
