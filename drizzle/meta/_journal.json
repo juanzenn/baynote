@@ -15,6 +15,13 @@
       "when": 1788827634961,
       "tag": "0001_rls_auth_storage",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1788864000000,
+      "tag": "0002_m1_customer_vehicle_columns",
+      "breakpoints": true
     }
   ]
 }

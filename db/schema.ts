@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   date,
   index,
@@ -88,6 +89,7 @@ export const customers = pgTable(
     name: text("name").notNull(),
     phone: text("phone"),
     email: text("email"),
+    address: text("address"),
     preferredContact: preferredContact("preferred_contact")
       .notNull()
       .default("either"),
@@ -127,9 +129,13 @@ export const vehicles = pgTable(
     color: text("color"),
     fuelType: fuelType("fuel_type"),
     transmission: transmission("transmission"),
+    nickname: text("nickname"),
     notes: text("notes"),
     coverImagePath: text("cover_image_path"),
     status: entityStatus("status").notNull().default("active"),
+    archivedViaCustomer: boolean("archived_via_customer")
+      .notNull()
+      .default(false),
     ...timestamps,
   },
   (table) => [
