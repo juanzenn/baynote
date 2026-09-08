@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { VehicleArchiveActions } from "@/components/vehicle-archive-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -64,6 +65,10 @@ export default async function VehiculoDetailPage({
           ) : null}
         </div>
         <div className="flex flex-wrap gap-2">
+          <VehicleArchiveActions
+            vehicleId={vehicle.id}
+            status={vehicle.status}
+          />
           <Button asChild variant="outline" className="h-10">
             <Link href={routes.vehicleEdit(vehicle.id)}>{copy.common.edit}</Link>
           </Button>

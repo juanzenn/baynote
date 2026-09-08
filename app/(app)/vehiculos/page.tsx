@@ -16,17 +16,36 @@ import { listVehicles, vehicleLabel } from "@/lib/vehicles";
 export const metadata = { title: copy.vehicles.title };
 export const dynamic = "force-dynamic";
 
-export default async function VehiculosPage() {
-  const vehicles = await listVehicles("active");
+export default async function VehiculosPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ archivados?: string }>;
+}) {
+  const params = await searchParams;
+  const showArchived = params.archivados === "1";
+  const vehicles = await listVehicles(showArchived ? "archived" : "active");
 
   return (
     <div className="mx-auto grid max-w-3xl gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-medium">{copy.vehicles.title}</h1>
+        <Button asChild variant="outline" className="h-10">
+          <Link
+            href={
+              showArchived ? routes.vehicles : `${routes.vehicles}?archivados=1`
+            }
+          >
+            {showArchived
+              ? copy.vehicles.showActive
+              : copy.vehicles.showArchived}
+          </Link>
+        </Button>
       </div>
 
       {vehicles.length === 0 ? (
-        <p className="text-muted-foreground">{copy.vehicles.empty}</p>
+        <p className="text-muted-foreground">
+          {showArchived ? copy.vehicles.emptyArchived : copy.vehicles.empty}
+        </p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border bg-card">
           <Table>

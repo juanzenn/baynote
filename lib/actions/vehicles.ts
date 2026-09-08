@@ -139,3 +139,77 @@ export async function updateVehicle(id: string, input: unknown) {
   revalidatePath(routes.customer(existing.customer_id));
   redirect(routes.vehicle(id));
 }
+
+export async function archiveVehicle(id: string) {
+  const auth = await requireUser();
+  if ("error" in auth) {
+    return { error: auth.error };
+  }
+
+  const { data: existing, error: existingError } = await auth.supabase
+    .from("vehicles")
+    .select("id, customer_id")
+    .eq("id", id)
+    .eq("user_id", auth.user.id)
+    .maybeSingle();
+
+  if (existingError || !existing) {
+    return { error: copy.vehicles.errors.notFound };
+  }
+
+  const { error } = await auth.supabase
+    .from("vehicles")
+    .update({
+      status: "archived",
+      archived_via_customer: false,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", id)
+    .eq("user_id", auth.user.id);
+
+  if (error) {
+    return { error: copy.vehicles.errors.archive };
+  }
+
+  revalidatePath(routes.vehicles);
+  revalidatePath(routes.vehicle(id));
+  revalidatePath(routes.customer(existing.customer_id));
+  return { success: copy.vehicles.archived };
+}
+
+export async function restoreVehicle(id: string) {
+  const auth = await requireUser();
+  if ("error" in auth) {
+    return { error: auth.error };
+  }
+
+  const { data: existing, error: existingError } = await auth.supabase
+    .from("vehicles")
+    .select("id, customer_id")
+    .eq("id", id)
+    .eq("user_id", auth.user.id)
+    .maybeSingle();
+
+  if (existingError || !existing) {
+    return { error: copy.vehicles.errors.notFound };
+  }
+
+  const { error } = await auth.supabase
+    .from("vehicles")
+    .update({
+      status: "active",
+      archived_via_customer: false,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", id)
+    .eq("user_id", auth.user.id);
+
+  if (error) {
+    return { error: copy.vehicles.errors.restore };
+  }
+
+  revalidatePath(routes.vehicles);
+  revalidatePath(routes.vehicle(id));
+  revalidatePath(routes.customer(existing.customer_id));
+  return { success: copy.vehicles.restored };
+}
