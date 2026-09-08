@@ -74,6 +74,38 @@ export const copy = {
     },
   },
 
+  customers: {
+    title: "Clientes",
+    add: "Agregar cliente",
+    edit: "Editar cliente",
+    save: "Guardar cliente",
+    saved: "Cliente guardado.",
+    empty: "Todavía no tienes clientes. Agrega el primero.",
+    name: "Nombre",
+    phone: "Teléfono",
+    email: "Correo",
+    address: "Dirección",
+    notes: "Notas",
+    preferredContact: "Contacto preferido",
+    preferredContactOptions: {
+      phone: "Teléfono",
+      email: "Correo",
+      either: "Cualquiera",
+    },
+    status: "Estado",
+    statusActive: "Activo",
+    statusArchived: "Archivado",
+    backToList: "Volver a clientes",
+    errors: {
+      name: "El nombre es obligatorio.",
+      phoneOrEmail: "Indica al menos un teléfono o un correo.",
+      email: "Ese correo no es válido.",
+      save: "No se pudo guardar el cliente.",
+      notFound: "No encontramos ese cliente.",
+      load: "No se pudieron cargar los clientes.",
+    },
+  },
+
   placeholders: {
     comingSoon: "Esta sección llega pronto.",
     home: "Aquí vas a ver el resumen de tu taller: trabajos del mes y próximos servicios.",
@@ -93,5 +125,8 @@ export const copy = {
     notFoundBody: "Esa ruta no existe.",
     backHome: "Ir a Clientes",
     retry: "Reintentar",
+    cancel: "Cancelar",
+    save: "Guardar",
+    edit: "Editar",
   },
 } as const;

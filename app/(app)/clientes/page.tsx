@@ -1,13 +1,68 @@
-import { PlaceholderPage } from "@/components/placeholder-page";
+import Link from "next/link";
+
+import { Button } from "@/components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { copy } from "@/lib/copy";
+import { listCustomers } from "@/lib/customers";
+import { routes } from "@/lib/routes";
 
-export const metadata = { title: copy.nav.customers };
+export const metadata = { title: copy.customers.title };
+export const dynamic = "force-dynamic";
 
-export default function ClientesPage() {
+export default async function ClientesPage() {
+  const customers = await listCustomers("active");
+
   return (
-    <PlaceholderPage
-      title={copy.nav.customers}
-      description={copy.placeholders.customers}
-    />
+    <div className="mx-auto grid max-w-3xl gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl font-medium">{copy.customers.title}</h1>
+        <Button asChild className="h-10">
+          <Link href={routes.customerNew}>{copy.customers.add}</Link>
+        </Button>
+      </div>
+
+      {customers.length === 0 ? (
+        <p className="text-muted-foreground">{copy.customers.empty}</p>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-border bg-card">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{copy.customers.name}</TableHead>
+                <TableHead>{copy.customers.phone}</TableHead>
+                <TableHead>{copy.customers.email}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {customers.map((customer) => (
+                <TableRow key={customer.id}>
+                  <TableCell>
+                    <Link
+                      href={routes.customer(customer.id)}
+                      className="font-medium text-primary underline-offset-4 hover:underline"
+                    >
+                      {customer.name}
+                    </Link>
+                  </TableCell>
+                  <TableCell className="numeric text-muted-foreground">
+                    {customer.phone ?? "—"}
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">
+                    {customer.email ?? "—"}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+    </div>
   );
 }
