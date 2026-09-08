@@ -28,6 +28,7 @@ The first real user is a mechanic in Venezuela. The repo is also a portfolio pie
 | Dark mode | Out of MVP. |
 | Package manager | npm. |
 | Backend | Real Supabase (Auth, Postgres, Storage, RLS). No mock auth. |
+| Schema migrations | Change `db/schema.ts`, then `npm run db:generate`. Never hand-write SQL under `drizzle/` or edit `drizzle/meta/_journal.json` / snapshots. Apply with `npm run db:migrate`. RLS, triggers, and Storage stay in the dedicated RLS SQL (`supabase/rls.sql` / the matching Drizzle SQL), not in invented migration files. |
 
 ## Primary user
 
@@ -284,6 +285,8 @@ Suggested columns match the original draft, with these MVP changes:
 - `Profile` holds Settings
 - `Vehicle.cover_image_path` optional
 - Every tenant-owned row is scoped to the authenticated user (directly or through the parent chain)
+
+Column and table changes ship as Drizzle-generated migrations. The workflow is: update `db/schema.ts` → `npm run db:generate` → commit the generated SQL and `drizzle/meta` snapshot together → `npm run db:migrate` against Supabase. Hand-authored files under `drizzle/` (including a journal entry without a matching snapshot) break `drizzle-kit migrate`. Do not use `db:push` against a shared Supabase project once migration files exist.
 
 ## Security
 
