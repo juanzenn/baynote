@@ -1,13 +1,27 @@
-import { PlaceholderPage } from "@/components/placeholder-page";
+import { SettingsForms } from "@/components/settings-forms";
 import { copy } from "@/lib/copy";
+import { getSessionUser, getWorkshopProfile } from "@/lib/profile";
 
-export const metadata = { title: copy.nav.settings };
+export const metadata = { title: copy.settings.title };
+export const dynamic = "force-dynamic";
 
-export default function AjustesPage() {
+export default async function SettingsPage() {
+  const [profile, user] = await Promise.all([
+    getWorkshopProfile(),
+    getSessionUser(),
+  ]);
+
   return (
-    <PlaceholderPage
-      title={copy.nav.settings}
-      description={copy.placeholders.comingSoon}
+    <SettingsForms
+      profile={
+        profile ?? {
+          id: user?.id ?? "unknown",
+          workshopName: null,
+          partsMarkupBps: 0,
+          defaultLaborRateCents: 0,
+        }
+      }
+      email={user?.email ?? null}
     />
   );
 }
