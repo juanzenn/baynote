@@ -174,6 +174,8 @@ export const copy = {
     archived: "Vehículo archivado.",
     restored: "Vehículo restaurado.",
     addWork: "Agregar trabajo",
+    coverPhoto: "Foto de portada",
+    coverPhotoHint: "Opcional. Sirve para reconocer el vehículo.",
     lastService: "Último servicio",
     upcomingService: "Próximo servicio",
     totalCost: "Costo total",

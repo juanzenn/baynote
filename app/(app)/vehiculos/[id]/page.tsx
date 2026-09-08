@@ -12,6 +12,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { copy } from "@/lib/copy";
+import { getSignedMediaUrl } from "@/lib/media";
 import { routes } from "@/lib/routes";
 import { getVehicle, vehicleLabel } from "@/lib/vehicles";
 
@@ -42,6 +43,7 @@ export default async function VehiculoDetailPage({
   }
 
   const identity = `${vehicle.year} ${vehicle.make} ${vehicle.model}`;
+  const coverUrl = await getSignedMediaUrl(vehicle.coverImagePath);
 
   return (
     <div className="mx-auto grid max-w-3xl gap-6">
@@ -77,6 +79,17 @@ export default async function VehiculoDetailPage({
           </Button>
         </div>
       </div>
+
+      {coverUrl ? (
+        <Card className="overflow-hidden p-0">
+          {/* eslint-disable-next-line @next/next/no-img-element -- signed storage URL */}
+          <img
+            src={coverUrl}
+            alt={copy.vehicles.coverPhoto}
+            className="max-h-72 w-full object-cover"
+          />
+        </Card>
+      ) : null}
 
       <Card>
         <CardHeader>

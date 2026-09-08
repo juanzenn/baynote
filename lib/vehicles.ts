@@ -18,6 +18,7 @@ export type VehicleRecord = {
   transmission: "manual" | "automatic" | "other" | null;
   nickname: string | null;
   notes: string | null;
+  coverImagePath: string | null;
   status: "active" | "archived";
   archivedViaCustomer: boolean;
   createdAt: string;
@@ -39,6 +40,7 @@ type VehicleRow = {
   transmission: VehicleRecord["transmission"];
   nickname: string | null;
   notes: string | null;
+  cover_image_path: string | null;
   status: "active" | "archived";
   archived_via_customer: boolean;
   created_at: string;
@@ -65,6 +67,7 @@ function mapVehicle(row: VehicleRow): VehicleRecord {
     transmission: row.transmission,
     nickname: row.nickname,
     notes: row.notes,
+    coverImagePath: row.cover_image_path,
     status: row.status,
     archivedViaCustomer: row.archived_via_customer,
     createdAt: row.created_at,
@@ -74,8 +77,7 @@ function mapVehicle(row: VehicleRow): VehicleRecord {
 }
 
 const vehicleSelect =
-  "id, customer_id, make, model, year, current_km, registration, vin, color, fuel_type, transmission, nickname, notes, status, archived_via_customer, created_at, updated_at";
-
+  "id, customer_id, make, model, year, current_km, registration, vin, color, fuel_type, transmission, nickname, notes, cover_image_path, status, archived_via_customer, created_at, updated_at";
 export function vehicleLabel(vehicle: Pick<VehicleRecord, "year" | "make" | "model" | "nickname">) {
   const base = `${vehicle.year} ${vehicle.make} ${vehicle.model}`;
   return vehicle.nickname ? `${vehicle.nickname} · ${base}` : base;
