@@ -11,9 +11,26 @@ Issue backlog: [`docs/backlog.md`](./docs/backlog.md)
 
 Next.js (App Router), TypeScript, Tailwind, shadcn/ui, Supabase, Drizzle, React Hook Form, Zod, Vitest, Playwright. Package manager: **npm**.
 
+## Run locally
+
+```bash
+npm install
+cp .env.example .env.local
+# fill in the Supabase values (see below)
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000). Signed-out visitors land on **Iniciar sesión**. After sign-in you go to **Clientes** until the dashboard ships.
+
+```bash
+npm run test
+npm run typecheck
+npm run lint
+```
+
 ## Status
 
-Specification and GitHub-ready issues only. Application code has not started.
+Foundation (issues 001–006) is in this repo: app shell, password auth, Drizzle schema, Settings.
 
 To publish the backlog as GitHub issues (needs `issues:write` on this repo):
 
@@ -23,3 +40,53 @@ python3 scripts/create-github-issues.py
 ```
 
 After this is on `main`, you can also run **Actions → Import MVP issues**.
+
+## Supabase setup (required before auth works)
+
+Create a project in the [Supabase dashboard](https://supabase.com/dashboard). You do not need to commit credentials.
+
+### 1. Auth
+
+Authentication → Providers → **Email**:
+
+- Enable email + password
+- **Disable magic links**
+- For local development, turn **off** “Confirm email” so sign-up creates a session immediately (or keep it on and confirm from the inbox)
+- Optional: customize the email templates to Spanish (`tú`)
+
+Copy into `.env.local`:
+
+| Variable | Where |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Project Settings → API → Project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Project Settings → API → `anon` `public` key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Project Settings → API → `service_role` (server-only; **never** used for CRUD) |
+| `DATABASE_URL` | Project Settings → Database → URI (for `drizzle-kit` only) |
+
+CRUD always goes through the cookie-scoped Supabase client and the **anon** key plus the user JWT. Row Level Security is what keeps one mechanic from seeing another’s rows. The service role key is for migrations and admin tasks only.
+
+### 2. Schema + RLS
+
+From the repo, with `DATABASE_URL` set:
+
+```bash
+npm run db:migrate
+```
+
+Then run [`supabase/rls.sql`](./supabase/rls.sql) in the Supabase SQL editor. That file:
+
+- Links `profiles.id` to `auth.users.id`
+- Creates a `profiles` row on sign-up
+- Enables RLS so `auth.uid()` can only touch its own rows
+- Creates the private `workshop-media` bucket (vehicle covers and job photos)
+
+If you prefer the SQL editor for everything, apply [`drizzle/0000_wealthy_violations.sql`](./drizzle/0000_wealthy_violations.sql) first, then [`supabase/rls.sql`](./supabase/rls.sql) (same contents as the second Drizzle migration).
+
+### 3. Storage paths (for later photo issues)
+
+```text
+/{user_id}/vehicles/{vehicle_id}/cover
+/{user_id}/vehicles/{vehicle_id}/records/{record_id}/{before|during|after|general}/
+```
+
+Bucket id: `workshop-media`. Policies allow an authenticated user to read/write only under their own `{user_id}` prefix.
