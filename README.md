@@ -11,15 +11,16 @@ Issue backlog: [`docs/backlog.md`](./docs/backlog.md)
 
 Next.js (App Router), TypeScript, Tailwind, shadcn/ui, Supabase, Drizzle, React Hook Form, Zod, Vitest, Playwright. Package manager: **npm**.
 
-## Status
-
-Specification and GitHub-ready issues only. Application code has not started.
-
-To publish the backlog as GitHub issues (needs `issues:write` on this repo):
+## Run locally
 
 ```bash
-python3 scripts/create-github-issues.py --dry-run
-python3 scripts/create-github-issues.py
+npm install
+npm run dev
 ```
 
-After this is on `main`, you can also run **Actions → Import MVP issues**.
+Open [http://localhost:3000](http://localhost:3000).
+
+```bash
+npm run typecheck
+npm run lint
+```
