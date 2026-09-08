@@ -53,7 +53,6 @@ export function SettingsForms({
       <Card>
         <CardHeader>
           <CardTitle>{copy.settings.account}</CardTitle>
-          <CardDescription>{copy.auth.signOut}</CardDescription>
         </CardHeader>
         <CardContent>
           <form action={signOut}>

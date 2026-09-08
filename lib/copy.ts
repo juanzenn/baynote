@@ -10,6 +10,7 @@ export const copy = {
     settings: "Ajustes",
     openMenu: "Abrir menú",
     closeMenu: "Cerrar menú",
+    untitledWorkshop: "Tu taller",
   },
 
   auth: {

@@ -81,5 +81,5 @@ export async function getWorkshopProfile(): Promise<WorkshopProfile | null> {
 
 export function workshopDisplayName(profile: WorkshopProfile | null) {
   const name = profile?.workshopName?.trim();
-  return name || copy.appName;
+  return name || copy.nav.untitledWorkshop;
 }
