@@ -93,3 +93,87 @@ export async function updateCustomer(id: string, input: unknown) {
   revalidatePath(routes.customerEdit(id));
   redirect(routes.customer(id));
 }
+
+export async function archiveCustomer(id: string) {
+  const auth = await requireUser();
+  if ("error" in auth) {
+    return { error: auth.error };
+  }
+
+  const now = new Date().toISOString();
+
+  const { error: vehiclesError } = await auth.supabase
+    .from("vehicles")
+    .update({
+      status: "archived",
+      archived_via_customer: true,
+      updated_at: now,
+    })
+    .eq("user_id", auth.user.id)
+    .eq("customer_id", id)
+    .eq("status", "active");
+
+  if (vehiclesError) {
+    return { error: copy.customers.errors.archive };
+  }
+
+  const { error } = await auth.supabase
+    .from("customers")
+    .update({
+      status: "archived",
+      updated_at: now,
+    })
+    .eq("id", id)
+    .eq("user_id", auth.user.id);
+
+  if (error) {
+    return { error: copy.customers.errors.archive };
+  }
+
+  revalidatePath(routes.customers);
+  revalidatePath(routes.customer(id));
+  revalidatePath(routes.vehicles);
+  return { success: copy.customers.archived };
+}
+
+export async function restoreCustomer(id: string) {
+  const auth = await requireUser();
+  if ("error" in auth) {
+    return { error: auth.error };
+  }
+
+  const now = new Date().toISOString();
+
+  const { error: vehiclesError } = await auth.supabase
+    .from("vehicles")
+    .update({
+      status: "active",
+      archived_via_customer: false,
+      updated_at: now,
+    })
+    .eq("user_id", auth.user.id)
+    .eq("customer_id", id)
+    .eq("archived_via_customer", true);
+
+  if (vehiclesError) {
+    return { error: copy.customers.errors.restore };
+  }
+
+  const { error } = await auth.supabase
+    .from("customers")
+    .update({
+      status: "active",
+      updated_at: now,
+    })
+    .eq("id", id)
+    .eq("user_id", auth.user.id);
+
+  if (error) {
+    return { error: copy.customers.errors.restore };
+  }
+
+  revalidatePath(routes.customers);
+  revalidatePath(routes.customer(id));
+  revalidatePath(routes.vehicles);
+  return { success: copy.customers.restored };
+}

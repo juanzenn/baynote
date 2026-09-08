@@ -102,6 +102,17 @@ export const copy = {
       n === 1 ? "1 vehículo" : `${n} vehículos`,
     vehiclesEmpty: "Este cliente todavía no tiene vehículos.",
     addVehicle: "Agregar vehículo",
+    archive: "Archivar",
+    restore: "Restaurar",
+    archiveConfirmTitle: "¿Archivar este cliente?",
+    archiveConfirmBody:
+      "Se ocultará de la lista principal y se archivarán sus vehículos activos. Puedes restaurarlo después.",
+    archiveConfirmAction: "Archivar",
+    archived: "Cliente archivado.",
+    restored: "Cliente restaurado.",
+    showArchived: "Ver archivados",
+    showActive: "Ver activos",
+    emptyArchived: "No hay clientes archivados.",
     errors: {
       name: "El nombre es obligatorio.",
       phoneOrEmail: "Indica al menos un teléfono o un correo.",
@@ -109,6 +120,8 @@ export const copy = {
       save: "No se pudo guardar el cliente.",
       notFound: "No encontramos ese cliente.",
       load: "No se pudieron cargar los clientes.",
+      archive: "No se pudo archivar el cliente.",
+      restore: "No se pudo restaurar el cliente.",
     },
   },
 

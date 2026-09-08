@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { CustomerArchiveActions } from "@/components/customer-archive-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -60,9 +61,15 @@ export default async function ClienteDetailPage({
             </Badge>
           </div>
         </div>
-        <Button asChild className="h-10">
-          <Link href={routes.customerEdit(customer.id)}>{copy.common.edit}</Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <CustomerArchiveActions
+            customerId={customer.id}
+            status={customer.status}
+          />
+          <Button asChild className="h-10">
+            <Link href={routes.customerEdit(customer.id)}>{copy.common.edit}</Link>
+          </Button>
+        </div>
       </div>
 
       <Card>
@@ -97,11 +104,13 @@ export default async function ClienteDetailPage({
               {copy.customers.vehicleCount(vehicleCount)}
             </p>
           </div>
-          <Button asChild className="h-10">
-            <Link href={routes.customerVehicleNew(customer.id)}>
-              {copy.customers.addVehicle}
-            </Link>
-          </Button>
+          {customer.status === "active" ? (
+            <Button asChild className="h-10">
+              <Link href={routes.customerVehicleNew(customer.id)}>
+                {copy.customers.addVehicle}
+              </Link>
+            </Button>
+          ) : null}
         </CardHeader>
         <CardContent>
           <p className="text-sm text-muted-foreground">

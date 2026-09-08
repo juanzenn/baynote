@@ -16,20 +16,45 @@ import { routes } from "@/lib/routes";
 export const metadata = { title: copy.customers.title };
 export const dynamic = "force-dynamic";
 
-export default async function ClientesPage() {
-  const customers = await listCustomers("active");
+export default async function ClientesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ archivados?: string }>;
+}) {
+  const params = await searchParams;
+  const showArchived = params.archivados === "1";
+  const customers = await listCustomers(showArchived ? "archived" : "active");
 
   return (
     <div className="mx-auto grid max-w-3xl gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-medium">{copy.customers.title}</h1>
-        <Button asChild className="h-10">
-          <Link href={routes.customerNew}>{copy.customers.add}</Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline" className="h-10">
+            <Link
+              href={
+                showArchived
+                  ? routes.customers
+                  : `${routes.customers}?archivados=1`
+              }
+            >
+              {showArchived
+                ? copy.customers.showActive
+                : copy.customers.showArchived}
+            </Link>
+          </Button>
+          {!showArchived ? (
+            <Button asChild className="h-10">
+              <Link href={routes.customerNew}>{copy.customers.add}</Link>
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       {customers.length === 0 ? (
-        <p className="text-muted-foreground">{copy.customers.empty}</p>
+        <p className="text-muted-foreground">
+          {showArchived ? copy.customers.emptyArchived : copy.customers.empty}
+        </p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border bg-card">
           <Table>
