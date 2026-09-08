@@ -216,7 +216,13 @@ export const copy = {
     uploadSuccess: (n: number) =>
       n === 1 ? "Foto subida." : `${n} fotos subidas.`,
     empty: "Todavía no hay fotos en este trabajo.",
-    lockedHint: "Las fotos se pueden agregar en borrador o en curso.",
+    lockedHint:
+      "Este trabajo está completado o cancelado: las fotos son solo lectura. Cambia el estado a borrador o en curso para editarlas.",
+    openLarger: "Ver foto grande",
+    removeConfirmTitle: "¿Quitar esta foto?",
+    removeConfirmBody: "Se eliminará del trabajo y del almacenamiento.",
+    removeConfirmAction: "Quitar",
+    removed: "Foto eliminada.",
     types: {
       before: "Antes",
       during: "Durante",
@@ -232,6 +238,8 @@ export const copy = {
       upload: "No se pudo subir la foto. Inténtalo de nuevo.",
       maxPhotos: "No se pueden agregar más de 20 fotos por trabajo.",
       locked: "No se pueden agregar fotos en este estado.",
+      remove: "No se pudo quitar la foto.",
+      removeLocked: "No se pueden quitar fotos en este estado.",
     },
   },
 

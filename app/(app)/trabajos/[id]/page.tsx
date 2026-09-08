@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { DiscardDraftButton } from "@/components/discard-draft-button";
-import { RecordPhotoGroups } from "@/components/record-photo-groups";
+import { RecordPhotoGallery } from "@/components/record-photo-gallery";
 import { RecordPhotoUploader } from "@/components/record-photo-uploader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -146,7 +146,7 @@ export default async function TrabajoDetailPage({
           </p>
         </CardHeader>
         <CardContent className="grid gap-6">
-          <RecordPhotoGroups photos={photos} />
+          <RecordPhotoGallery photos={photos} editable={canAddPhotos} />
           {canAddPhotos ? (
             <RecordPhotoUploader
               recordId={record.id}

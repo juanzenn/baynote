@@ -162,3 +162,57 @@ export async function uploadRecordPhotos(
     maxReached: skippedForMax,
   };
 }
+
+export async function deleteRecordPhoto(photoId: string) {
+  const auth = await requireUser();
+  if ("error" in auth) {
+    return { error: auth.error };
+  }
+
+  const { data: photo, error: photoError } = await auth.supabase
+    .from("photos")
+    .select(
+      "id, storage_path, maintenance_record_id, maintenance_records(status, vehicle_id)",
+    )
+    .eq("id", photoId)
+    .eq("user_id", auth.user.id)
+    .maybeSingle();
+
+  if (photoError || !photo) {
+    return { error: copy.photos.errors.remove };
+  }
+
+  const recordJoin = photo.maintenance_records as
+    | { status: string; vehicle_id: string }
+    | { status: string; vehicle_id: string }[]
+    | null;
+  const record = Array.isArray(recordJoin) ? recordJoin[0] : recordJoin;
+
+  if (!record) {
+    return { error: copy.photos.errors.remove };
+  }
+
+  if (record.status !== "draft" && record.status !== "in_progress") {
+    return { error: copy.photos.errors.removeLocked };
+  }
+
+  const { error: deleteRowError } = await auth.supabase
+    .from("photos")
+    .delete()
+    .eq("id", photoId)
+    .eq("user_id", auth.user.id);
+
+  if (deleteRowError) {
+    return { error: copy.photos.errors.remove };
+  }
+
+  await auth.supabase.storage
+    .from(WORKSHOP_MEDIA_BUCKET)
+    .remove([photo.storage_path]);
+
+  revalidatePath(routes.work(photo.maintenance_record_id));
+  revalidatePath(routes.workEdit(photo.maintenance_record_id));
+  revalidatePath(routes.vehicle(record.vehicle_id));
+
+  return { success: copy.photos.removed };
+}

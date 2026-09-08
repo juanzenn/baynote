@@ -6,6 +6,7 @@ import { copy } from "@/lib/copy";
 import { getSupabasePublicEnv } from "@/lib/env";
 import { shouldUpdateVehicleKm } from "@/lib/km";
 import { routes } from "@/lib/routes";
+import { WORKSHOP_MEDIA_BUCKET } from "@/lib/supabase/storage";
 import { createClient } from "@/lib/supabase/server";
 import {
   maintenanceFormSchema,
@@ -239,6 +240,20 @@ export async function discardDraftMaintenanceRecord(id: string) {
 
   if (existing.status !== "draft") {
     return { error: copy.maintenance.errors.discard };
+  }
+
+  const { data: photoRows } = await auth.supabase
+    .from("photos")
+    .select("storage_path")
+    .eq("user_id", auth.user.id)
+    .eq("maintenance_record_id", id);
+
+  const paths = (photoRows ?? [])
+    .map((row) => row.storage_path as string)
+    .filter(Boolean);
+
+  if (paths.length > 0) {
+    await auth.supabase.storage.from(WORKSHOP_MEDIA_BUCKET).remove(paths);
   }
 
   const { error } = await auth.supabase
