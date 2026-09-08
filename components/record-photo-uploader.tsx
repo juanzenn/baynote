@@ -24,7 +24,7 @@ import {
   type ProcessedWorkshopImage,
 } from "@/lib/images/process";
 import { MAX_PHOTOS_PER_RECORD } from "@/lib/supabase/storage";
-import { photoTypeValues, type PhotoType } from "@/lib/photos";
+import { photoTypeValues, type PhotoType } from "@/lib/photo-shared";
 import { cn } from "@/lib/utils";
 
 type PendingPhoto = ProcessedWorkshopImage & { key: string };

@@ -28,7 +28,7 @@ import {
   groupPhotosByType,
   photoTypeValues,
   type PhotoRecord,
-} from "@/lib/photos";
+} from "@/lib/photo-shared";
 import { cn } from "@/lib/utils";
 
 const EMPHASIZED = new Set(["before", "after"]);

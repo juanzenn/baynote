@@ -3,26 +3,14 @@ import "server-only";
 import { copy } from "@/lib/copy";
 import { getSupabasePublicEnv } from "@/lib/env";
 import { getSignedMediaUrl } from "@/lib/media";
+import {
+  type PhotoRecord,
+  type PhotoType,
+} from "@/lib/photo-shared";
 import { createClient } from "@/lib/supabase/server";
 
-export const photoTypeValues = [
-  "before",
-  "during",
-  "after",
-  "general",
-] as const;
-
-export type PhotoType = (typeof photoTypeValues)[number];
-
-export type PhotoRecord = {
-  id: string;
-  maintenanceRecordId: string;
-  storagePath: string;
-  photoType: PhotoType;
-  caption: string | null;
-  createdAt: string;
-  signedUrl?: string | null;
-};
+export type { PhotoRecord, PhotoType } from "@/lib/photo-shared";
+export { groupPhotosByType, photoTypeValues } from "@/lib/photo-shared";
 
 type PhotoRow = {
   id: string;
@@ -80,17 +68,4 @@ export async function listRecordPhotos(recordId: string) {
   );
 
   return withUrls;
-}
-
-export function groupPhotosByType(photos: PhotoRecord[]) {
-  const groups: Record<PhotoType, PhotoRecord[]> = {
-    before: [],
-    during: [],
-    after: [],
-    general: [],
-  };
-  for (const photo of photos) {
-    groups[photo.photoType].push(photo);
-  }
-  return groups;
 }

@@ -13,7 +13,7 @@ import {
   recordPhotoPath,
 } from "@/lib/supabase/storage";
 import { createClient } from "@/lib/supabase/server";
-import { photoTypeValues, type PhotoType } from "@/lib/photos";
+import { photoTypeValues, type PhotoType } from "@/lib/photo-shared";
 
 async function requireUser() {
   if (!getSupabasePublicEnv()) {
