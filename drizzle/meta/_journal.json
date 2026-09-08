@@ -22,6 +22,13 @@
       "when": 1788864000000,
       "tag": "0002_m1_customer_vehicle_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1788886293110,
+      "tag": "0003_harsh_masque",
+      "breakpoints": true
     }
   ]
 }

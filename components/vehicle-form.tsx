@@ -2,10 +2,12 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
-import { useTransition, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { useState, useTransition, type ReactNode } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 
+import { ImagePicker } from "@/components/image-picker";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -23,8 +25,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { createVehicle, updateVehicle } from "@/lib/actions/vehicles";
+import {
+  createVehicle,
+  updateVehicle,
+  upsertVehicleCover,
+} from "@/lib/actions/vehicles";
 import { copy } from "@/lib/copy";
+import type { ProcessedWorkshopImage } from "@/lib/images/process";
 import { routes } from "@/lib/routes";
 import type { VehicleRecord } from "@/lib/vehicles";
 import {
@@ -72,18 +79,25 @@ export function VehicleForm({
   customerId,
   vehicle,
   backHref,
+  existingCoverUrl,
 }: {
   customerId: string;
   vehicle?: VehicleRecord;
   backHref: string;
+  existingCoverUrl?: string | null;
 }) {
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const [cover, setCover] = useState<ProcessedWorkshopImage | null>(null);
+  const [removeCover, setRemoveCover] = useState(false);
   const form = useForm<VehicleFormValues>({
     resolver: zodResolver(vehicleFormSchema),
     defaultValues: vehicle ? toFormValues(vehicle) : emptyValues(),
   });
 
   const title = vehicle ? copy.vehicles.edit : copy.vehicles.add;
+  const hasExistingCover =
+    Boolean(vehicle?.coverImagePath) && !removeCover && !cover;
 
   return (
     <div className="mx-auto grid max-w-xl gap-6">
@@ -105,12 +119,71 @@ export function VehicleForm({
                 const result = vehicle
                   ? await updateVehicle(vehicle.id, values)
                   : await createVehicle(customerId, values);
-                if (result?.error) {
-                  toast.error(result.error);
+
+                if (!result || "error" in result) {
+                  toast.error(result?.error ?? copy.vehicles.errors.save);
+                  return;
                 }
+
+                const vehicleId = result.id;
+
+                if (cover) {
+                  const data = new FormData();
+                  data.set("file", cover.file, cover.file.name);
+                  const coverResult = await upsertVehicleCover(vehicleId, data);
+                  if (coverResult.error) {
+                    toast.error(coverResult.error);
+                    router.push(routes.vehicle(vehicleId));
+                    router.refresh();
+                    return;
+                  }
+                } else if (removeCover && vehicle?.coverImagePath) {
+                  const data = new FormData();
+                  data.set("remove", "true");
+                  const coverResult = await upsertVehicleCover(vehicleId, data);
+                  if (coverResult.error) {
+                    toast.error(coverResult.error);
+                    router.push(routes.vehicle(vehicleId));
+                    router.refresh();
+                    return;
+                  }
+                }
+
+                toast.success(copy.vehicles.saved);
+                router.push(routes.vehicle(vehicleId));
+                router.refresh();
               });
             })}
           >
+            <div className="grid gap-2">
+              <ImagePicker
+                label={copy.vehicles.coverPhoto}
+                value={cover}
+                onChange={(image) => {
+                  setCover(image);
+                  if (image) {
+                    setRemoveCover(false);
+                  }
+                }}
+                hasExisting={hasExistingCover}
+                onRemoveExisting={() => {
+                  setRemoveCover(true);
+                  setCover(null);
+                }}
+                disabled={pending}
+              />
+              {hasExistingCover && existingCoverUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element -- signed storage URL
+                <img
+                  src={existingCoverUrl}
+                  alt={copy.vehicles.coverPhoto}
+                  className="max-h-56 w-full rounded-lg border object-contain bg-muted/40"
+                />
+              ) : null}
+              <p className="text-sm text-muted-foreground">
+                {copy.vehicles.coverPhotoHint}
+              </p>
+            </div>
             <Field
               id="make"
               label={copy.vehicles.make}

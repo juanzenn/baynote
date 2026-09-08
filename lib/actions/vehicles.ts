@@ -1,17 +1,19 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 
 import { copy } from "@/lib/copy";
 import { getSupabasePublicEnv } from "@/lib/env";
 import { routes } from "@/lib/routes";
+import {
+  WORKSHOP_MEDIA_BUCKET,
+  vehicleCoverPath,
+} from "@/lib/supabase/storage";
 import { createClient } from "@/lib/supabase/server";
 import {
   vehicleFormSchema,
   vehicleToColumns,
 } from "@/lib/validations/vehicles";
-
 async function requireUser() {
   if (!getSupabasePublicEnv()) {
     return { error: copy.auth.errors.missingConfig as string };
@@ -90,7 +92,7 @@ export async function createVehicle(customerId: string, input: unknown) {
   revalidatePath(routes.customers);
   revalidatePath(routes.customer(customerId));
   revalidatePath(routes.vehicles);
-  redirect(routes.vehicle(data.id));
+  return { id: data.id as string };
 }
 
 export async function updateVehicle(id: string, input: unknown) {
@@ -137,7 +139,94 @@ export async function updateVehicle(id: string, input: unknown) {
   revalidatePath(routes.vehicle(id));
   revalidatePath(routes.vehicleEdit(id));
   revalidatePath(routes.customer(existing.customer_id));
-  redirect(routes.vehicle(id));
+  return { id };
+}
+
+/**
+ * Replace or remove the vehicle cover after the client image pipeline.
+ * Never persists a path when Storage upload fails.
+ */
+export async function upsertVehicleCover(
+  vehicleId: string,
+  formData: FormData,
+) {
+  const auth = await requireUser();
+  if ("error" in auth) {
+    return { error: auth.error };
+  }
+
+  const { data: existing, error: existingError } = await auth.supabase
+    .from("vehicles")
+    .select("id, customer_id, cover_image_path")
+    .eq("id", vehicleId)
+    .eq("user_id", auth.user.id)
+    .maybeSingle();
+
+  if (existingError || !existing) {
+    return { error: copy.vehicles.errors.notFound };
+  }
+
+  const path = vehicleCoverPath(auth.user.id, vehicleId);
+  const remove = formData.get("remove") === "true";
+  const file = formData.get("file");
+
+  if (remove) {
+    await auth.supabase.storage.from(WORKSHOP_MEDIA_BUCKET).remove([path]);
+    const { error } = await auth.supabase
+      .from("vehicles")
+      .update({
+        cover_image_path: null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", vehicleId)
+      .eq("user_id", auth.user.id);
+
+    if (error) {
+      return { error: copy.photos.errors.upload };
+    }
+
+    revalidatePath(routes.vehicle(vehicleId));
+    revalidatePath(routes.vehicleEdit(vehicleId));
+    revalidatePath(routes.customer(existing.customer_id));
+    revalidatePath(routes.vehicles);
+    return { success: true as const };
+  }
+
+  if (!(file instanceof File) || file.size === 0) {
+    return { error: copy.photos.errors.notImage };
+  }
+
+  const { error: uploadError } = await auth.supabase.storage
+    .from(WORKSHOP_MEDIA_BUCKET)
+    .upload(path, file, {
+      upsert: true,
+      contentType: file.type || "image/jpeg",
+      cacheControl: "3600",
+    });
+
+  if (uploadError) {
+    return { error: copy.photos.errors.upload };
+  }
+
+  const { error } = await auth.supabase
+    .from("vehicles")
+    .update({
+      cover_image_path: path,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", vehicleId)
+    .eq("user_id", auth.user.id);
+
+  if (error) {
+    await auth.supabase.storage.from(WORKSHOP_MEDIA_BUCKET).remove([path]);
+    return { error: copy.photos.errors.upload };
+  }
+
+  revalidatePath(routes.vehicle(vehicleId));
+  revalidatePath(routes.vehicleEdit(vehicleId));
+  revalidatePath(routes.customer(existing.customer_id));
+  revalidatePath(routes.vehicles);
+  return { success: true as const, path };
 }
 
 export async function archiveVehicle(id: string) {

@@ -170,6 +170,7 @@ export const maintenanceRecords = pgTable(
     km: integer("km").notNull(),
     status: recordStatus("status").notNull().default("draft"),
     ownerNotes: text("owner_notes"),
+    internalNotes: text("internal_notes"),
     nextServiceDate: date("next_service_date"),
     nextServiceKm: integer("next_service_km"),
     ...timestamps,
