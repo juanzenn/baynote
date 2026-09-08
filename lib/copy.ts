@@ -96,6 +96,12 @@ export const copy = {
     statusActive: "Activo",
     statusArchived: "Archivado",
     backToList: "Volver a clientes",
+    detail: "Detalle del cliente",
+    vehicles: "Vehículos",
+    vehicleCount: (n: number) =>
+      n === 1 ? "1 vehículo" : `${n} vehículos`,
+    vehiclesEmpty: "Este cliente todavía no tiene vehículos.",
+    addVehicle: "Agregar vehículo",
     errors: {
       name: "El nombre es obligatorio.",
       phoneOrEmail: "Indica al menos un teléfono o un correo.",
