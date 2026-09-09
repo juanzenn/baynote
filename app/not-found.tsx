@@ -6,7 +6,7 @@ export default function NotFound() {
     <main className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-16 text-center">
       <h1 className="text-3xl">{copy.common.notFoundTitle}</h1>
       <p className="text-muted-foreground">{copy.common.notFoundBody}</p>
-      <a className="text-primary underline-offset-4 hover:underline" href={routes.customers}>
+      <a className="text-primary underline-offset-4 hover:underline" href={routes.home}>
         {copy.common.backHome}
       </a>
     </main>

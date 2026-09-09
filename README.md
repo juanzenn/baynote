@@ -20,7 +20,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Signed-out visitors land on **Iniciar sesión**. After sign-in you go to **Clientes** until the dashboard ships.
+Open [http://localhost:3000](http://localhost:3000). Signed-out visitors land on **Iniciar sesión**. After sign-in you go to **Inicio**.
 
 ```bash
 npm run test

@@ -49,7 +49,7 @@ export async function signIn(input: unknown) {
   }
 
   revalidatePath("/", "layout");
-  redirect(routes.customers);
+  redirect(routes.home);
 }
 
 export async function signUp(input: unknown) {
@@ -81,7 +81,7 @@ export async function signUp(input: unknown) {
   }
 
   revalidatePath("/", "layout");
-  redirect(routes.customers);
+  redirect(routes.home);
 }
 
 export async function signOut() {

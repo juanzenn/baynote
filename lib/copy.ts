@@ -367,6 +367,18 @@ export const copy = {
     },
   },
 
+  dashboard: {
+    title: "Inicio",
+    customers: "Clientes",
+    vehicles: "Vehículos",
+    jobsThisMonth: "Trabajos este mes",
+    upcomingService: "Próximo servicio",
+    recentTitle: "Actividad reciente",
+    recentEmpty: "Todavía no hay trabajos completados.",
+    addCustomer: "Agregar cliente",
+    addWork: "Agregar trabajo",
+  },
+
   placeholders: {
     comingSoon: "Esta sección llega pronto.",
     home: "Aquí vas a ver el resumen de tu taller: trabajos del mes y próximos servicios.",
@@ -384,7 +396,7 @@ export const copy = {
     errorBody: "Recarga la página e inténtalo otra vez.",
     notFoundTitle: "Página no encontrada",
     notFoundBody: "Esa ruta no existe.",
-    backHome: "Ir a Clientes",
+    backHome: "Ir a Inicio",
     retry: "Reintentar",
     cancel: "Cancelar",
     save: "Guardar",
