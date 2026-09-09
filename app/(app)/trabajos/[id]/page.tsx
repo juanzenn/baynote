@@ -8,6 +8,7 @@ import { RecordLaborSection } from "@/components/record-labor-section";
 import { RecordPartsSection } from "@/components/record-parts-section";
 import { RecordPhotoGallery } from "@/components/record-photo-gallery";
 import { RecordPhotoUploader } from "@/components/record-photo-uploader";
+import { RecordStatusActions } from "@/components/record-status-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -97,6 +98,10 @@ export default async function TrabajoDetailPage({
           {record.status === "draft" ? (
             <DiscardDraftButton recordId={record.id} />
           ) : null}
+          <RecordStatusActions
+            recordId={record.id}
+            status={record.status}
+          />
           <Button asChild variant="outline" className="h-10">
             <Link href={routes.workEdit(record.id)}>{copy.common.edit}</Link>
           </Button>

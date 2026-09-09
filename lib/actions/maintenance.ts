@@ -11,6 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 import {
   maintenanceFormSchema,
   maintenanceToColumns,
+  recordStatusValues,
 } from "@/lib/validations/maintenance";
 
 async function requireUser() {
@@ -221,6 +222,81 @@ export async function updateMaintenanceRecord(id: string, input: unknown) {
   revalidateWorkPaths(id, vehicle.id, vehicle.customer_id);
 
   return { id, warning: kmResult.warning };
+}
+
+export async function updateMaintenanceRecordStatus(
+  id: string,
+  status: unknown,
+) {
+  const auth = await requireUser();
+  if ("error" in auth) {
+    return { error: auth.error };
+  }
+
+  const parsedStatus = recordStatusValues.includes(
+    status as (typeof recordStatusValues)[number],
+  )
+    ? (status as (typeof recordStatusValues)[number])
+    : null;
+
+  if (!parsedStatus) {
+    return { error: copy.maintenance.errors.status };
+  }
+
+  const { data: existing, error: existingError } = await auth.supabase
+    .from("maintenance_records")
+    .select("id, vehicle_id, km, status")
+    .eq("id", id)
+    .eq("user_id", auth.user.id)
+    .maybeSingle();
+
+  if (existingError || !existing) {
+    return { error: copy.maintenance.errors.notFound };
+  }
+
+  if (existing.status === parsedStatus) {
+    return { id, success: copy.maintenance.statusChanged };
+  }
+
+  const vehicle = await loadActiveVehicle(
+    auth.supabase,
+    auth.user.id,
+    existing.vehicle_id,
+  );
+
+  if (!vehicle) {
+    return { error: copy.vehicles.errors.notFound };
+  }
+
+  const { error } = await auth.supabase
+    .from("maintenance_records")
+    .update({
+      status: parsedStatus,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", id)
+    .eq("user_id", auth.user.id);
+
+  if (error) {
+    return { error: copy.maintenance.errors.status };
+  }
+
+  const kmResult = await maybeBumpVehicleKm({
+    supabase: auth.supabase,
+    userId: auth.user.id,
+    vehicleId: vehicle.id,
+    vehicleKm: vehicle.current_km,
+    recordKm: existing.km as number,
+    status: parsedStatus,
+  });
+
+  revalidateWorkPaths(id, vehicle.id, vehicle.customer_id);
+
+  return {
+    id,
+    success: copy.maintenance.statusChanged,
+    warning: kmResult.warning,
+  };
 }
 
 export async function discardDraftMaintenanceRecord(id: string) {

@@ -333,6 +333,10 @@ export const copy = {
       completed: "Completado",
       cancelled: "Cancelado",
     },
+    statusChanged: "Estado actualizado.",
+    complete: "Completar",
+    markInProgress: "En curso",
+    changeStatus: "Cambiar estado",
     ownerNotes: "Notas para el cliente",
     internalNotes: "Notas internas",
     nextServiceDate: "Próximo servicio (fecha)",
@@ -359,6 +363,7 @@ export const copy = {
       load: "No se pudieron cargar los trabajos.",
       discard: "Solo se pueden descartar borradores.",
       discardFailed: "No se pudo descartar el borrador.",
+      status: "No se pudo cambiar el estado.",
     },
   },
 
