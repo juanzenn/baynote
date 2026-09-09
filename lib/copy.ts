@@ -243,6 +243,14 @@ export const copy = {
     },
   },
 
+  cost: {
+    section: "Resumen de costos",
+    parts: "Repuestos",
+    labor: "Mano de obra",
+    total: "Total",
+    historicalSpend: "Gasto histórico",
+  },
+
   labor: {
     section: "Mano de obra",
     add: "Agregar mano de obra",

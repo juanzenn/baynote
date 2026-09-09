@@ -32,7 +32,7 @@ async function loadOwnedRecord(
 ) {
   const { data, error } = await supabase
     .from("maintenance_records")
-    .select("id, vehicle_id")
+    .select("id, vehicle_id, vehicles(customer_id)")
     .eq("id", recordId)
     .eq("user_id", userId)
     .maybeSingle();
@@ -41,13 +41,32 @@ async function loadOwnedRecord(
     return null;
   }
 
-  return data as { id: string; vehicle_id: string };
+  const vehicleJoin = data.vehicles as
+    | { customer_id: string }
+    | { customer_id: string }[]
+    | null;
+  const customerId = Array.isArray(vehicleJoin)
+    ? vehicleJoin[0]?.customer_id
+    : vehicleJoin?.customer_id;
+
+  return {
+    id: data.id as string,
+    vehicle_id: data.vehicle_id as string,
+    customer_id: customerId as string | undefined,
+  };
 }
 
-function revalidateLaborPaths(recordId: string, vehicleId: string) {
+function revalidateLaborPaths(
+  recordId: string,
+  vehicleId: string,
+  customerId?: string,
+) {
   revalidatePath(routes.work(recordId));
   revalidatePath(routes.workEdit(recordId));
   revalidatePath(routes.vehicle(vehicleId));
+  if (customerId) {
+    revalidatePath(routes.customer(customerId));
+  }
 }
 
 export async function createLaborEntry(recordId: string, input: unknown) {
@@ -100,7 +119,7 @@ export async function createLaborEntry(recordId: string, input: unknown) {
     return { error: copy.labor.errors.save };
   }
 
-  revalidateLaborPaths(recordId, record.vehicle_id);
+  revalidateLaborPaths(recordId, record.vehicle_id, record.customer_id);
   return { id: data.id as string, success: copy.labor.saved };
 }
 
@@ -151,7 +170,7 @@ export async function updateLaborEntry(laborId: string, input: unknown) {
     return { error: copy.labor.errors.save };
   }
 
-  revalidateLaborPaths(record.id, record.vehicle_id);
+  revalidateLaborPaths(record.id, record.vehicle_id, record.customer_id);
   return { id: laborId, success: copy.labor.saved };
 }
 
@@ -191,6 +210,6 @@ export async function deleteLaborEntry(laborId: string) {
     return { error: copy.labor.errors.remove };
   }
 
-  revalidateLaborPaths(record.id, record.vehicle_id);
+  revalidateLaborPaths(record.id, record.vehicle_id, record.customer_id);
   return { success: copy.labor.removed };
 }

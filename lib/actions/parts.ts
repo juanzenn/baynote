@@ -32,7 +32,7 @@ async function loadOwnedRecord(
 ) {
   const { data, error } = await supabase
     .from("maintenance_records")
-    .select("id, vehicle_id")
+    .select("id, vehicle_id, vehicles(customer_id)")
     .eq("id", recordId)
     .eq("user_id", userId)
     .maybeSingle();
@@ -41,13 +41,32 @@ async function loadOwnedRecord(
     return null;
   }
 
-  return data as { id: string; vehicle_id: string };
+  const vehicleJoin = data.vehicles as
+    | { customer_id: string }
+    | { customer_id: string }[]
+    | null;
+  const customerId = Array.isArray(vehicleJoin)
+    ? vehicleJoin[0]?.customer_id
+    : vehicleJoin?.customer_id;
+
+  return {
+    id: data.id as string,
+    vehicle_id: data.vehicle_id as string,
+    customer_id: customerId as string | undefined,
+  };
 }
 
-function revalidatePartPaths(recordId: string, vehicleId: string) {
+function revalidatePartPaths(
+  recordId: string,
+  vehicleId: string,
+  customerId?: string,
+) {
   revalidatePath(routes.work(recordId));
   revalidatePath(routes.workEdit(recordId));
   revalidatePath(routes.vehicle(vehicleId));
+  if (customerId) {
+    revalidatePath(routes.customer(customerId));
+  }
 }
 
 export async function createPart(recordId: string, input: unknown) {
@@ -100,7 +119,7 @@ export async function createPart(recordId: string, input: unknown) {
     return { error: copy.parts.errors.save };
   }
 
-  revalidatePartPaths(recordId, record.vehicle_id);
+  revalidatePartPaths(recordId, record.vehicle_id, record.customer_id);
   return { id: data.id as string, success: copy.parts.saved };
 }
 
@@ -151,7 +170,7 @@ export async function updatePart(partId: string, input: unknown) {
     return { error: copy.parts.errors.save };
   }
 
-  revalidatePartPaths(record.id, record.vehicle_id);
+  revalidatePartPaths(record.id, record.vehicle_id, record.customer_id);
   return { id: partId, success: copy.parts.saved };
 }
 
@@ -191,6 +210,6 @@ export async function deletePart(partId: string) {
     return { error: copy.parts.errors.remove };
   }
 
-  revalidatePartPaths(record.id, record.vehicle_id);
+  revalidatePartPaths(record.id, record.vehicle_id, record.customer_id);
   return { success: copy.parts.removed };
 }

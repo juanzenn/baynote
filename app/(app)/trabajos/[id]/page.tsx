@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { DiscardDraftButton } from "@/components/discard-draft-button";
+import { RecordCostSummaryCard } from "@/components/record-cost-summary";
 import { RecordLaborSection } from "@/components/record-labor-section";
 import { RecordPartsSection } from "@/components/record-parts-section";
 import { RecordPhotoGallery } from "@/components/record-photo-gallery";
@@ -15,6 +16,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { recordCostSummary } from "@/lib/calculations/summary";
 import { copy } from "@/lib/copy";
 import { listRecordLabor } from "@/lib/labor";
 import { getMaintenanceRecord } from "@/lib/maintenance";
@@ -60,6 +62,17 @@ export default async function TrabajoDetailPage({
     record.status === "draft" || record.status === "in_progress";
   const markupBps = profile?.partsMarkupBps ?? 0;
   const defaultLaborRateCents = profile?.defaultLaborRateCents ?? 0;
+  const costSummary = recordCostSummary(
+    parts.map((p) => ({
+      quantity: p.quantity,
+      unitCostCents: p.unitCostCents,
+    })),
+    labor.map((l) => ({
+      durationMinutes: l.durationMinutes,
+      hourlyRateCents: l.hourlyRateCents,
+    })),
+    markupBps,
+  );
 
   return (
     <div className="mx-auto grid max-w-3xl gap-6">
@@ -161,6 +174,8 @@ export default async function TrabajoDetailPage({
         entries={labor}
         defaultRateCents={defaultLaborRateCents}
       />
+
+      <RecordCostSummaryCard summary={costSummary} />
 
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">

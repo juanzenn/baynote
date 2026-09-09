@@ -13,7 +13,9 @@ import {
 } from "@/components/ui/card";
 import { copy } from "@/lib/copy";
 import { getSignedMediaUrl } from "@/lib/media";
+import { centsToDollarString } from "@/lib/money";
 import { routes } from "@/lib/routes";
+import { getVehicleCompletedSpendCents } from "@/lib/spend";
 import { getVehicle, vehicleLabel } from "@/lib/vehicles";
 
 export const dynamic = "force-dynamic";
@@ -43,7 +45,10 @@ export default async function VehiculoDetailPage({
   }
 
   const identity = `${vehicle.year} ${vehicle.make} ${vehicle.model}`;
-  const coverUrl = await getSignedMediaUrl(vehicle.coverImagePath);
+  const [coverUrl, totalCostCents] = await Promise.all([
+    getSignedMediaUrl(vehicle.coverImagePath),
+    getVehicleCompletedSpendCents(vehicle.id),
+  ]);
 
   return (
     <div className="mx-auto grid max-w-3xl gap-6">
@@ -160,7 +165,16 @@ export default async function VehiculoDetailPage({
       <div className="grid gap-4 sm:grid-cols-2">
         <EmptySlot title={copy.vehicles.lastService} />
         <EmptySlot title={copy.vehicles.upcomingService} />
-        <EmptySlot title={copy.vehicles.totalCost} />
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{copy.vehicles.totalCost}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="numeric text-2xl font-medium">
+              ${centsToDollarString(totalCostCents)}
+            </p>
+          </CardContent>
+        </Card>
         <EmptySlot title={copy.vehicles.timeline} />
       </div>
     </div>

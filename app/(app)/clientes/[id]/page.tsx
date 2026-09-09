@@ -13,7 +13,9 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { copy } from "@/lib/copy";
 import { getCustomer } from "@/lib/customers";
+import { centsToDollarString } from "@/lib/money";
 import { routes } from "@/lib/routes";
+import { getCustomerCompletedSpendCents } from "@/lib/spend";
 import { listCustomerVehicles, vehicleLabel } from "@/lib/vehicles";
 
 export const dynamic = "force-dynamic";
@@ -43,6 +45,7 @@ export default async function ClienteDetailPage({
   }
 
   const vehicles = await listCustomerVehicles(customer.id, "all");
+  const spendCents = await getCustomerCompletedSpendCents(customer.id);
   const preferredLabel =
     copy.customers.preferredContactOptions[customer.preferredContact];
 
@@ -85,6 +88,10 @@ export default async function ClienteDetailPage({
             label={copy.customers.preferredContact}
             value={preferredLabel}
           />
+          <div className="grid gap-1 sm:grid-cols-[10rem_1fr] sm:gap-4">
+            <p className="text-muted-foreground">{copy.cost.historicalSpend}</p>
+            <p className="numeric">${centsToDollarString(spendCents)}</p>
+          </div>
           {customer.notes ? (
             <>
               <Separator />
