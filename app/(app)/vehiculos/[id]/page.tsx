@@ -3,6 +3,10 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { VehicleArchiveActions } from "@/components/vehicle-archive-actions";
+import {
+  LastServiceCard,
+  VehicleTimeline,
+} from "@/components/vehicle-timeline";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,9 +15,20 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  pickUpcomingSource,
+  resolveUpcomingService,
+} from "@/lib/calculations/upcoming";
 import { copy } from "@/lib/copy";
 import { getSignedMediaUrl } from "@/lib/media";
+import { centsToDollarString } from "@/lib/money";
 import { routes } from "@/lib/routes";
+import { getVehicleCompletedSpendCents } from "@/lib/spend";
+import {
+  latestCompletedService,
+  listVehicleTimeline,
+} from "@/lib/timeline";
+import { formatDateDisplay } from "@/lib/validations/maintenance";
 import { getVehicle, vehicleLabel } from "@/lib/vehicles";
 
 export const dynamic = "force-dynamic";
@@ -43,7 +58,18 @@ export default async function VehiculoDetailPage({
   }
 
   const identity = `${vehicle.year} ${vehicle.make} ${vehicle.model}`;
-  const coverUrl = await getSignedMediaUrl(vehicle.coverImagePath);
+  const [coverUrl, totalCostCents, timeline] = await Promise.all([
+    getSignedMediaUrl(vehicle.coverImagePath),
+    getVehicleCompletedSpendCents(vehicle.id),
+    listVehicleTimeline(vehicle.id),
+  ]);
+  const lastService = latestCompletedService(timeline);
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const upcoming = resolveUpcomingService({
+    todayIso,
+    currentKm: vehicle.currentKm,
+    source: pickUpcomingSource(timeline),
+  });
 
   return (
     <div className="mx-auto grid max-w-3xl gap-6">
@@ -158,10 +184,50 @@ export default async function VehiculoDetailPage({
       </Card>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <EmptySlot title={copy.vehicles.lastService} />
-        <EmptySlot title={copy.vehicles.upcomingService} />
-        <EmptySlot title={copy.vehicles.totalCost} />
-        <EmptySlot title={copy.vehicles.timeline} />
+        <LastServiceCard item={lastService} />
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">
+              {copy.vehicles.upcomingService}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-2">
+            {upcoming.hasData ? (
+              <>
+                {upcoming.isDue ? (
+                  <Badge variant="outline">{copy.vehicles.upcomingDue}</Badge>
+                ) : (
+                  <Badge variant="outline">{copy.vehicles.upcomingKnown}</Badge>
+                )}
+                {upcoming.nextDate ? (
+                  <p className="text-sm">
+                    {formatDateDisplay(upcoming.nextDate)}
+                  </p>
+                ) : null}
+                {upcoming.nextKm != null ? (
+                  <p className="numeric text-sm">
+                    {upcoming.nextKm.toLocaleString("es-VE")} km
+                  </p>
+                ) : null}
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                {copy.vehicles.emptySection}
+              </p>
+            )}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{copy.vehicles.totalCost}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="numeric text-2xl font-medium">
+              ${centsToDollarString(totalCostCents)}
+            </p>
+          </CardContent>
+        </Card>
+        <VehicleTimeline items={timeline} />
       </div>
     </div>
   );
@@ -183,18 +249,5 @@ function DetailRow({
       <p className="text-muted-foreground">{label}</p>
       <div>{value}</div>
     </div>
-  );
-}
-
-function EmptySlot({ title }: { title: string }) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">{title}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <p className="text-sm text-muted-foreground">{copy.vehicles.emptySection}</p>
-      </CardContent>
-    </Card>
   );
 }

@@ -3,8 +3,12 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { DiscardDraftButton } from "@/components/discard-draft-button";
+import { RecordCostSummaryCard } from "@/components/record-cost-summary";
+import { RecordLaborSection } from "@/components/record-labor-section";
+import { RecordPartsSection } from "@/components/record-parts-section";
 import { RecordPhotoGallery } from "@/components/record-photo-gallery";
 import { RecordPhotoUploader } from "@/components/record-photo-uploader";
+import { RecordStatusActions } from "@/components/record-status-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,9 +17,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { recordCostSummary } from "@/lib/calculations/summary";
 import { copy } from "@/lib/copy";
+import { listRecordLabor } from "@/lib/labor";
 import { getMaintenanceRecord } from "@/lib/maintenance";
+import { listRecordParts } from "@/lib/parts";
 import { listRecordPhotos } from "@/lib/photos";
+import { getWorkshopProfile } from "@/lib/profile";
 import { routes } from "@/lib/routes";
 import { formatDateDisplay } from "@/lib/validations/maintenance";
 
@@ -45,9 +53,27 @@ export default async function TrabajoDetailPage({
     notFound();
   }
 
-  const photos = await listRecordPhotos(record.id);
+  const [photos, parts, labor, profile] = await Promise.all([
+    listRecordPhotos(record.id),
+    listRecordParts(record.id),
+    listRecordLabor(record.id),
+    getWorkshopProfile(),
+  ]);
   const canAddPhotos =
     record.status === "draft" || record.status === "in_progress";
+  const markupBps = profile?.partsMarkupBps ?? 0;
+  const defaultLaborRateCents = profile?.defaultLaborRateCents ?? 0;
+  const costSummary = recordCostSummary(
+    parts.map((p) => ({
+      quantity: p.quantity,
+      unitCostCents: p.unitCostCents,
+    })),
+    labor.map((l) => ({
+      durationMinutes: l.durationMinutes,
+      hourlyRateCents: l.hourlyRateCents,
+    })),
+    markupBps,
+  );
 
   return (
     <div className="mx-auto grid max-w-3xl gap-6">
@@ -72,6 +98,10 @@ export default async function TrabajoDetailPage({
           {record.status === "draft" ? (
             <DiscardDraftButton recordId={record.id} />
           ) : null}
+          <RecordStatusActions
+            recordId={record.id}
+            status={record.status}
+          />
           <Button asChild variant="outline" className="h-10">
             <Link href={routes.workEdit(record.id)}>{copy.common.edit}</Link>
           </Button>
@@ -137,6 +167,20 @@ export default async function TrabajoDetailPage({
           />
         </CardContent>
       </Card>
+
+      <RecordPartsSection
+        recordId={record.id}
+        parts={parts}
+        markupBps={markupBps}
+      />
+
+      <RecordLaborSection
+        recordId={record.id}
+        entries={labor}
+        defaultRateCents={defaultLaborRateCents}
+      />
+
+      <RecordCostSummaryCard summary={costSummary} />
 
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
