@@ -178,6 +178,8 @@ export const copy = {
     coverPhotoHint: "Opcional. Sirve para reconocer el vehículo.",
     lastService: "Último servicio",
     upcomingService: "Próximo servicio",
+    upcomingDue: "Próximo a vencer",
+    upcomingKnown: "Programado",
     totalCost: "Costo total",
     timeline: "Historial",
     emptySection: "Todavía no hay datos aquí.",

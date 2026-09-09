@@ -14,6 +14,15 @@ export type {
   PartLineInput,
   LaborLineInput,
 } from "@/lib/calculations/summary";
+export {
+  resolveUpcomingService,
+  pickUpcomingSource,
+  addDaysIso,
+} from "@/lib/calculations/upcoming";
+export type {
+  UpcomingSource,
+  UpcomingResult,
+} from "@/lib/calculations/upcoming";
 
 import { partLineCents } from "@/lib/calculations/parts";
 import { laborLineCents } from "@/lib/calculations/labor";
