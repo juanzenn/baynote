@@ -90,3 +90,24 @@ If you prefer the SQL editor for everything, apply [`drizzle/0000_wealthy_violat
 ```
 
 Bucket id: `workshop-media`. Policies allow an authenticated user to read/write only under their own `{user_id}` prefix.
+
+## Demo seed (optional)
+
+Portfolio / friend demos need more than empty tables. Seed **only** a dedicated demo login — never a live friend’s workshop.
+
+1. Create the demo account in the app (**Crear cuenta**) or in Supabase Auth.
+2. Run:
+
+```bash
+npm run db:seed -- --email=demo@example.com --confirm-demo-seed
+```
+
+Safety rails:
+
+- Without `--confirm-demo-seed` the script exits immediately.
+- It seeds **only** the user matching `--email`.
+- If that user already has customers, it aborts unless you pass `--force` (force still does **not** delete existing rows).
+
+The seed creates 2 customers, 3 vehicles, mixed job statuses, and one completed job with parts, labor, before/after photos, and next-service fields. Money is USD cents; distance is km.
+
+Requires `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `.env.local`.
