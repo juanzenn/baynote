@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { CustomerArchiveActions } from "@/components/customer-archive-actions";
+import { EmptyState } from "@/components/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -122,9 +123,18 @@ export default async function ClienteDetailPage({
         </CardHeader>
         <CardContent>
           {vehicles.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {copy.customers.vehiclesEmpty}
-            </p>
+            <EmptyState
+              title={copy.customers.vehiclesEmpty}
+              description={copy.empty.vehiclesHint}
+              action={
+                customer.status === "active"
+                  ? {
+                      href: routes.customerVehicleNew(customer.id),
+                      label: copy.customers.addVehicle,
+                    }
+                  : undefined
+              }
+            />
           ) : (
             <ul className="grid gap-3">
               {vehicles.map((vehicle) => (

@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -66,7 +67,11 @@ export function DashboardOverviewView({ data }: { data: DashboardOverview }) {
       <section className="grid gap-3">
         <h2 className="text-xl font-medium">{copy.dashboard.recentTitle}</h2>
         {data.recentCompleted.length === 0 ? (
-          <p className="text-muted-foreground">{copy.dashboard.recentEmpty}</p>
+          <EmptyState
+            title={copy.dashboard.recentEmpty}
+            description={copy.dashboard.recentEmptyHint}
+            action={{ href: routes.addWork, label: copy.dashboard.addWork }}
+          />
         ) : (
           <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
             {data.recentCompleted.map((job) => (

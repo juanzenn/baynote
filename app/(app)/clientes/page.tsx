@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -52,9 +53,17 @@ export default async function ClientesPage({
       </div>
 
       {customers.length === 0 ? (
-        <p className="text-muted-foreground">
-          {showArchived ? copy.customers.emptyArchived : copy.customers.empty}
-        </p>
+        <EmptyState
+          title={
+            showArchived ? copy.customers.emptyArchived : copy.customers.empty
+          }
+          description={showArchived ? undefined : copy.empty.customersHint}
+          action={
+            showArchived
+              ? undefined
+              : { href: routes.customerNew, label: copy.customers.add }
+          }
+        />
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border bg-card">
           <Table>

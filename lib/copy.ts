@@ -375,8 +375,18 @@ export const copy = {
     upcomingService: "Próximo servicio",
     recentTitle: "Actividad reciente",
     recentEmpty: "Todavía no hay trabajos completados.",
+    recentEmptyHint:
+      "Cuando completes un trabajo, aparecerá aquí con el total.",
     addCustomer: "Agregar cliente",
     addWork: "Agregar trabajo",
+  },
+
+  empty: {
+    customersHint: "Empieza por registrar a quien trae el vehículo.",
+    vehiclesHint: "Los vehículos viven bajo cada cliente.",
+    vehiclesCta: "Ir a clientes",
+    recordsHint: "El historial de este vehículo se arma con cada trabajo.",
+    photosHint: "Documenta el antes y el después cuando el trabajo lo pida.",
   },
 
   placeholders: {

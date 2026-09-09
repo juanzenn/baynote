@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -43,9 +44,17 @@ export default async function VehiculosPage({
       </div>
 
       {vehicles.length === 0 ? (
-        <p className="text-muted-foreground">
-          {showArchived ? copy.vehicles.emptyArchived : copy.vehicles.empty}
-        </p>
+        <EmptyState
+          title={
+            showArchived ? copy.vehicles.emptyArchived : copy.vehicles.empty
+          }
+          description={showArchived ? undefined : copy.empty.vehiclesHint}
+          action={
+            showArchived
+              ? undefined
+              : { href: routes.customers, label: copy.empty.vehiclesCta }
+          }
+        />
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border bg-card">
           <Table>

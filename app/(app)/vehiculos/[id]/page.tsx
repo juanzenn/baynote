@@ -58,6 +58,7 @@ export default async function VehiculoDetailPage({
   }
 
   const identity = `${vehicle.year} ${vehicle.make} ${vehicle.model}`;
+  const addWorkHref = `${routes.addWork}?vehiculo=${vehicle.id}`;
   const [coverUrl, totalCostCents, timeline] = await Promise.all([
     getSignedMediaUrl(vehicle.coverImagePath),
     getVehicleCompletedSpendCents(vehicle.id),
@@ -92,7 +93,7 @@ export default async function VehiculoDetailPage({
             <p className="text-muted-foreground">{identity}</p>
           ) : null}
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="hidden flex-wrap gap-2 md:flex">
           <VehicleArchiveActions
             vehicleId={vehicle.id}
             status={vehicle.status}
@@ -101,10 +102,24 @@ export default async function VehiculoDetailPage({
             <Link href={routes.vehicleEdit(vehicle.id)}>{copy.common.edit}</Link>
           </Button>
           <Button asChild className="h-10">
-            <Link href={`${routes.addWork}?vehiculo=${vehicle.id}`}>
-              {copy.vehicles.addWork}
-            </Link>
+            <Link href={addWorkHref}>{copy.vehicles.addWork}</Link>
           </Button>
+        </div>
+      </div>
+
+      {/* Thumb-reachable primary action on phone (~390px) */}
+      <div className="grid gap-2 md:hidden">
+        <Button asChild className="h-12 w-full text-base">
+          <Link href={addWorkHref}>{copy.vehicles.addWork}</Link>
+        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline" className="h-10 flex-1">
+            <Link href={routes.vehicleEdit(vehicle.id)}>{copy.common.edit}</Link>
+          </Button>
+          <VehicleArchiveActions
+            vehicleId={vehicle.id}
+            status={vehicle.status}
+          />
         </div>
       </div>
 
@@ -227,7 +242,7 @@ export default async function VehiculoDetailPage({
             </p>
           </CardContent>
         </Card>
-        <VehicleTimeline items={timeline} />
+        <VehicleTimeline items={timeline} addWorkHref={addWorkHref} />
       </div>
     </div>
   );
