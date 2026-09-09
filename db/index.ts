@@ -17,6 +17,6 @@ export function createAdminDb() {
     );
   }
 
-  const client = postgres(url, { max: 1 });
+  const client = postgres(url, { prepare: false });
   return drizzle(client, { schema });
 }
