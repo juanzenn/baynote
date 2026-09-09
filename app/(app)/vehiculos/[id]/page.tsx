@@ -3,6 +3,10 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { VehicleArchiveActions } from "@/components/vehicle-archive-actions";
+import {
+  LastServiceCard,
+  VehicleTimeline,
+} from "@/components/vehicle-timeline";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,6 +20,10 @@ import { getSignedMediaUrl } from "@/lib/media";
 import { centsToDollarString } from "@/lib/money";
 import { routes } from "@/lib/routes";
 import { getVehicleCompletedSpendCents } from "@/lib/spend";
+import {
+  latestCompletedService,
+  listVehicleTimeline,
+} from "@/lib/timeline";
 import { getVehicle, vehicleLabel } from "@/lib/vehicles";
 
 export const dynamic = "force-dynamic";
@@ -45,10 +53,12 @@ export default async function VehiculoDetailPage({
   }
 
   const identity = `${vehicle.year} ${vehicle.make} ${vehicle.model}`;
-  const [coverUrl, totalCostCents] = await Promise.all([
+  const [coverUrl, totalCostCents, timeline] = await Promise.all([
     getSignedMediaUrl(vehicle.coverImagePath),
     getVehicleCompletedSpendCents(vehicle.id),
+    listVehicleTimeline(vehicle.id),
   ]);
+  const lastService = latestCompletedService(timeline);
 
   return (
     <div className="mx-auto grid max-w-3xl gap-6">
@@ -163,7 +173,7 @@ export default async function VehiculoDetailPage({
       </Card>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <EmptySlot title={copy.vehicles.lastService} />
+        <LastServiceCard item={lastService} />
         <EmptySlot title={copy.vehicles.upcomingService} />
         <Card>
           <CardHeader>
@@ -175,7 +185,7 @@ export default async function VehiculoDetailPage({
             </p>
           </CardContent>
         </Card>
-        <EmptySlot title={copy.vehicles.timeline} />
+        <VehicleTimeline items={timeline} />
       </div>
     </div>
   );
