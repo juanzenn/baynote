@@ -58,11 +58,6 @@ export default async function ClientesPage({
             showArchived ? copy.customers.emptyArchived : copy.customers.empty
           }
           description={showArchived ? undefined : copy.empty.customersHint}
-          action={
-            showArchived
-              ? undefined
-              : { href: routes.customerNew, label: copy.customers.add }
-          }
         />
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border bg-card">

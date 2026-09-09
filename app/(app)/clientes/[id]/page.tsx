@@ -126,14 +126,6 @@ export default async function ClienteDetailPage({
             <EmptyState
               title={copy.customers.vehiclesEmpty}
               description={copy.empty.vehiclesHint}
-              action={
-                customer.status === "active"
-                  ? {
-                      href: routes.customerVehicleNew(customer.id),
-                      label: copy.customers.addVehicle,
-                    }
-                  : undefined
-              }
             />
           ) : (
             <ul className="grid gap-3">

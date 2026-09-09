@@ -21,10 +21,8 @@ function shortDescription(text: string): string {
 
 export function VehicleTimeline({
   items,
-  addWorkHref,
 }: {
   items: TimelineItem[];
-  addWorkHref?: string;
 }) {
   return (
     <Card className="sm:col-span-2">
@@ -36,11 +34,6 @@ export function VehicleTimeline({
           <EmptyState
             title={copy.maintenance.empty}
             description={copy.empty.recordsHint}
-            action={
-              addWorkHref
-                ? { href: addWorkHref, label: copy.vehicles.addWork }
-                : undefined
-            }
           />
         ) : (
           <ul className="grid gap-3">

@@ -11,7 +11,6 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { InlineError } from "@/components/ui/inline-error";
 import { Input } from "@/components/ui/input";
@@ -201,7 +200,9 @@ function AuthCard({
       </div>
       <Card>
         <CardHeader>
-          <CardTitle className="font-display text-2xl">{title}</CardTitle>
+          <h1 className="font-display text-2xl font-medium leading-snug">
+            {title}
+          </h1>
           <CardDescription>{description}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-6">
