@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { DiscardDraftButton } from "@/components/discard-draft-button";
+import { RecordPartsSection } from "@/components/record-parts-section";
 import { RecordPhotoGallery } from "@/components/record-photo-gallery";
 import { RecordPhotoUploader } from "@/components/record-photo-uploader";
 import { Badge } from "@/components/ui/badge";
@@ -15,7 +16,9 @@ import {
 } from "@/components/ui/card";
 import { copy } from "@/lib/copy";
 import { getMaintenanceRecord } from "@/lib/maintenance";
+import { listRecordParts } from "@/lib/parts";
 import { listRecordPhotos } from "@/lib/photos";
+import { getWorkshopProfile } from "@/lib/profile";
 import { routes } from "@/lib/routes";
 import { formatDateDisplay } from "@/lib/validations/maintenance";
 
@@ -45,9 +48,14 @@ export default async function TrabajoDetailPage({
     notFound();
   }
 
-  const photos = await listRecordPhotos(record.id);
+  const [photos, parts, profile] = await Promise.all([
+    listRecordPhotos(record.id),
+    listRecordParts(record.id),
+    getWorkshopProfile(),
+  ]);
   const canAddPhotos =
     record.status === "draft" || record.status === "in_progress";
+  const markupBps = profile?.partsMarkupBps ?? 0;
 
   return (
     <div className="mx-auto grid max-w-3xl gap-6">
@@ -137,6 +145,12 @@ export default async function TrabajoDetailPage({
           />
         </CardContent>
       </Card>
+
+      <RecordPartsSection
+        recordId={record.id}
+        parts={parts}
+        markupBps={markupBps}
+      />
 
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
