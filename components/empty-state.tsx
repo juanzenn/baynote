@@ -1,5 +1,4 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 
@@ -62,13 +61,5 @@ export function PageError({
         {retryLabel}
       </Button>
     </div>
-  );
-}
-
-export function InlineError({ children }: { children: ReactNode }) {
-  return (
-    <p className="text-sm text-destructive" role="alert">
-      {children}
-    </p>
   );
 }

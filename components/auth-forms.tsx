@@ -13,6 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { InlineError } from "@/components/ui/inline-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { signIn, signUp } from "@/lib/actions/auth";
@@ -86,7 +87,7 @@ export function SignInForm() {
             {...form.register("password")}
           />
         </Field>
-        {formError ? <p className="text-sm text-destructive">{formError}</p> : null}
+        <InlineError>{formError}</InlineError>
         <Button type="submit" className="h-10" disabled={pending}>
           {pending ? copy.common.loading : copy.auth.submitSignIn}
         </Button>
@@ -172,7 +173,7 @@ export function SignUpForm() {
             {...form.register("confirmPassword")}
           />
         </Field>
-        {formError ? <p className="text-sm text-destructive">{formError}</p> : null}
+        <InlineError>{formError}</InlineError>
         {info ? <p className="text-sm text-primary">{info}</p> : null}
         <Button type="submit" className="h-10" disabled={pending}>
           {pending ? copy.common.loading : copy.auth.submitSignUp}
@@ -227,7 +228,7 @@ function Field({
     <div className="grid gap-2">
       <Label htmlFor={id}>{label}</Label>
       {children}
-      {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
+      <InlineError>{error}</InlineError>
     </div>
   );
 }
