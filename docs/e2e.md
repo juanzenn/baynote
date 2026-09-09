@@ -8,7 +8,7 @@ Assertions use Spanish UI copy (`Clientes`, `Agregar trabajo`, etc.). Search and
 
 Use a **dedicated Supabase project** (or a throwaway Auth user in a shared project). Do not run these against a friend’s live workshop.
 
-- Local: app loads `.env.local` as usual (`NEXT_PUBLIC_SUPABASE_*`). Prefer **Confirm email** off so sign-up creates a session.
+- Local: app loads `.env` as usual (`NEXT_PUBLIC_SUPABASE_*`). Prefer **Confirm email** off so sign-up creates a session.
 - Optional fixed login: `E2E_EMAIL` + `E2E_PASSWORD` (existing user).
 - Without those, each run signs up `e2e+<timestamp>@baynote.test`.
 - `SUPABASE_SERVICE_ROLE_KEY` is **never** passed into the browser or Playwright `use` config. Seed scripts may use it in Node only.

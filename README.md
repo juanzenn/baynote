@@ -15,7 +15,7 @@ Next.js (App Router), TypeScript, Tailwind, shadcn/ui, Supabase, Drizzle, React 
 
 ```bash
 npm install
-cp .env.example .env.local
+cp .env.example .env
 # fill in the Supabase values (see below)
 npm run dev
 ```
@@ -57,14 +57,14 @@ Authentication → Providers → **Email**:
 - For local development, turn **off** “Confirm email” so sign-up creates a session immediately (or keep it on and confirm from the inbox)
 - Optional: customize the email templates to Spanish (`tú`)
 
-Copy into `.env.local`:
+Copy into `.env`:
 
-| Variable | Where |
-|---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | Project Settings → API → Project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Project Settings → API → `anon` `public` key |
-| `SUPABASE_SERVICE_ROLE_KEY` | Project Settings → API → `service_role` (server-only; **never** used for CRUD) |
-| `DATABASE_URL` | Project Settings → Database → **Session pooler** URI (port **5432**, user `postgres.<project-ref>`). Not Transaction (`6543`). Direct `db.*:5432` is IPv6-only. |
+| Variable                        | Where                                                                                                                                                           |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`      | Project Settings → API → Project URL                                                                                                                            |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Project Settings → API → `anon` `public` key                                                                                                                    |
+| `SUPABASE_SERVICE_ROLE_KEY`     | Project Settings → API → `service_role` (server-only; **never** used for CRUD)                                                                                  |
+| `DATABASE_URL`                  | Project Settings → Database → **Session pooler** URI (port **5432**, user `postgres.<project-ref>`). Not Transaction (`6543`). Direct `db.*:5432` is IPv6-only. |
 
 CRUD always goes through the cookie-scoped Supabase client and the **anon** key plus the user JWT. Row Level Security is what keeps one mechanic from seeing another’s rows. The service role key is for migrations and admin tasks only.
 
@@ -113,7 +113,7 @@ Safety rails:
 
 The seed creates 2 customers, 3 vehicles, mixed job statuses, and one completed job with parts, labor, before/after photos, and next-service fields. Money is USD cents; distance is km.
 
-Requires `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `.env.local`.
+Requires `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `.env`.
 
 ## Deploy (Vercel)
 
@@ -121,9 +121,9 @@ Production host is **Vercel** + the same Supabase project (or a dedicated prod p
 
 Minimum on Vercel:
 
-| Variable | Purpose |
-|---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | Supabase API URL |
+| Variable                        | Purpose                          |
+| ------------------------------- | -------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`      | Supabase API URL                 |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public anon key (RLS + user JWT) |
 
 Do **not** put `SUPABASE_SERVICE_ROLE_KEY` or `DATABASE_URL` on Vercel unless you have a deliberate admin/CI use. Migrations and seed stay on a trusted machine.

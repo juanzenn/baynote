@@ -8,7 +8,7 @@
  * - Aborts if that user already has customers unless --force
  *
  * Usage:
- *   node --env-file=.env.local scripts/seed-demo.mjs \
+ *   node scripts/seed-demo.mjs \
  *     --email=demo@example.com --confirm-demo-seed
  *
  * Requires SUPABASE_SERVICE_ROLE_KEY + NEXT_PUBLIC_SUPABASE_URL.
@@ -261,10 +261,10 @@ async function main() {
     date: "2026-08-15",
     km: 128_000,
     status: "completed",
-      owner_notes: "Próximo cambio a los 133000 km o en 6 meses.",
-      internal_notes: "Usó filtro Mann.",
-      next_service_date: "2026-09-20",
-      next_service_km: 133_000,
+    owner_notes: "Próximo cambio a los 133000 km o en 6 meses.",
+    internal_notes: "Usó filtro Mann.",
+    next_service_date: "2026-09-20",
+    next_service_km: 133_000,
   });
 
   await insertPart(userId, oilChange, {
