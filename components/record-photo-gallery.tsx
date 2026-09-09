@@ -47,7 +47,10 @@ export function RecordPhotoGallery({
 
   if (photos.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground">{copy.photos.empty}</p>
+      <div className="grid gap-1">
+        <p className="text-sm text-muted-foreground">{copy.photos.empty}</p>
+        <p className="text-sm text-muted-foreground">{copy.empty.photosHint}</p>
+      </div>
     );
   }
 

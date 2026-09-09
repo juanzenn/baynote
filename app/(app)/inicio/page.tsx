@@ -1,10 +1,11 @@
-import { PlaceholderPage } from "@/components/placeholder-page";
+import { DashboardOverviewView } from "@/components/dashboard-overview";
 import { copy } from "@/lib/copy";
+import { getDashboardOverview } from "@/lib/dashboard";
 
-export const metadata = { title: copy.nav.home };
+export const metadata = { title: copy.dashboard.title };
+export const dynamic = "force-dynamic";
 
-export default function InicioPage() {
-  return (
-    <PlaceholderPage title={copy.nav.home} description={copy.placeholders.home} />
-  );
+export default async function InicioPage() {
+  const data = await getDashboardOverview();
+  return <DashboardOverviewView data={data} />;
 }

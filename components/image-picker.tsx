@@ -3,6 +3,7 @@
 import { useId, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { InlineError } from "@/components/ui/inline-error";
 import { Label } from "@/components/ui/label";
 import { copy } from "@/lib/copy";
 import {
@@ -89,11 +90,7 @@ export function ImagePicker({
         {busy ? (
           <p className="text-sm text-muted-foreground">{copy.photos.processing}</p>
         ) : null}
-        {error ? (
-          <p className="text-sm text-destructive" role="alert">
-            {error}
-          </p>
-        ) : null}
+        <InlineError>{error}</InlineError>
       </div>
 
       {showPreview ? (

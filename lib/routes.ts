@@ -28,4 +28,4 @@ export const appRoutes = [
   routes.settings,
 ] as const;
 
-export const defaultSignedInRoute = routes.customers;
+export const defaultSignedInRoute = routes.home;

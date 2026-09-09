@@ -320,4 +320,5 @@ Mutations: server actions. Light rustic theme: warm off-white, olive / brown / c
 ## Deployment notes
 
 - Public repo is fine for Vercel.
-- Production host will likely be `baynote.juanalvarez.dev` (not registered yet).
+- Env vars and Auth redirect / Storage CORS checklist: [`docs/deploy.md`](./deploy.md).
+- Custom domain (`baynote.juanalvarez.dev`) is optional until DNS exists; Vercel URL is enough for MVP.

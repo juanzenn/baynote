@@ -367,6 +367,28 @@ export const copy = {
     },
   },
 
+  dashboard: {
+    title: "Inicio",
+    customers: "Clientes",
+    vehicles: "Vehículos",
+    jobsThisMonth: "Trabajos este mes",
+    upcomingService: "Próximo servicio",
+    recentTitle: "Actividad reciente",
+    recentEmpty: "Todavía no hay trabajos completados.",
+    recentEmptyHint:
+      "Cuando completes un trabajo, aparecerá aquí con el total.",
+    addCustomer: "Agregar cliente",
+    addWork: "Agregar trabajo",
+  },
+
+  empty: {
+    customersHint: "Empieza por registrar a quien trae el vehículo.",
+    vehiclesHint: "Los vehículos viven bajo cada cliente.",
+    vehiclesCta: "Ir a clientes",
+    recordsHint: "El historial de este vehículo se arma con cada trabajo.",
+    photosHint: "Documenta el antes y el después cuando el trabajo lo pida.",
+  },
+
   placeholders: {
     comingSoon: "Esta sección llega pronto.",
     home: "Aquí vas a ver el resumen de tu taller: trabajos del mes y próximos servicios.",
@@ -384,7 +406,7 @@ export const copy = {
     errorBody: "Recarga la página e inténtalo otra vez.",
     notFoundTitle: "Página no encontrada",
     notFoundBody: "Esa ruta no existe.",
-    backHome: "Ir a Clientes",
+    backHome: "Ir a Inicio",
     retry: "Reintentar",
     cancel: "Cancelar",
     save: "Guardar",

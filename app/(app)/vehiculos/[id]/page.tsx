@@ -58,6 +58,7 @@ export default async function VehiculoDetailPage({
   }
 
   const identity = `${vehicle.year} ${vehicle.make} ${vehicle.model}`;
+  const addWorkHref = `${routes.addWork}?vehiculo=${vehicle.id}`;
   const [coverUrl, totalCostCents, timeline] = await Promise.all([
     getSignedMediaUrl(vehicle.coverImagePath),
     getVehicleCompletedSpendCents(vehicle.id),
@@ -101,9 +102,7 @@ export default async function VehiculoDetailPage({
             <Link href={routes.vehicleEdit(vehicle.id)}>{copy.common.edit}</Link>
           </Button>
           <Button asChild className="h-10">
-            <Link href={`${routes.addWork}?vehiculo=${vehicle.id}`}>
-              {copy.vehicles.addWork}
-            </Link>
+            <Link href={addWorkHref}>{copy.vehicles.addWork}</Link>
           </Button>
         </div>
       </div>

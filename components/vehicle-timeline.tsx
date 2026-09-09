@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { EmptyState } from "@/components/empty-state";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -18,7 +19,11 @@ function shortDescription(text: string): string {
   return `${trimmed.slice(0, 117)}…`;
 }
 
-export function VehicleTimeline({ items }: { items: TimelineItem[] }) {
+export function VehicleTimeline({
+  items,
+}: {
+  items: TimelineItem[];
+}) {
   return (
     <Card className="sm:col-span-2">
       <CardHeader>
@@ -26,9 +31,10 @@ export function VehicleTimeline({ items }: { items: TimelineItem[] }) {
       </CardHeader>
       <CardContent>
         {items.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {copy.maintenance.empty}
-          </p>
+          <EmptyState
+            title={copy.maintenance.empty}
+            description={copy.empty.recordsHint}
+          />
         ) : (
           <ul className="grid gap-3">
             {items.map((item) => (

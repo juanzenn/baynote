@@ -13,6 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { InlineError } from "@/components/ui/inline-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { changePassword, signOut } from "@/lib/actions/auth";
@@ -227,7 +228,7 @@ function PasswordForm() {
               {...form.register("confirmNewPassword")}
             />
           </Field>
-          {formError ? <p className="text-sm text-destructive">{formError}</p> : null}
+          <InlineError>{formError}</InlineError>
           <Button type="submit" variant="secondary" className="h-10" disabled={pending}>
             {pending ? copy.common.loading : copy.settings.changePassword}
           </Button>
@@ -255,7 +256,7 @@ function Field({
       <Label htmlFor={id}>{label}</Label>
       {children}
       {hint ? <p className="text-sm text-muted-foreground">{hint}</p> : null}
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      <InlineError>{error}</InlineError>
     </div>
   );
 }
