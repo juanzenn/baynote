@@ -24,10 +24,12 @@ Open [http://localhost:3000](http://localhost:3000). Signed-out visitors land on
 
 ```bash
 npm run test
+npm run test:e2e
 npm run typecheck
 npm run lint
 ```
 
+Playwright needs a Supabase-backed app (dedicated test project recommended). See [`docs/e2e.md`](./docs/e2e.md).
 ## Status
 
 Foundation (issues 001–006) is in this repo: app shell, password auth, Drizzle schema, Settings.
