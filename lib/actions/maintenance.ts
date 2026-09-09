@@ -3,8 +3,8 @@
 import { revalidatePath } from "next/cache";
 
 import { copy } from "@/lib/copy";
+import { decideVehicleKmUpdate } from "@/lib/km";
 import { getSupabasePublicEnv } from "@/lib/env";
-import { shouldUpdateVehicleKm } from "@/lib/km";
 import { routes } from "@/lib/routes";
 import { WORKSHOP_MEDIA_BUCKET } from "@/lib/supabase/storage";
 import { createClient } from "@/lib/supabase/server";
@@ -62,15 +62,17 @@ async function maybeBumpVehicleKm(opts: {
   recordKm: number;
   status: string;
 }): Promise<{ warning?: string }> {
-  if (opts.status !== "completed") {
-    return {};
-  }
+  const decision = decideVehicleKmUpdate({
+    status: opts.status,
+    recordKm: opts.recordKm,
+    vehicleCurrentKm: opts.vehicleKm,
+  });
 
-  if (!shouldUpdateVehicleKm(opts.recordKm, opts.vehicleKm)) {
+  if (decision === "warn") {
     return { warning: copy.maintenance.kmWarningLower };
   }
 
-  if (opts.recordKm === opts.vehicleKm) {
+  if (decision !== "bump") {
     return {};
   }
 
