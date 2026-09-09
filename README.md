@@ -30,6 +30,7 @@ npm run lint
 ```
 
 Playwright needs a Supabase-backed app (dedicated test project recommended). See [`docs/e2e.md`](./docs/e2e.md).
+
 ## Status
 
 Foundation (issues 001–006) is in this repo: app shell, password auth, Drizzle schema, Settings.
@@ -113,3 +114,18 @@ Safety rails:
 The seed creates 2 customers, 3 vehicles, mixed job statuses, and one completed job with parts, labor, before/after photos, and next-service fields. Money is USD cents; distance is km.
 
 Requires `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `.env.local`.
+
+## Deploy (Vercel)
+
+Production host is **Vercel** + the same Supabase project (or a dedicated prod project). Step-by-step: [`docs/deploy.md`](./docs/deploy.md).
+
+Minimum on Vercel:
+
+| Variable | Purpose |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase API URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public anon key (RLS + user JWT) |
+
+Do **not** put `SUPABASE_SERVICE_ROLE_KEY` or `DATABASE_URL` on Vercel unless you have a deliberate admin/CI use. Migrations and seed stay on a trusted machine.
+
+Also configure Supabase **Site URL** + **Redirect URLs** for the Vercel origin (and `localhost` for local), and Storage CORS so signed uploads/displays work from production. Custom domain can wait; `*.vercel.app` is enough for MVP.
