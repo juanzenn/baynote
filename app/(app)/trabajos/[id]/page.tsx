@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { DiscardDraftButton } from "@/components/discard-draft-button";
+import { RecordLaborSection } from "@/components/record-labor-section";
 import { RecordPartsSection } from "@/components/record-parts-section";
 import { RecordPhotoGallery } from "@/components/record-photo-gallery";
 import { RecordPhotoUploader } from "@/components/record-photo-uploader";
@@ -15,6 +16,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { copy } from "@/lib/copy";
+import { listRecordLabor } from "@/lib/labor";
 import { getMaintenanceRecord } from "@/lib/maintenance";
 import { listRecordParts } from "@/lib/parts";
 import { listRecordPhotos } from "@/lib/photos";
@@ -48,14 +50,16 @@ export default async function TrabajoDetailPage({
     notFound();
   }
 
-  const [photos, parts, profile] = await Promise.all([
+  const [photos, parts, labor, profile] = await Promise.all([
     listRecordPhotos(record.id),
     listRecordParts(record.id),
+    listRecordLabor(record.id),
     getWorkshopProfile(),
   ]);
   const canAddPhotos =
     record.status === "draft" || record.status === "in_progress";
   const markupBps = profile?.partsMarkupBps ?? 0;
+  const defaultLaborRateCents = profile?.defaultLaborRateCents ?? 0;
 
   return (
     <div className="mx-auto grid max-w-3xl gap-6">
@@ -150,6 +154,12 @@ export default async function TrabajoDetailPage({
         recordId={record.id}
         parts={parts}
         markupBps={markupBps}
+      />
+
+      <RecordLaborSection
+        recordId={record.id}
+        entries={labor}
+        defaultRateCents={defaultLaborRateCents}
       />
 
       <Card>
