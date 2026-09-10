@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { invalidateWorkshopCache } from "@/lib/cache-tags";
 import { copy } from "@/lib/copy";
 import { getSupabasePublicEnv } from "@/lib/env";
 import { routes } from "@/lib/routes";
@@ -14,6 +15,11 @@ import {
   vehicleFormSchema,
   vehicleToColumns,
 } from "@/lib/validations/vehicles";
+
+function revalidateVehicleCaches(userId: string) {
+  invalidateWorkshopCache(userId, "vehicles", "customers", "dashboard");
+  revalidatePath(routes.home);
+}
 async function requireUser() {
   if (!getSupabasePublicEnv()) {
     return { error: copy.auth.errors.missingConfig as string };
@@ -89,6 +95,7 @@ export async function createVehicle(customerId: string, input: unknown) {
     };
   }
 
+  revalidateVehicleCaches(auth.user.id);
   revalidatePath(routes.customers);
   revalidatePath(routes.customer(customerId));
   revalidatePath(routes.vehicles);
@@ -135,6 +142,7 @@ export async function updateVehicle(id: string, input: unknown) {
     };
   }
 
+  revalidateVehicleCaches(auth.user.id);
   revalidatePath(routes.vehicles);
   revalidatePath(routes.vehicle(id));
   revalidatePath(routes.vehicleEdit(id));
@@ -185,6 +193,7 @@ export async function upsertVehicleCover(
       return { error: copy.photos.errors.upload };
     }
 
+    revalidateVehicleCaches(auth.user.id);
     revalidatePath(routes.vehicle(vehicleId));
     revalidatePath(routes.vehicleEdit(vehicleId));
     revalidatePath(routes.customer(existing.customer_id));
@@ -222,6 +231,7 @@ export async function upsertVehicleCover(
     return { error: copy.photos.errors.upload };
   }
 
+  revalidateVehicleCaches(auth.user.id);
   revalidatePath(routes.vehicle(vehicleId));
   revalidatePath(routes.vehicleEdit(vehicleId));
   revalidatePath(routes.customer(existing.customer_id));
@@ -260,6 +270,7 @@ export async function archiveVehicle(id: string) {
     return { error: copy.vehicles.errors.archive };
   }
 
+  revalidateVehicleCaches(auth.user.id);
   revalidatePath(routes.vehicles);
   revalidatePath(routes.vehicle(id));
   revalidatePath(routes.customer(existing.customer_id));
@@ -297,6 +308,7 @@ export async function restoreVehicle(id: string) {
     return { error: copy.vehicles.errors.restore };
   }
 
+  revalidateVehicleCaches(auth.user.id);
   revalidatePath(routes.vehicles);
   revalidatePath(routes.vehicle(id));
   revalidatePath(routes.customer(existing.customer_id));

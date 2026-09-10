@@ -1,8 +1,11 @@
 import "server-only";
 
+import { getAuthContext } from "@/lib/auth-context";
+import { cacheTags } from "@/lib/cache-tags";
 import { copy } from "@/lib/copy";
 import { getSupabasePublicEnv } from "@/lib/env";
-import { createClient } from "@/lib/supabase/server";
+import { createAuthedClient } from "@/lib/supabase/authed";
+import { withWorkshopCache } from "@/lib/workshop-cache";
 
 export type VehicleRecord = {
   id: string;
@@ -78,29 +81,24 @@ function mapVehicle(row: VehicleRow): VehicleRecord {
 
 const vehicleSelect =
   "id, customer_id, make, model, year, current_km, registration, vin, color, fuel_type, transmission, nickname, notes, cover_image_path, status, archived_via_customer, created_at, updated_at";
-export function vehicleLabel(vehicle: Pick<VehicleRecord, "year" | "make" | "model" | "nickname">) {
+
+export function vehicleLabel(
+  vehicle: Pick<VehicleRecord, "year" | "make" | "model" | "nickname">,
+) {
   const base = `${vehicle.year} ${vehicle.make} ${vehicle.model}`;
   return vehicle.nickname ? `${vehicle.nickname} · ${base}` : base;
 }
 
-export async function listVehicles(status: "active" | "archived" = "active") {
-  if (!getSupabasePublicEnv()) {
-    return [] as VehicleRecord[];
-  }
-
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return [];
-  }
-
+async function loadVehicles(
+  userId: string,
+  accessToken: string,
+  status: "active" | "archived",
+): Promise<VehicleRecord[]> {
+  const supabase = createAuthedClient(accessToken);
   const { data, error } = await supabase
     .from("vehicles")
     .select(`${vehicleSelect}, customers(name)`)
-    .eq("user_id", user.id)
+    .eq("user_id", userId)
     .eq("status", status)
     .order("created_at", { ascending: false });
 
@@ -111,27 +109,17 @@ export async function listVehicles(status: "active" | "archived" = "active") {
   return (data as VehicleRow[]).map(mapVehicle);
 }
 
-export async function listCustomerVehicles(
+async function loadCustomerVehicles(
+  userId: string,
+  accessToken: string,
   customerId: string,
-  status: "active" | "archived" | "all" = "active",
-) {
-  if (!getSupabasePublicEnv()) {
-    return [] as VehicleRecord[];
-  }
-
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return [];
-  }
-
+  status: "active" | "archived" | "all",
+): Promise<VehicleRecord[]> {
+  const supabase = createAuthedClient(accessToken);
   let query = supabase
     .from("vehicles")
     .select(vehicleSelect)
-    .eq("user_id", user.id)
+    .eq("user_id", userId)
     .eq("customer_id", customerId)
     .order("created_at", { ascending: false });
 
@@ -148,24 +136,16 @@ export async function listCustomerVehicles(
   return (data as VehicleRow[]).map(mapVehicle);
 }
 
-export async function getVehicle(id: string) {
-  if (!getSupabasePublicEnv()) {
-    return null;
-  }
-
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return null;
-  }
-
+async function loadVehicle(
+  userId: string,
+  accessToken: string,
+  id: string,
+): Promise<VehicleRecord | null> {
+  const supabase = createAuthedClient(accessToken);
   const { data, error } = await supabase
     .from("vehicles")
     .select(`${vehicleSelect}, customers(name)`)
-    .eq("user_id", user.id)
+    .eq("user_id", userId)
     .eq("id", id)
     .maybeSingle();
 
@@ -174,4 +154,64 @@ export async function getVehicle(id: string) {
   }
 
   return data ? mapVehicle(data as VehicleRow) : null;
+}
+
+export async function listVehicles(status: "active" | "archived" = "active") {
+  if (!getSupabasePublicEnv()) {
+    return [] as VehicleRecord[];
+  }
+
+  const ctx = await getAuthContext();
+  if (!ctx) {
+    return [];
+  }
+
+  const { user, accessToken } = ctx;
+
+  return withWorkshopCache(
+    ["vehicles-list", user.id, status],
+    [cacheTags.vehicles(user.id)],
+    () => loadVehicles(user.id, accessToken, status),
+  );
+}
+
+export async function listCustomerVehicles(
+  customerId: string,
+  status: "active" | "archived" | "all" = "active",
+) {
+  if (!getSupabasePublicEnv()) {
+    return [] as VehicleRecord[];
+  }
+
+  const ctx = await getAuthContext();
+  if (!ctx) {
+    return [];
+  }
+
+  const { user, accessToken } = ctx;
+
+  return withWorkshopCache(
+    ["customer-vehicles", user.id, customerId, status],
+    [cacheTags.vehicles(user.id), cacheTags.customers(user.id)],
+    () => loadCustomerVehicles(user.id, accessToken, customerId, status),
+  );
+}
+
+export async function getVehicle(id: string) {
+  if (!getSupabasePublicEnv()) {
+    return null;
+  }
+
+  const ctx = await getAuthContext();
+  if (!ctx) {
+    return null;
+  }
+
+  const { user, accessToken } = ctx;
+
+  return withWorkshopCache(
+    ["vehicle", user.id, id],
+    [cacheTags.vehicles(user.id)],
+    () => loadVehicle(user.id, accessToken, id),
+  );
 }

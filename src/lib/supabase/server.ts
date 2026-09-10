@@ -1,9 +1,11 @@
+import { cache } from "react";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 
 import { requireSupabasePublicEnv } from "@/lib/env";
 
-export async function createClient() {
+/** One cookie-scoped Supabase client per request. */
+export const createClient = cache(async function createClient() {
   const { url, anonKey } = requireSupabasePublicEnv();
   const cookieStore = await cookies();
 
@@ -18,9 +20,9 @@ export async function createClient() {
             cookieStore.set(name, value, options);
           });
         } catch {
-          // Called from a Server Component. src/middleware.ts refreshes the session.
+          // Called from a Server Component. middleware.ts refreshes the session.
         }
       },
     },
   });
-}
+});

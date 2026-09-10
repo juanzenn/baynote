@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  countVehiclesUpcomingDue,
+  indexLatestUpcomingByVehicle,
   pickUpcomingSource,
   resolveUpcomingService,
 } from "@/lib/calculations/upcoming";
@@ -37,5 +39,58 @@ describe("dashboard upcoming reuse", () => {
       },
     });
     expect(result.isDue).toBe(false);
+  });
+
+  it("indexes only the latest next-service row per vehicle", () => {
+    const byVehicle = indexLatestUpcomingByVehicle([
+      {
+        vehicleId: "v1",
+        nextServiceDate: "2026-09-20",
+        nextServiceKm: null,
+      },
+      {
+        vehicleId: "v1",
+        nextServiceDate: "2026-08-01",
+        nextServiceKm: 50_000,
+      },
+      {
+        vehicleId: "v2",
+        nextServiceDate: null,
+        nextServiceKm: 80_000,
+      },
+    ]);
+    expect(byVehicle.get("v1")).toEqual({
+      nextServiceDate: "2026-09-20",
+      nextServiceKm: null,
+    });
+    expect(byVehicle.get("v2")).toEqual({
+      nextServiceDate: null,
+      nextServiceKm: 80_000,
+    });
+  });
+
+  it("counts due vehicles from the indexed sources", () => {
+    const sourceByVehicleId = indexLatestUpcomingByVehicle([
+      {
+        vehicleId: "due",
+        nextServiceDate: "2026-09-20",
+        nextServiceKm: null,
+      },
+      {
+        vehicleId: "later",
+        nextServiceDate: "2026-12-01",
+        nextServiceKm: null,
+      },
+    ]);
+    const count = countVehiclesUpcomingDue({
+      todayIso: "2026-09-08",
+      vehicles: [
+        { id: "due", currentKm: 10_000 },
+        { id: "later", currentKm: 10_000 },
+        { id: "none", currentKm: 10_000 },
+      ],
+      sourceByVehicleId,
+    });
+    expect(count).toBe(1);
   });
 });

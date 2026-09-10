@@ -18,7 +18,7 @@ Next.js (App Router), TypeScript, Tailwind, shadcn/ui, Supabase, Drizzle, React 
 | `db/` | Drizzle schema + SQL migrations (tables, RLS, storage) |
 | `tests/unit` | Vitest |
 | `tests/e2e` | Playwright |
-| `docs/` | Deploy, seed, and e2e guides |
+| `docs/` | Deploy, seed, e2e guides, and [ADRs](./docs/adr/001-workshop-data-cache.md) |
 | `scripts/` | Demo seed |
 
 ## Run locally

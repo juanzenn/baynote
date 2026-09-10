@@ -1,9 +1,13 @@
 import "server-only";
 
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+import { getAuthContext } from "@/lib/auth-context";
+import { cacheTags } from "@/lib/cache-tags";
 import { recordCostSummary } from "@/lib/calculations/summary";
 import { getSupabasePublicEnv } from "@/lib/env";
-import { createClient } from "@/lib/supabase/server";
-import { getWorkshopProfile } from "@/lib/profile";
+import { createAuthedClient } from "@/lib/supabase/authed";
+import { withWorkshopCache } from "@/lib/workshop-cache";
 
 type PartDb = {
   quantity: string | number;
@@ -21,91 +25,8 @@ function qtyString(value: string | number): string {
   return typeof value === "number" ? String(value) : value;
 }
 
-/**
- * Sum of completed record totals for a vehicle (derived, not stored).
- */
-export async function getVehicleCompletedSpendCents(
-  vehicleId: string,
-): Promise<number> {
-  if (!getSupabasePublicEnv()) {
-    return 0;
-  }
-
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return 0;
-  }
-
-  const profile = await getWorkshopProfile();
-  const markupBps = profile?.partsMarkupBps ?? 0;
-
-  const { data: records } = await supabase
-    .from("maintenance_records")
-    .select("id")
-    .eq("user_id", user.id)
-    .eq("vehicle_id", vehicleId)
-    .eq("status", "completed");
-
-  const ids = (records ?? []).map((r) => r.id as string);
-  if (ids.length === 0) {
-    return 0;
-  }
-
-  return sumCompletedTotals(supabase, user.id, ids, markupBps);
-}
-
-/**
- * Sum of completed record totals across all vehicles for a customer.
- */
-export async function getCustomerCompletedSpendCents(
-  customerId: string,
-): Promise<number> {
-  if (!getSupabasePublicEnv()) {
-    return 0;
-  }
-
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return 0;
-  }
-
-  const profile = await getWorkshopProfile();
-  const markupBps = profile?.partsMarkupBps ?? 0;
-
-  const { data: vehicles } = await supabase
-    .from("vehicles")
-    .select("id")
-    .eq("user_id", user.id)
-    .eq("customer_id", customerId);
-
-  const vehicleIds = (vehicles ?? []).map((v) => v.id as string);
-  if (vehicleIds.length === 0) {
-    return 0;
-  }
-
-  const { data: records } = await supabase
-    .from("maintenance_records")
-    .select("id")
-    .eq("user_id", user.id)
-    .in("vehicle_id", vehicleIds)
-    .eq("status", "completed");
-
-  const ids = (records ?? []).map((r) => r.id as string);
-  if (ids.length === 0) {
-    return 0;
-  }
-
-  return sumCompletedTotals(supabase, user.id, ids, markupBps);
-}
-
 async function sumCompletedTotals(
-  supabase: Awaited<ReturnType<typeof createClient>>,
+  supabase: SupabaseClient,
   userId: string,
   recordIds: string[],
   markupBps: number,
@@ -150,4 +71,121 @@ async function sumCompletedTotals(
     total += recordCostSummary(partLines, laborLines, markupBps).total;
   }
   return total;
+}
+
+async function loadVehicleCompletedSpendCents(
+  userId: string,
+  accessToken: string,
+  vehicleId: string,
+): Promise<number> {
+  const supabase = createAuthedClient(accessToken);
+
+  const { data: profileRow } = await supabase
+    .from("profiles")
+    .select("parts_markup_bps")
+    .eq("id", userId)
+    .maybeSingle();
+  const markupBps = profileRow?.parts_markup_bps ?? 0;
+
+  const { data: records } = await supabase
+    .from("maintenance_records")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("vehicle_id", vehicleId)
+    .eq("status", "completed");
+
+  const ids = (records ?? []).map((r) => r.id as string);
+  if (ids.length === 0) {
+    return 0;
+  }
+
+  return sumCompletedTotals(supabase, userId, ids, markupBps);
+}
+
+async function loadCustomerCompletedSpendCents(
+  userId: string,
+  accessToken: string,
+  customerId: string,
+): Promise<number> {
+  const supabase = createAuthedClient(accessToken);
+
+  const { data: profileRow } = await supabase
+    .from("profiles")
+    .select("parts_markup_bps")
+    .eq("id", userId)
+    .maybeSingle();
+  const markupBps = profileRow?.parts_markup_bps ?? 0;
+
+  const { data: vehicles } = await supabase
+    .from("vehicles")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("customer_id", customerId);
+
+  const vehicleIds = (vehicles ?? []).map((v) => v.id as string);
+  if (vehicleIds.length === 0) {
+    return 0;
+  }
+
+  const { data: records } = await supabase
+    .from("maintenance_records")
+    .select("id")
+    .eq("user_id", userId)
+    .in("vehicle_id", vehicleIds)
+    .eq("status", "completed");
+
+  const ids = (records ?? []).map((r) => r.id as string);
+  if (ids.length === 0) {
+    return 0;
+  }
+
+  return sumCompletedTotals(supabase, userId, ids, markupBps);
+}
+
+/**
+ * Sum of completed record totals for a vehicle (derived, not stored).
+ */
+export async function getVehicleCompletedSpendCents(
+  vehicleId: string,
+): Promise<number> {
+  if (!getSupabasePublicEnv()) {
+    return 0;
+  }
+
+  const ctx = await getAuthContext();
+  if (!ctx) {
+    return 0;
+  }
+
+  const { user, accessToken } = ctx;
+
+  return withWorkshopCache(
+    ["vehicle-spend", user.id, vehicleId],
+    [cacheTags.vehicles(user.id), cacheTags.records(user.id)],
+    () => loadVehicleCompletedSpendCents(user.id, accessToken, vehicleId),
+  );
+}
+
+/**
+ * Sum of completed record totals across all vehicles for a customer.
+ */
+export async function getCustomerCompletedSpendCents(
+  customerId: string,
+): Promise<number> {
+  if (!getSupabasePublicEnv()) {
+    return 0;
+  }
+
+  const ctx = await getAuthContext();
+  if (!ctx) {
+    return 0;
+  }
+
+  const { user, accessToken } = ctx;
+
+  return withWorkshopCache(
+    ["customer-spend", user.id, customerId],
+    [cacheTags.customers(user.id), cacheTags.records(user.id)],
+    () => loadCustomerCompletedSpendCents(user.id, accessToken, customerId),
+  );
 }

@@ -1,5 +1,7 @@
 import "server-only";
 
+import { getAuthContext } from "@/lib/auth-context";
+import { cacheTags } from "@/lib/cache-tags";
 import {
   formatRecordMoneyDisplay,
   recordCostSummary,
@@ -10,8 +12,8 @@ import {
   type MaintenanceRecordRow,
 } from "@/lib/maintenance";
 import { centsToDollarString } from "@/lib/money";
-import { getWorkshopProfile } from "@/lib/profile";
-import { createClient } from "@/lib/supabase/server";
+import { createAuthedClient } from "@/lib/supabase/authed";
+import { withWorkshopCache } from "@/lib/workshop-cache";
 
 export type TimelineItem = MaintenanceRecordRow & {
   photoCount: number;
@@ -24,24 +26,24 @@ function formatUsd(cents: number): string {
   return `$${centsToDollarString(cents)}`;
 }
 
-export async function listVehicleTimeline(
+async function loadVehicleTimeline(
+  userId: string,
+  accessToken: string,
   vehicleId: string,
+  records: MaintenanceRecordRow[],
 ): Promise<TimelineItem[]> {
-  const records = await listVehicleMaintenanceRecords(vehicleId);
-  if (records.length === 0 || !getSupabasePublicEnv()) {
+  if (records.length === 0) {
     return [];
   }
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return [];
-  }
+  const supabase = createAuthedClient(accessToken);
 
-  const profile = await getWorkshopProfile();
-  const markupBps = profile?.partsMarkupBps ?? 0;
+  const { data: profileRow } = await supabase
+    .from("profiles")
+    .select("parts_markup_bps")
+    .eq("id", userId)
+    .maybeSingle();
+  const markupBps = profileRow?.parts_markup_bps ?? 0;
   const ids = records.map((r) => r.id);
 
   const [{ data: photoRows }, { data: partRows }, { data: laborRows }] =
@@ -49,17 +51,17 @@ export async function listVehicleTimeline(
       supabase
         .from("photos")
         .select("maintenance_record_id")
-        .eq("user_id", user.id)
+        .eq("user_id", userId)
         .in("maintenance_record_id", ids),
       supabase
         .from("parts")
         .select("quantity, unit_cost_cents, maintenance_record_id")
-        .eq("user_id", user.id)
+        .eq("user_id", userId)
         .in("maintenance_record_id", ids),
       supabase
         .from("labor_entries")
         .select("duration_minutes, hourly_rate_cents, maintenance_record_id")
-        .eq("user_id", user.id)
+        .eq("user_id", userId)
         .in("maintenance_record_id", ids),
     ]);
 
@@ -114,6 +116,32 @@ export async function listVehicleTimeline(
       ),
     };
   });
+}
+
+export async function listVehicleTimeline(
+  vehicleId: string,
+): Promise<TimelineItem[]> {
+  if (!getSupabasePublicEnv()) {
+    return [];
+  }
+
+  const ctx = await getAuthContext();
+  if (!ctx) {
+    return [];
+  }
+
+  const { user, accessToken } = ctx;
+  // Records list is itself Data-Cached; compose under a timeline entry.
+  const records = await listVehicleMaintenanceRecords(vehicleId);
+  if (records.length === 0) {
+    return [];
+  }
+
+  return withWorkshopCache(
+    ["vehicle-timeline", user.id, vehicleId],
+    [cacheTags.vehicles(user.id), cacheTags.records(user.id)],
+    () => loadVehicleTimeline(user.id, accessToken, vehicleId, records),
+  );
 }
 
 export function latestCompletedService(

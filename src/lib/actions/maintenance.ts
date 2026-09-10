@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { invalidateWorkshopCache } from "@/lib/cache-tags";
 import { copy } from "@/lib/copy";
 import { decideVehicleKmUpdate } from "@/lib/km";
 import { getSupabasePublicEnv } from "@/lib/env";
@@ -90,10 +91,19 @@ async function maybeBumpVehicleKm(opts: {
 }
 
 function revalidateWorkPaths(
+  userId: string,
   recordId: string,
   vehicleId: string,
   customerId?: string,
 ) {
+  invalidateWorkshopCache(
+    userId,
+    "records",
+    "vehicles",
+    "customers",
+    "dashboard",
+  );
+  revalidatePath(routes.home);
   revalidatePath(routes.addWork);
   revalidatePath(routes.work(recordId));
   revalidatePath(routes.workEdit(recordId));
@@ -150,7 +160,7 @@ export async function createMaintenanceRecord(input: unknown) {
     status: parsed.data.status,
   });
 
-  revalidateWorkPaths(data.id, vehicle.id, vehicle.customer_id);
+  revalidateWorkPaths(auth.user.id, data.id, vehicle.id, vehicle.customer_id);
 
   return {
     id: data.id as string,
@@ -219,7 +229,7 @@ export async function updateMaintenanceRecord(id: string, input: unknown) {
     status: parsed.data.status,
   });
 
-  revalidateWorkPaths(id, vehicle.id, vehicle.customer_id);
+  revalidateWorkPaths(auth.user.id, id, vehicle.id, vehicle.customer_id);
 
   return { id, warning: kmResult.warning };
 }
@@ -290,7 +300,7 @@ export async function updateMaintenanceRecordStatus(
     status: parsedStatus,
   });
 
-  revalidateWorkPaths(id, vehicle.id, vehicle.customer_id);
+  revalidateWorkPaths(auth.user.id, id, vehicle.id, vehicle.customer_id);
 
   return {
     id,
@@ -353,7 +363,7 @@ export async function discardDraftMaintenanceRecord(id: string) {
     ? vehicleJoin[0]?.customer_id
     : vehicleJoin?.customer_id;
 
-  revalidateWorkPaths(id, existing.vehicle_id, customerId);
+  revalidateWorkPaths(auth.user.id, id, existing.vehicle_id, customerId);
   return {
     success: copy.maintenance.discarded,
     vehicleId: existing.vehicle_id as string,

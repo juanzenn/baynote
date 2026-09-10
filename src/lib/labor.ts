@@ -1,7 +1,10 @@
 import "server-only";
 
+import { getAuthContext } from "@/lib/auth-context";
+import { cacheTags } from "@/lib/cache-tags";
 import { getSupabasePublicEnv } from "@/lib/env";
-import { createClient } from "@/lib/supabase/server";
+import { createAuthedClient } from "@/lib/supabase/authed";
+import { withWorkshopCache } from "@/lib/workshop-cache";
 
 export type LaborRow = {
   id: string;
@@ -38,26 +41,16 @@ function mapLabor(row: LaborDbRow): LaborRow {
 const LABOR_SELECT =
   "id, maintenance_record_id, description, duration_minutes, hourly_rate_cents, notes, sort_order";
 
-export async function listRecordLabor(
+async function loadRecordLabor(
+  userId: string,
+  accessToken: string,
   recordId: string,
 ): Promise<LaborRow[]> {
-  if (!getSupabasePublicEnv()) {
-    return [];
-  }
-
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return [];
-  }
-
+  const supabase = createAuthedClient(accessToken);
   const { data, error } = await supabase
     .from("labor_entries")
     .select(LABOR_SELECT)
-    .eq("user_id", user.id)
+    .eq("user_id", userId)
     .eq("maintenance_record_id", recordId)
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: true });
@@ -67,4 +60,23 @@ export async function listRecordLabor(
   }
 
   return (data as LaborDbRow[]).map(mapLabor);
+}
+
+export async function listRecordLabor(recordId: string): Promise<LaborRow[]> {
+  if (!getSupabasePublicEnv()) {
+    return [];
+  }
+
+  const ctx = await getAuthContext();
+  if (!ctx) {
+    return [];
+  }
+
+  const { user, accessToken } = ctx;
+
+  return withWorkshopCache(
+    ["record-labor", user.id, recordId],
+    [cacheTags.records(user.id)],
+    () => loadRecordLabor(user.id, accessToken, recordId),
+  );
 }

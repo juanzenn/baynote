@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { invalidateWorkshopCache } from "@/lib/cache-tags";
 import { copy } from "@/lib/copy";
 import { getSupabasePublicEnv } from "@/lib/env";
 import { routes } from "@/lib/routes";
@@ -57,10 +58,19 @@ async function loadOwnedRecord(
 }
 
 function revalidatePartPaths(
+  userId: string,
   recordId: string,
   vehicleId: string,
   customerId?: string,
 ) {
+  invalidateWorkshopCache(
+    userId,
+    "records",
+    "vehicles",
+    "customers",
+    "dashboard",
+  );
+  revalidatePath(routes.home);
   revalidatePath(routes.work(recordId));
   revalidatePath(routes.workEdit(recordId));
   revalidatePath(routes.vehicle(vehicleId));
@@ -119,7 +129,7 @@ export async function createPart(recordId: string, input: unknown) {
     return { error: copy.parts.errors.save };
   }
 
-  revalidatePartPaths(recordId, record.vehicle_id, record.customer_id);
+  revalidatePartPaths(auth.user.id, recordId, record.vehicle_id, record.customer_id);
   return { id: data.id as string, success: copy.parts.saved };
 }
 
@@ -170,7 +180,7 @@ export async function updatePart(partId: string, input: unknown) {
     return { error: copy.parts.errors.save };
   }
 
-  revalidatePartPaths(record.id, record.vehicle_id, record.customer_id);
+  revalidatePartPaths(auth.user.id, record.id, record.vehicle_id, record.customer_id);
   return { id: partId, success: copy.parts.saved };
 }
 
@@ -210,6 +220,6 @@ export async function deletePart(partId: string) {
     return { error: copy.parts.errors.remove };
   }
 
-  revalidatePartPaths(record.id, record.vehicle_id, record.customer_id);
+  revalidatePartPaths(auth.user.id, record.id, record.vehicle_id, record.customer_id);
   return { success: copy.parts.removed };
 }

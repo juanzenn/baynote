@@ -9,7 +9,7 @@ Baynote is a Next.js App Router app. Host on Vercel; keep Auth, Postgres, and St
 3. Build command: `npm run build` (default). Output: Next defaults.
 4. Deploy once env vars are set (next section). Production branch: `main`.
 
-You do not need `DATABASE_URL` or `SUPABASE_SERVICE_ROLE_KEY` on Vercel for the running app — those are for local migrations/seed/admin only. The production app uses the anon key + user JWT + RLS.
+You do not need `DATABASE_URL` or `SUPABASE_SERVICE_ROLE_KEY` on Vercel for the running app — those are for local migrations/seed/admin only. The production app uses the anon key + user JWT + RLS. Workshop reads go through Next.js Data Cache with tag invalidation on write (see [`docs/adr/001-workshop-data-cache.md`](./adr/001-workshop-data-cache.md)); no Redis is required for MVP.
 
 ## 2. Environment variables (Production + Preview)
 

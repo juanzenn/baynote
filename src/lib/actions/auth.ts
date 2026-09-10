@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { invalidateWorkshopCache, ALL_WORKSHOP_CACHE_SCOPES } from "@/lib/cache-tags";
 import { mapAuthError } from "@/lib/auth-errors";
 import { copy } from "@/lib/copy";
 import { getSupabasePublicEnv } from "@/lib/env";
@@ -86,6 +87,12 @@ export async function signUp(input: unknown) {
 
 export async function signOut() {
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (user) {
+    invalidateWorkshopCache(user.id, ...ALL_WORKSHOP_CACHE_SCOPES);
+  }
   await supabase.auth.signOut();
   revalidatePath("/", "layout");
   redirect(routes.signIn);
