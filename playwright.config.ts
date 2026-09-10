@@ -10,7 +10,7 @@ import { defineConfig, devices } from "@playwright/test";
  * that ships to CI clients — seed uses it only in node scripts.
  */
 export default defineConfig({
-  testDir: "./e2e",
+  testDir: "./tests/e2e",
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,

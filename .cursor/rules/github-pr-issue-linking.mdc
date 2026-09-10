@@ -9,17 +9,16 @@ This already failed twice: Foundation PRs and the M1 stack. The user had to anno
 
 When creating or editing a PR:
 
-1. Look up the **GitHub issue number** with `gh issue list` (match by title). The `docs/issues/007-….md` prefix is **not** the GitHub number (007 is issue **#8**).
-2. Put a closing keyword in the PR **body** (not only the title, not only a markdown file link):
+1. Look up the **GitHub issue number** with `gh issue list` (match by title). Do not invent issue numbers from branch names or old local file prefixes.
+2. Put a closing keyword in the PR **body** (not only the title):
 
 ```text
 Fixes #8
 ```
 
-Use `Fixes #<n>` or `Closes #<n>`. A bare `#8` or a link to `docs/issues/*.md` does **not** fill GitHub’s Development / Issue annotation.
+Use `Fixes #<n>` or `Closes #<n>`. A bare `#8` in prose does **not** fill GitHub’s Development / Issue annotation.
 
-3. Optional: keep the docs file link **in addition** to `Fixes #<n>`.
-4. After `gh pr create`, verify the link:
+3. After `gh pr create`, verify the link:
 
 ```bash
 gh pr view <n> --json closingIssuesReferences

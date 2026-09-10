@@ -11,7 +11,7 @@ import { partFormSchema } from "@/lib/validations/parts";
 import { vehicleFormSchema } from "@/lib/validations/vehicles";
 
 /**
- * Close-out suite for docs/issues/024-unit-tests.md (#25).
+ * Close-out suite for GitHub issue #25 (unit tests).
  * Keeps one place that asserts every AC item still passes.
  */
 describe("024 checklist — money & markup", () => {

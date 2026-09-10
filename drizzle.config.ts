@@ -17,7 +17,7 @@ if (/:(6543)(\/|$|\?)/.test(url)) {
 
 export default defineConfig({
   schema: "./db/schema.ts",
-  out: "./drizzle",
+  out: "./db/migrations",
   dialect: "postgresql",
   dbCredentials: { url },
   schemaFilter: ["public"],

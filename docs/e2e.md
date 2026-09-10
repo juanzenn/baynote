@@ -2,7 +2,7 @@
 
 Core mechanic flow: sign in (or sign up), create a customer, add two vehicles, log a job with one part, one labor line, and one photo, complete it, confirm the vehicle timeline / km, then archive the customer and reach history via **Ver archivados**.
 
-Assertions use Spanish UI copy (`Clientes`, `Agregar trabajo`, etc.). Search and in-app contact are out of MVP — not tested.
+Assertions use Spanish UI copy (`Clientes`, `Agregar trabajo`, etc.). Search and in-app contact are out of scope — not tested.
 
 ## Strategy
 

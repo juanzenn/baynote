@@ -4,12 +4,22 @@ Workshop maintenance logger for independent mechanics. A digital notebook: custo
 
 The product UI is **Spanish** (Venezuela). This repo’s docs stay in English.
 
-MVP spec: [`docs/mvp-spec.md`](./docs/mvp-spec.md)  
-Issue backlog: [`docs/backlog.md`](./docs/backlog.md)
+Product work is tracked in [GitHub Issues](https://github.com/juanzenn/baynote/issues).
 
 ## Stack
 
 Next.js (App Router), TypeScript, Tailwind, shadcn/ui, Supabase, Drizzle, React Hook Form, Zod, Vitest, Playwright. Package manager: **npm**.
+
+## Layout
+
+| Path | Purpose |
+| --- | --- |
+| `src/` | App Router, components, lib (including Supabase clients) |
+| `db/` | Drizzle schema + SQL migrations (tables, RLS, storage) |
+| `tests/unit` | Vitest |
+| `tests/e2e` | Playwright |
+| `docs/` | Deploy, seed, and e2e guides |
+| `scripts/` | Demo seed |
 
 ## Run locally
 
@@ -30,19 +40,6 @@ npm run lint
 ```
 
 Playwright needs a Supabase-backed app (dedicated test project recommended). See [`docs/e2e.md`](./docs/e2e.md).
-
-## Status
-
-Foundation (issues 001–006) is in this repo: app shell, password auth, Drizzle schema, Settings.
-
-To publish the backlog as GitHub issues (needs `issues:write` on this repo):
-
-```bash
-python3 scripts/create-github-issues.py --dry-run
-python3 scripts/create-github-issues.py
-```
-
-After this is on `main`, you can also run **Actions → Import MVP issues**.
 
 ## Supabase setup (required before auth works)
 
@@ -70,22 +67,15 @@ CRUD always goes through the cookie-scoped Supabase client and the **anon** key 
 
 ### 2. Schema + RLS
 
-From the repo, with `DATABASE_URL` set:
+With `DATABASE_URL` set, apply tables, auth triggers, RLS policies, and the private `workshop-media` bucket in one step:
 
 ```bash
 npm run db:migrate
 ```
 
-Then run [`supabase/rls.sql`](./supabase/rls.sql) in the Supabase SQL editor. That file:
+Schema changes: edit [`db/schema.ts`](./db/schema.ts), run `npm run db:generate`, commit the files under [`db/migrations/`](./db/migrations/), then migrate again. Do not hand-edit migration SQL or `db/migrations/meta`.
 
-- Links `profiles.id` to `auth.users.id`
-- Creates a `profiles` row on sign-up
-- Enables RLS so `auth.uid()` can only touch its own rows
-- Creates the private `workshop-media` bucket (vehicle covers and job photos)
-
-If you prefer the SQL editor for everything, apply [`drizzle/0000_wealthy_violations.sql`](./drizzle/0000_wealthy_violations.sql) first, then [`supabase/rls.sql`](./supabase/rls.sql) (same contents as the second Drizzle migration).
-
-### 3. Storage paths (for later photo issues)
+### 3. Storage paths
 
 ```text
 /{user_id}/vehicles/{vehicle_id}/cover
@@ -113,7 +103,7 @@ Safety rails:
 
 The seed creates 2 customers, 3 vehicles, mixed job statuses, and one completed job with parts, labor, before/after photos, and next-service fields. Money is USD cents; distance is km.
 
-Requires `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `.env`.
+Requires `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `.env`. Details: [`docs/seed.md`](./docs/seed.md).
 
 ## Deploy (Vercel)
 
@@ -128,4 +118,4 @@ Minimum on Vercel:
 
 Do **not** put `SUPABASE_SERVICE_ROLE_KEY` or `DATABASE_URL` on Vercel unless you have a deliberate admin/CI use. Migrations and seed stay on a trusted machine.
 
-Also configure Supabase **Site URL** + **Redirect URLs** for the Vercel origin (and `localhost` for local), and Storage CORS so signed uploads/displays work from production. Custom domain can wait; `*.vercel.app` is enough for MVP.
+Also configure Supabase **Site URL** + **Redirect URLs** for the Vercel origin (and `localhost` for local), and Storage CORS so signed uploads/displays work from production.
