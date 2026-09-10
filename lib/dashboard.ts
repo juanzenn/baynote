@@ -1,5 +1,7 @@
 import "server-only";
 
+import { cache } from "react";
+
 import {
   pickUpcomingSource,
   resolveUpcomingService,
@@ -61,7 +63,7 @@ function formatUsd(cents: number): string {
 /**
  * Read-model aggregates for Inicio. Upcoming uses the same helpers as vehicle detail.
  */
-export async function getDashboardOverview(
+export const getDashboardOverview = cache(async function getDashboardOverview(
   todayIso = new Date().toISOString().slice(0, 10),
 ): Promise<DashboardOverview> {
   const empty: DashboardOverview = {
@@ -291,4 +293,4 @@ export async function getDashboardOverview(
     upcomingDue,
     recentCompleted,
   };
-}
+});

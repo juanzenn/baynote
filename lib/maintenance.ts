@@ -1,5 +1,7 @@
 import "server-only";
 
+import { cache } from "react";
+
 import { copy } from "@/lib/copy";
 import { getSupabasePublicEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
@@ -91,7 +93,9 @@ function mapRecord(row: DbRow): MaintenanceRecordRow {
 const recordSelect =
   "id, vehicle_id, title, description, date, km, status, owner_notes, internal_notes, next_service_date, next_service_km, created_at, updated_at";
 
-export async function getMaintenanceRecord(id: string) {
+export const getMaintenanceRecord = cache(async function getMaintenanceRecord(
+  id: string,
+) {
   if (!getSupabasePublicEnv()) {
     return null;
   }
@@ -119,7 +123,7 @@ export async function getMaintenanceRecord(id: string) {
   }
 
   return data ? mapRecord(data as DbRow) : null;
-}
+});
 
 export async function listVehicleMaintenanceRecords(vehicleId: string) {
   if (!getSupabasePublicEnv()) {

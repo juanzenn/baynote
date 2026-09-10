@@ -1,4 +1,7 @@
+import { Suspense } from "react";
+
 import { MaintenanceForm } from "@/components/maintenance-form";
+import { MaintenanceFormPageSkeleton } from "@/components/skeletons";
 import { copy } from "@/lib/copy";
 import { routes } from "@/lib/routes";
 import { listVehicles } from "@/lib/vehicles";
@@ -12,10 +15,21 @@ export default async function AgregarTrabajoPage({
   searchParams: Promise<{ vehiculo?: string }>;
 }) {
   const params = await searchParams;
+
+  return (
+    <Suspense
+      fallback={<MaintenanceFormPageSkeleton title={copy.maintenance.add} />}
+    >
+      <AddWorkForm vehicleId={params.vehiculo} />
+    </Suspense>
+  );
+}
+
+async function AddWorkForm({ vehicleId }: { vehicleId?: string }) {
   const vehicles = await listVehicles("active");
   const defaultVehicleId =
-    params.vehiculo && vehicles.some((v) => v.id === params.vehiculo)
-      ? params.vehiculo
+    vehicleId && vehicles.some((v) => v.id === vehicleId)
+      ? vehicleId
       : undefined;
 
   return (
@@ -23,9 +37,7 @@ export default async function AgregarTrabajoPage({
       vehicles={vehicles}
       defaultVehicleId={defaultVehicleId}
       backHref={
-        defaultVehicleId
-          ? routes.vehicle(defaultVehicleId)
-          : routes.vehicles
+        defaultVehicleId ? routes.vehicle(defaultVehicleId) : routes.vehicles
       }
     />
   );

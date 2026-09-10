@@ -1,5 +1,7 @@
 import "server-only";
 
+import { cache } from "react";
+
 import {
   formatRecordMoneyDisplay,
   recordCostSummary,
@@ -24,7 +26,7 @@ function formatUsd(cents: number): string {
   return `$${centsToDollarString(cents)}`;
 }
 
-export async function listVehicleTimeline(
+export const listVehicleTimeline = cache(async function listVehicleTimeline(
   vehicleId: string,
 ): Promise<TimelineItem[]> {
   const records = await listVehicleMaintenanceRecords(vehicleId);
@@ -114,7 +116,7 @@ export async function listVehicleTimeline(
       ),
     };
   });
-}
+});
 
 export function latestCompletedService(
   items: TimelineItem[],

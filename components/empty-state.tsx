@@ -30,18 +30,6 @@ export function EmptyState({
   );
 }
 
-export function PageLoading({ label }: { label: string }) {
-  return (
-    <div
-      className="mx-auto flex max-w-3xl items-center justify-center py-16 text-muted-foreground"
-      role="status"
-      aria-live="polite"
-    >
-      {label}
-    </div>
-  );
-}
-
 export function PageError({
   title,
   body,

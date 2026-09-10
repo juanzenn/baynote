@@ -1,7 +1,9 @@
+import { cache } from "react";
+
 import { WORKSHOP_MEDIA_BUCKET, vehicleCoverPath } from "@/lib/supabase/storage";
 import { createClient } from "@/lib/supabase/server";
 
-export async function getSignedMediaUrl(
+export const getSignedMediaUrl = cache(async function getSignedMediaUrl(
   path: string | null | undefined,
   expiresInSeconds = 60 * 60,
 ): Promise<string | null> {
@@ -19,6 +21,6 @@ export async function getSignedMediaUrl(
   }
 
   return data.signedUrl;
-}
+});
 
 export { WORKSHOP_MEDIA_BUCKET, vehicleCoverPath };

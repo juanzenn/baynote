@@ -1,5 +1,7 @@
 import "server-only";
 
+import { cache } from "react";
+
 import { getSupabasePublicEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 
@@ -38,7 +40,7 @@ function mapLabor(row: LaborDbRow): LaborRow {
 const LABOR_SELECT =
   "id, maintenance_record_id, description, duration_minutes, hourly_rate_cents, notes, sort_order";
 
-export async function listRecordLabor(
+export const listRecordLabor = cache(async function listRecordLabor(
   recordId: string,
 ): Promise<LaborRow[]> {
   if (!getSupabasePublicEnv()) {
@@ -67,4 +69,4 @@ export async function listRecordLabor(
   }
 
   return (data as LaborDbRow[]).map(mapLabor);
-}
+});

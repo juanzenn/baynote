@@ -1,9 +1,5 @@
-import { copy } from "@/lib/copy";
+import { AuthPageSkeleton } from "@/components/skeletons";
 
 export default function Loading() {
-  return (
-    <main className="flex flex-1 items-center justify-center px-6 py-16 text-muted-foreground">
-      {copy.common.loading}
-    </main>
-  );
+  return <AuthPageSkeleton />;
 }

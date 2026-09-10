@@ -1,5 +1,7 @@
 import "server-only";
 
+import { cache } from "react";
+
 import { copy } from "@/lib/copy";
 import { getSupabasePublicEnv } from "@/lib/env";
 import { getSignedMediaUrl } from "@/lib/media";
@@ -32,7 +34,9 @@ function mapPhoto(row: PhotoRow): PhotoRecord {
   };
 }
 
-export async function listRecordPhotos(recordId: string) {
+export const listRecordPhotos = cache(async function listRecordPhotos(
+  recordId: string,
+) {
   if (!getSupabasePublicEnv()) {
     return [] as PhotoRecord[];
   }
@@ -68,4 +72,4 @@ export async function listRecordPhotos(recordId: string) {
   );
 
   return withUrls;
-}
+});

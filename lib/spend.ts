@@ -1,5 +1,7 @@
 import "server-only";
 
+import { cache } from "react";
+
 import { recordCostSummary } from "@/lib/calculations/summary";
 import { getSupabasePublicEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
@@ -24,9 +26,10 @@ function qtyString(value: string | number): string {
 /**
  * Sum of completed record totals for a vehicle (derived, not stored).
  */
-export async function getVehicleCompletedSpendCents(
-  vehicleId: string,
-): Promise<number> {
+export const getVehicleCompletedSpendCents = cache(
+  async function getVehicleCompletedSpendCents(
+    vehicleId: string,
+  ): Promise<number> {
   if (!getSupabasePublicEnv()) {
     return 0;
   }
@@ -55,14 +58,15 @@ export async function getVehicleCompletedSpendCents(
   }
 
   return sumCompletedTotals(supabase, user.id, ids, markupBps);
-}
+});
 
 /**
  * Sum of completed record totals across all vehicles for a customer.
  */
-export async function getCustomerCompletedSpendCents(
-  customerId: string,
-): Promise<number> {
+export const getCustomerCompletedSpendCents = cache(
+  async function getCustomerCompletedSpendCents(
+    customerId: string,
+  ): Promise<number> {
   if (!getSupabasePublicEnv()) {
     return 0;
   }
@@ -102,7 +106,7 @@ export async function getCustomerCompletedSpendCents(
   }
 
   return sumCompletedTotals(supabase, user.id, ids, markupBps);
-}
+});
 
 async function sumCompletedTotals(
   supabase: Awaited<ReturnType<typeof createClient>>,

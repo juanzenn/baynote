@@ -1,5 +1,7 @@
 import "server-only";
 
+import { cache } from "react";
+
 import { copy } from "@/lib/copy";
 import { getSupabasePublicEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
@@ -83,7 +85,9 @@ export function vehicleLabel(vehicle: Pick<VehicleRecord, "year" | "make" | "mod
   return vehicle.nickname ? `${vehicle.nickname} · ${base}` : base;
 }
 
-export async function listVehicles(status: "active" | "archived" = "active") {
+export const listVehicles = cache(async function listVehicles(
+  status: "active" | "archived" = "active",
+) {
   if (!getSupabasePublicEnv()) {
     return [] as VehicleRecord[];
   }
@@ -109,9 +113,9 @@ export async function listVehicles(status: "active" | "archived" = "active") {
   }
 
   return (data as VehicleRow[]).map(mapVehicle);
-}
+});
 
-export async function listCustomerVehicles(
+export const listCustomerVehicles = cache(async function listCustomerVehicles(
   customerId: string,
   status: "active" | "archived" | "all" = "active",
 ) {
@@ -146,9 +150,9 @@ export async function listCustomerVehicles(
   }
 
   return (data as VehicleRow[]).map(mapVehicle);
-}
+});
 
-export async function getVehicle(id: string) {
+export const getVehicle = cache(async function getVehicle(id: string) {
   if (!getSupabasePublicEnv()) {
     return null;
   }
@@ -174,4 +178,4 @@ export async function getVehicle(id: string) {
   }
 
   return data ? mapVehicle(data as VehicleRow) : null;
-}
+});

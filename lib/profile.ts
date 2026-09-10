@@ -1,5 +1,7 @@
 import "server-only";
 
+import { cache } from "react";
+
 import { copy } from "@/lib/copy";
 import { getSupabasePublicEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
@@ -18,7 +20,7 @@ const unconfiguredProfile: WorkshopProfile = {
   defaultLaborRateCents: 0,
 };
 
-export async function getSessionUser() {
+export const getSessionUser = cache(async function getSessionUser() {
   if (!getSupabasePublicEnv()) {
     return null;
   }
@@ -28,9 +30,9 @@ export async function getSessionUser() {
     data: { user },
   } = await supabase.auth.getUser();
   return user;
-}
+});
 
-export async function getWorkshopProfile(): Promise<WorkshopProfile | null> {
+export const getWorkshopProfile = cache(async function getWorkshopProfile(): Promise<WorkshopProfile | null> {
   if (!getSupabasePublicEnv()) {
     return unconfiguredProfile;
   }
@@ -77,7 +79,7 @@ export async function getWorkshopProfile(): Promise<WorkshopProfile | null> {
     partsMarkupBps: data.parts_markup_bps,
     defaultLaborRateCents: data.default_labor_rate_cents,
   };
-}
+});
 
 export function workshopDisplayName(profile: WorkshopProfile | null) {
   const name = profile?.workshopName?.trim();

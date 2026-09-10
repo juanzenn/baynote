@@ -1,6 +1,8 @@
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 
 import { MaintenanceForm } from "@/components/maintenance-form";
+import { MaintenanceFormPageSkeleton } from "@/components/skeletons";
 import { copy } from "@/lib/copy";
 import { getMaintenanceRecord } from "@/lib/maintenance";
 import { routes } from "@/lib/routes";
@@ -15,6 +17,17 @@ export default async function EditarTrabajoPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+
+  return (
+    <Suspense
+      fallback={<MaintenanceFormPageSkeleton title={copy.maintenance.edit} />}
+    >
+      <EditWorkForm id={id} />
+    </Suspense>
+  );
+}
+
+async function EditWorkForm({ id }: { id: string }) {
   const record = await getMaintenanceRecord(id);
 
   if (!record) {

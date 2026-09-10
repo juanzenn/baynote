@@ -1,5 +1,7 @@
 import "server-only";
 
+import { cache } from "react";
+
 import { getSupabasePublicEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import { formatQuantityFromMillis, parseQuantityMillis } from "@/lib/calculations/quantity";
@@ -55,7 +57,7 @@ function mapPart(row: PartDbRow): PartRow {
 const PART_SELECT =
   "id, maintenance_record_id, name, part_number, brand, quantity, unit_cost_cents, notes, sort_order";
 
-export async function listRecordParts(
+export const listRecordParts = cache(async function listRecordParts(
   recordId: string,
 ): Promise<PartRow[]> {
   if (!getSupabasePublicEnv()) {
@@ -84,4 +86,4 @@ export async function listRecordParts(
   }
 
   return (data as PartDbRow[]).map(mapPart);
-}
+});

@@ -1,5 +1,7 @@
 import "server-only";
 
+import { cache } from "react";
+
 import { copy } from "@/lib/copy";
 import { getSupabasePublicEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
@@ -48,7 +50,9 @@ function mapCustomer(row: CustomerRow): CustomerRecord {
 const customerSelect =
   "id, name, phone, email, address, notes, preferred_contact, status, created_at, updated_at";
 
-export async function listCustomers(status: "active" | "archived" = "active") {
+export const listCustomers = cache(async function listCustomers(
+  status: "active" | "archived" = "active",
+) {
   if (!getSupabasePublicEnv()) {
     return [] as CustomerRecord[];
   }
@@ -74,9 +78,9 @@ export async function listCustomers(status: "active" | "archived" = "active") {
   }
 
   return (data as CustomerRow[]).map(mapCustomer);
-}
+});
 
-export async function getCustomer(id: string) {
+export const getCustomer = cache(async function getCustomer(id: string) {
   if (!getSupabasePublicEnv()) {
     return null;
   }
@@ -102,4 +106,4 @@ export async function getCustomer(id: string) {
   }
 
   return data ? mapCustomer(data as CustomerRow) : null;
-}
+});

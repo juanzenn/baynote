@@ -36,7 +36,7 @@ export function AppShell({
   workshopName,
   children,
 }: {
-  workshopName: string;
+  workshopName: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -69,7 +69,7 @@ function Brand({
   workshopName,
   compact = false,
 }: {
-  workshopName: string;
+  workshopName: ReactNode;
   compact?: boolean;
 }) {
   return (
@@ -131,7 +131,7 @@ function BottomLink({
   );
 }
 
-function MobileMenu({ workshopName }: { workshopName: string }) {
+function MobileMenu({ workshopName }: { workshopName: ReactNode }) {
   const [open, setOpen] = useState(false);
 
   return (
