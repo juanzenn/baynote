@@ -101,3 +101,50 @@ export function pickUpcomingSource<
   }
   return null;
 }
+
+/**
+ * From reverse-chronological completed rows that already carry next-service
+ * data, keep the latest source per vehicle.
+ */
+export function indexLatestUpcomingByVehicle<
+  T extends {
+    vehicleId: string;
+    nextServiceDate: string | null;
+    nextServiceKm: number | null;
+  },
+>(rows: T[]): Map<string, UpcomingSource> {
+  const byVehicle = new Map<string, UpcomingSource>();
+  for (const row of rows) {
+    if (byVehicle.has(row.vehicleId)) {
+      continue;
+    }
+    if (row.nextServiceDate == null && row.nextServiceKm == null) {
+      continue;
+    }
+    byVehicle.set(row.vehicleId, {
+      nextServiceDate: row.nextServiceDate,
+      nextServiceKm: row.nextServiceKm,
+    });
+  }
+  return byVehicle;
+}
+
+/** How many vehicles are due using the shared upcoming windows. */
+export function countVehiclesUpcomingDue(opts: {
+  todayIso: string;
+  vehicles: { id: string; currentKm: number }[];
+  sourceByVehicleId: Map<string, UpcomingSource>;
+}): number {
+  let upcomingDue = 0;
+  for (const vehicle of opts.vehicles) {
+    const result = resolveUpcomingService({
+      todayIso: opts.todayIso,
+      currentKm: vehicle.currentKm,
+      source: opts.sourceByVehicleId.get(vehicle.id) ?? null,
+    });
+    if (result.isDue) {
+      upcomingDue += 1;
+    }
+  }
+  return upcomingDue;
+}

@@ -1,12 +1,13 @@
 import "server-only";
 
 import { unstable_cache } from "next/cache";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { getAuthContext } from "@/lib/auth-context";
 import { cacheTags } from "@/lib/cache-tags";
 import {
-  pickUpcomingSource,
-  resolveUpcomingService,
+  countVehiclesUpcomingDue,
+  indexLatestUpcomingByVehicle,
 } from "@/lib/calculations/upcoming";
 import { recordCostSummary } from "@/lib/calculations/summary";
 import { getSupabasePublicEnv } from "@/lib/env";
@@ -70,6 +71,129 @@ function formatUsd(cents: number): string {
   return `$${centsToDollarString(cents)}`;
 }
 
+type UpcomingDbRow = {
+  vehicle_id: string;
+  next_service_date: string | null;
+  next_service_km: number | null;
+  date: string;
+  created_at: string;
+};
+
+type RecentDb = {
+  id: string;
+  title: string;
+  date: string;
+  vehicle_id: string;
+  vehicles?:
+    | {
+        make: string;
+        model: string;
+        year: number;
+        nickname: string | null;
+        customers?: { name: string } | { name: string }[] | null;
+      }
+    | {
+        make: string;
+        model: string;
+        year: number;
+        nickname: string | null;
+        customers?: { name: string } | { name: string }[] | null;
+      }[]
+    | null;
+};
+
+async function loadRecentTotals(
+  supabase: SupabaseClient,
+  userId: string,
+  recentIds: string[],
+  markupBps: number,
+): Promise<Map<string, number>> {
+  const totalsById = new Map<string, number>();
+  if (recentIds.length === 0) {
+    return totalsById;
+  }
+
+  const [{ data: parts }, { data: labor }] = await Promise.all([
+    supabase
+      .from("parts")
+      .select("quantity, unit_cost_cents, maintenance_record_id")
+      .eq("user_id", userId)
+      .in("maintenance_record_id", recentIds),
+    supabase
+      .from("labor_entries")
+      .select("duration_minutes, hourly_rate_cents, maintenance_record_id")
+      .eq("user_id", userId)
+      .in("maintenance_record_id", recentIds),
+  ]);
+
+  const partsByRecord = new Map<
+    string,
+    { quantity: string; unitCostCents: number }[]
+  >();
+  for (const row of parts ?? []) {
+    const id = row.maintenance_record_id as string;
+    const list = partsByRecord.get(id) ?? [];
+    list.push({
+      quantity: String(row.quantity),
+      unitCostCents: row.unit_cost_cents as number,
+    });
+    partsByRecord.set(id, list);
+  }
+
+  const laborByRecord = new Map<
+    string,
+    { durationMinutes: number; hourlyRateCents: number }[]
+  >();
+  for (const row of labor ?? []) {
+    const id = row.maintenance_record_id as string;
+    const list = laborByRecord.get(id) ?? [];
+    list.push({
+      durationMinutes: row.duration_minutes as number,
+      hourlyRateCents: row.hourly_rate_cents as number,
+    });
+    laborByRecord.set(id, list);
+  }
+
+  for (const id of recentIds) {
+    totalsById.set(
+      id,
+      recordCostSummary(
+        partsByRecord.get(id) ?? [],
+        laborByRecord.get(id) ?? [],
+        markupBps,
+      ).total,
+    );
+  }
+
+  return totalsById;
+}
+
+/**
+ * Latest completed-with-next-service row per active vehicle — not every
+ * completed job in the workshop.
+ */
+async function loadUpcomingRows(
+  supabase: SupabaseClient,
+  userId: string,
+  vehicleIds: string[],
+): Promise<UpcomingDbRow[]> {
+  if (vehicleIds.length === 0) {
+    return [];
+  }
+
+  const { data } = await supabase
+    .from("maintenance_records")
+    .select("vehicle_id, next_service_date, next_service_km, date, created_at")
+    .eq("user_id", userId)
+    .eq("status", "completed")
+    .in("vehicle_id", vehicleIds)
+    .or("next_service_date.not.is.null,next_service_km.not.is.null")
+    .order("date", { ascending: false })
+    .order("created_at", { ascending: false });
+
+  return (data ?? []) as UpcomingDbRow[];
+}
+
 async function loadDashboardOverview(
   userId: string,
   accessToken: string,
@@ -78,18 +202,12 @@ async function loadDashboardOverview(
   const supabase = createAuthedClient(accessToken);
   const { start: monthStart, end: monthEnd } = monthBoundsIso(todayIso);
 
-  const { data: profileRow } = await supabase
-    .from("profiles")
-    .select("parts_markup_bps")
-    .eq("id", userId)
-    .maybeSingle();
-  const markupBps = profileRow?.parts_markup_bps ?? 0;
-
+  // Wave 1: independent aggregates + recent list + markup.
   const [
     { count: customerCount },
     { data: activeVehicles },
     { count: monthCount },
-    { data: completedForUpcoming },
+    { data: profileRow },
     { data: recentRows },
   ] = await Promise.all([
     supabase
@@ -110,14 +228,10 @@ async function loadDashboardOverview(
       .gte("date", monthStart)
       .lte("date", monthEnd),
     supabase
-      .from("maintenance_records")
-      .select(
-        "vehicle_id, status, date, next_service_date, next_service_km, created_at",
-      )
-      .eq("user_id", userId)
-      .eq("status", "completed")
-      .order("date", { ascending: false })
-      .order("created_at", { ascending: false }),
+      .from("profiles")
+      .select("parts_markup_bps")
+      .eq("id", userId)
+      .maybeSingle(),
     supabase
       .from("maintenance_records")
       .select(
@@ -134,132 +248,32 @@ async function loadDashboardOverview(
     id: string;
     current_km: number;
   }[];
-  const vehicleIds = new Set(vehicles.map((v) => v.id));
-
-  type UpcomingRow = {
-    vehicle_id: string;
-    status: string;
-    date: string;
-    next_service_date: string | null;
-    next_service_km: number | null;
-    created_at: string;
-  };
-
-  const byVehicle = new Map<
-    string,
-    {
-      status: string;
-      nextServiceDate: string | null;
-      nextServiceKm: number | null;
-    }[]
-  >();
-
-  for (const row of (completedForUpcoming ?? []) as UpcomingRow[]) {
-    if (!vehicleIds.has(row.vehicle_id)) {
-      continue;
-    }
-    const list = byVehicle.get(row.vehicle_id) ?? [];
-    list.push({
-      status: row.status,
-      nextServiceDate: row.next_service_date,
-      nextServiceKm: row.next_service_km,
-    });
-    byVehicle.set(row.vehicle_id, list);
-  }
-
-  let upcomingDue = 0;
-  for (const vehicle of vehicles) {
-    const source = pickUpcomingSource(byVehicle.get(vehicle.id) ?? []);
-    const result = resolveUpcomingService({
-      todayIso,
-      currentKm: vehicle.current_km,
-      source,
-    });
-    if (result.isDue) {
-      upcomingDue += 1;
-    }
-  }
-
-  type RecentDb = {
-    id: string;
-    title: string;
-    date: string;
-    vehicle_id: string;
-    vehicles?:
-      | {
-          make: string;
-          model: string;
-          year: number;
-          nickname: string | null;
-          customers?: { name: string } | { name: string }[] | null;
-        }
-      | {
-          make: string;
-          model: string;
-          year: number;
-          nickname: string | null;
-          customers?: { name: string } | { name: string }[] | null;
-        }[]
-      | null;
-  };
-
+  const vehicleIds = vehicles.map((v) => v.id);
+  const markupBps = profileRow?.parts_markup_bps ?? 0;
   const recent = (recentRows ?? []) as RecentDb[];
   const recentIds = recent.map((r) => r.id);
 
-  const totalsById = new Map<string, number>();
-  if (recentIds.length > 0) {
-    const [{ data: parts }, { data: labor }] = await Promise.all([
-      supabase
-        .from("parts")
-        .select("quantity, unit_cost_cents, maintenance_record_id")
-        .eq("user_id", userId)
-        .in("maintenance_record_id", recentIds),
-      supabase
-        .from("labor_entries")
-        .select("duration_minutes, hourly_rate_cents, maintenance_record_id")
-        .eq("user_id", userId)
-        .in("maintenance_record_id", recentIds),
-    ]);
+  // Wave 2: narrow upcoming scan + recent cost lines in parallel.
+  const [upcomingRows, totalsById] = await Promise.all([
+    loadUpcomingRows(supabase, userId, vehicleIds),
+    loadRecentTotals(supabase, userId, recentIds, markupBps),
+  ]);
 
-    const partsByRecord = new Map<
-      string,
-      { quantity: string; unitCostCents: number }[]
-    >();
-    for (const row of parts ?? []) {
-      const id = row.maintenance_record_id as string;
-      const list = partsByRecord.get(id) ?? [];
-      list.push({
-        quantity: String(row.quantity),
-        unitCostCents: row.unit_cost_cents as number,
-      });
-      partsByRecord.set(id, list);
-    }
-
-    const laborByRecord = new Map<
-      string,
-      { durationMinutes: number; hourlyRateCents: number }[]
-    >();
-    for (const row of labor ?? []) {
-      const id = row.maintenance_record_id as string;
-      const list = laborByRecord.get(id) ?? [];
-      list.push({
-        durationMinutes: row.duration_minutes as number,
-        hourlyRateCents: row.hourly_rate_cents as number,
-      });
-      laborByRecord.set(id, list);
-    }
-
-    for (const id of recentIds) {
-      totalsById.set(
-        id,
-        recordCostSummary(
-          partsByRecord.get(id) ?? [],
-          laborByRecord.get(id) ?? [],
-          markupBps,
-        ).total,
-      );
-    }
-  }
+  const sourceByVehicleId = indexLatestUpcomingByVehicle(
+    upcomingRows.map((row) => ({
+      vehicleId: row.vehicle_id,
+      nextServiceDate: row.next_service_date,
+      nextServiceKm: row.next_service_km,
+    })),
+  );
+  const upcomingDue = countVehiclesUpcomingDue({
+    todayIso,
+    vehicles: vehicles.map((v) => ({
+      id: v.id,
+      currentKm: v.current_km,
+    })),
+    sourceByVehicleId,
+  });
 
   const recentCompleted: DashboardRecentJob[] = recent.map((row) => {
     const vehicle = Array.isArray(row.vehicles) ? row.vehicles[0] : row.vehicles;
