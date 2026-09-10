@@ -1,5 +1,9 @@
 import "server-only";
 
+import { unstable_cache } from "next/cache";
+
+import { getAuthContext } from "@/lib/auth-context";
+import { cacheTags } from "@/lib/cache-tags";
 import {
   pickUpcomingSource,
   resolveUpcomingService,
@@ -7,8 +11,7 @@ import {
 import { recordCostSummary } from "@/lib/calculations/summary";
 import { getSupabasePublicEnv } from "@/lib/env";
 import { centsToDollarString } from "@/lib/money";
-import { getWorkshopProfile } from "@/lib/profile";
-import { createClient } from "@/lib/supabase/server";
+import { createAuthedClient } from "@/lib/supabase/authed";
 
 export type DashboardRecentJob = {
   id: string;
@@ -30,6 +33,15 @@ export type DashboardOverview = {
 };
 
 const RECENT_LIMIT = 8;
+const DASHBOARD_REVALIDATE_SECONDS = 60;
+
+const empty: DashboardOverview = {
+  activeCustomers: 0,
+  activeVehicles: 0,
+  completedThisMonth: 0,
+  upcomingDue: 0,
+  recentCompleted: [],
+};
 
 function monthBoundsIso(todayIso: string): { start: string; end: string } {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(todayIso);
@@ -58,35 +70,20 @@ function formatUsd(cents: number): string {
   return `$${centsToDollarString(cents)}`;
 }
 
-/**
- * Read-model aggregates for Inicio. Upcoming uses the same helpers as vehicle detail.
- */
-export async function getDashboardOverview(
-  todayIso = new Date().toISOString().slice(0, 10),
+async function loadDashboardOverview(
+  userId: string,
+  accessToken: string,
+  todayIso: string,
 ): Promise<DashboardOverview> {
-  const empty: DashboardOverview = {
-    activeCustomers: 0,
-    activeVehicles: 0,
-    completedThisMonth: 0,
-    upcomingDue: 0,
-    recentCompleted: [],
-  };
-
-  if (!getSupabasePublicEnv()) {
-    return empty;
-  }
-
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return empty;
-  }
-
+  const supabase = createAuthedClient(accessToken);
   const { start: monthStart, end: monthEnd } = monthBoundsIso(todayIso);
-  const profile = await getWorkshopProfile();
-  const markupBps = profile?.partsMarkupBps ?? 0;
+
+  const { data: profileRow } = await supabase
+    .from("profiles")
+    .select("parts_markup_bps")
+    .eq("id", userId)
+    .maybeSingle();
+  const markupBps = profileRow?.parts_markup_bps ?? 0;
 
   const [
     { count: customerCount },
@@ -98,17 +95,17 @@ export async function getDashboardOverview(
     supabase
       .from("customers")
       .select("id", { count: "exact", head: true })
-      .eq("user_id", user.id)
+      .eq("user_id", userId)
       .eq("status", "active"),
     supabase
       .from("vehicles")
       .select("id, current_km")
-      .eq("user_id", user.id)
+      .eq("user_id", userId)
       .eq("status", "active"),
     supabase
       .from("maintenance_records")
       .select("id", { count: "exact", head: true })
-      .eq("user_id", user.id)
+      .eq("user_id", userId)
       .eq("status", "completed")
       .gte("date", monthStart)
       .lte("date", monthEnd),
@@ -117,7 +114,7 @@ export async function getDashboardOverview(
       .select(
         "vehicle_id, status, date, next_service_date, next_service_km, created_at",
       )
-      .eq("user_id", user.id)
+      .eq("user_id", userId)
       .eq("status", "completed")
       .order("date", { ascending: false })
       .order("created_at", { ascending: false }),
@@ -126,7 +123,7 @@ export async function getDashboardOverview(
       .select(
         "id, title, date, vehicle_id, vehicles(make, model, year, nickname, customers(name))",
       )
-      .eq("user_id", user.id)
+      .eq("user_id", userId)
       .eq("status", "completed")
       .order("date", { ascending: false })
       .order("created_at", { ascending: false })
@@ -215,12 +212,12 @@ export async function getDashboardOverview(
       supabase
         .from("parts")
         .select("quantity, unit_cost_cents, maintenance_record_id")
-        .eq("user_id", user.id)
+        .eq("user_id", userId)
         .in("maintenance_record_id", recentIds),
       supabase
         .from("labor_entries")
         .select("duration_minutes, hourly_rate_cents, maintenance_record_id")
-        .eq("user_id", user.id)
+        .eq("user_id", userId)
         .in("maintenance_record_id", recentIds),
     ]);
 
@@ -291,4 +288,32 @@ export async function getDashboardOverview(
     upcomingDue,
     recentCompleted,
   };
+}
+
+/**
+ * Read-model aggregates for Inicio. Upcoming uses the same helpers as vehicle detail.
+ * Cached per user + calendar day; invalidated via `cacheTags.dashboard`.
+ */
+export async function getDashboardOverview(
+  todayIso = new Date().toISOString().slice(0, 10),
+): Promise<DashboardOverview> {
+  if (!getSupabasePublicEnv()) {
+    return empty;
+  }
+
+  const ctx = await getAuthContext();
+  if (!ctx) {
+    return empty;
+  }
+
+  const { user, accessToken } = ctx;
+
+  return unstable_cache(
+    async () => loadDashboardOverview(user.id, accessToken, todayIso),
+    ["dashboard-overview", user.id, todayIso],
+    {
+      tags: [cacheTags.dashboard(user.id)],
+      revalidate: DASHBOARD_REVALIDATE_SECONDS,
+    },
+  )();
 }

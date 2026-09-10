@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { invalidateWorkshopCache } from "@/lib/cache-tags";
 import { copy } from "@/lib/copy";
 import { getSupabasePublicEnv } from "@/lib/env";
 import { routes } from "@/lib/routes";
@@ -46,7 +47,9 @@ export async function updateWorkshopSettings(input: unknown) {
     return { error: copy.settings.errors.save };
   }
 
+  invalidateWorkshopCache(user.id, "profile", "dashboard");
   revalidatePath(routes.settings);
+  revalidatePath(routes.home);
   revalidatePath("/", "layout");
   return { success: copy.settings.saved };
 }

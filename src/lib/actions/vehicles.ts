@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { invalidateWorkshopCache } from "@/lib/cache-tags";
 import { copy } from "@/lib/copy";
 import { getSupabasePublicEnv } from "@/lib/env";
 import { routes } from "@/lib/routes";
@@ -14,6 +15,11 @@ import {
   vehicleFormSchema,
   vehicleToColumns,
 } from "@/lib/validations/vehicles";
+
+function revalidateDashboardFor(userId: string) {
+  invalidateWorkshopCache(userId, "dashboard");
+  revalidatePath(routes.home);
+}
 async function requireUser() {
   if (!getSupabasePublicEnv()) {
     return { error: copy.auth.errors.missingConfig as string };
@@ -89,6 +95,7 @@ export async function createVehicle(customerId: string, input: unknown) {
     };
   }
 
+  revalidateDashboardFor(auth.user.id);
   revalidatePath(routes.customers);
   revalidatePath(routes.customer(customerId));
   revalidatePath(routes.vehicles);
@@ -135,6 +142,7 @@ export async function updateVehicle(id: string, input: unknown) {
     };
   }
 
+  revalidateDashboardFor(auth.user.id);
   revalidatePath(routes.vehicles);
   revalidatePath(routes.vehicle(id));
   revalidatePath(routes.vehicleEdit(id));
@@ -260,6 +268,7 @@ export async function archiveVehicle(id: string) {
     return { error: copy.vehicles.errors.archive };
   }
 
+  revalidateDashboardFor(auth.user.id);
   revalidatePath(routes.vehicles);
   revalidatePath(routes.vehicle(id));
   revalidatePath(routes.customer(existing.customer_id));
@@ -297,6 +306,7 @@ export async function restoreVehicle(id: string) {
     return { error: copy.vehicles.errors.restore };
   }
 
+  revalidateDashboardFor(auth.user.id);
   revalidatePath(routes.vehicles);
   revalidatePath(routes.vehicle(id));
   revalidatePath(routes.customer(existing.customer_id));
