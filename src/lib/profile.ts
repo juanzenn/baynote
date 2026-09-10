@@ -1,12 +1,11 @@
 import "server-only";
 
-import { unstable_cache } from "next/cache";
-
 import { getAuthContext } from "@/lib/auth-context";
 import { cacheTags } from "@/lib/cache-tags";
 import { copy } from "@/lib/copy";
 import { getSupabasePublicEnv } from "@/lib/env";
 import { createAuthedClient } from "@/lib/supabase/authed";
+import { withWorkshopCache } from "@/lib/workshop-cache";
 
 export type WorkshopProfile = {
   id: string;
@@ -21,8 +20,6 @@ const unconfiguredProfile: WorkshopProfile = {
   partsMarkupBps: 0,
   defaultLaborRateCents: 0,
 };
-
-const PROFILE_REVALIDATE_SECONDS = 60;
 
 async function loadWorkshopProfile(
   userId: string,
@@ -82,14 +79,11 @@ export async function getWorkshopProfile(): Promise<WorkshopProfile | null> {
 
   const { user, accessToken } = ctx;
 
-  return unstable_cache(
-    async () => loadWorkshopProfile(user.id, accessToken),
+  return withWorkshopCache(
     ["workshop-profile", user.id],
-    {
-      tags: [cacheTags.profile(user.id)],
-      revalidate: PROFILE_REVALIDATE_SECONDS,
-    },
-  )();
+    [cacheTags.profile(user.id)],
+    () => loadWorkshopProfile(user.id, accessToken),
+  );
 }
 
 export function workshopDisplayName(profile: WorkshopProfile | null) {

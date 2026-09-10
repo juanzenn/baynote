@@ -96,7 +96,13 @@ function revalidateWorkPaths(
   vehicleId: string,
   customerId?: string,
 ) {
-  invalidateWorkshopCache(userId, "dashboard");
+  invalidateWorkshopCache(
+    userId,
+    "records",
+    "vehicles",
+    "customers",
+    "dashboard",
+  );
   revalidatePath(routes.home);
   revalidatePath(routes.addWork);
   revalidatePath(routes.work(recordId));

@@ -1,6 +1,5 @@
 import "server-only";
 
-import { unstable_cache } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { getAuthContext } from "@/lib/auth-context";
@@ -13,6 +12,7 @@ import { recordCostSummary } from "@/lib/calculations/summary";
 import { getSupabasePublicEnv } from "@/lib/env";
 import { centsToDollarString } from "@/lib/money";
 import { createAuthedClient } from "@/lib/supabase/authed";
+import { withWorkshopCache } from "@/lib/workshop-cache";
 
 export type DashboardRecentJob = {
   id: string;
@@ -34,7 +34,6 @@ export type DashboardOverview = {
 };
 
 const RECENT_LIMIT = 8;
-const DASHBOARD_REVALIDATE_SECONDS = 60;
 
 const empty: DashboardOverview = {
   activeCustomers: 0,
@@ -322,12 +321,9 @@ export async function getDashboardOverview(
 
   const { user, accessToken } = ctx;
 
-  return unstable_cache(
-    async () => loadDashboardOverview(user.id, accessToken, todayIso),
+  return withWorkshopCache(
     ["dashboard-overview", user.id, todayIso],
-    {
-      tags: [cacheTags.dashboard(user.id)],
-      revalidate: DASHBOARD_REVALIDATE_SECONDS,
-    },
-  )();
+    [cacheTags.dashboard(user.id)],
+    () => loadDashboardOverview(user.id, accessToken, todayIso),
+  );
 }

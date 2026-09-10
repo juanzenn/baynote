@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 
 import { revalidatePath } from "next/cache";
 
+import { invalidateWorkshopCache } from "@/lib/cache-tags";
 import { copy } from "@/lib/copy";
 import { getSupabasePublicEnv } from "@/lib/env";
 import { routes } from "@/lib/routes";
@@ -14,6 +15,17 @@ import {
 } from "@/lib/supabase/storage";
 import { createClient } from "@/lib/supabase/server";
 import { photoTypeValues, type PhotoType } from "@/lib/photo-shared";
+
+function revalidatePhotoCaches(
+  userId: string,
+  recordId: string,
+  vehicleId: string,
+) {
+  invalidateWorkshopCache(userId, "records", "vehicles");
+  revalidatePath(routes.work(recordId));
+  revalidatePath(routes.workEdit(recordId));
+  revalidatePath(routes.vehicle(vehicleId));
+}
 
 async function requireUser() {
   if (!getSupabasePublicEnv()) {
@@ -140,9 +152,7 @@ export async function uploadRecordPhotos(
     uploaded += 1;
   }
 
-  revalidatePath(routes.work(recordId));
-  revalidatePath(routes.workEdit(recordId));
-  revalidatePath(routes.vehicle(record.vehicle_id));
+  revalidatePhotoCaches(auth.user.id, recordId, record.vehicle_id);
 
   if (uploaded === 0) {
     return {
@@ -210,9 +220,11 @@ export async function deleteRecordPhoto(photoId: string) {
     .from(WORKSHOP_MEDIA_BUCKET)
     .remove([photo.storage_path]);
 
-  revalidatePath(routes.work(photo.maintenance_record_id));
-  revalidatePath(routes.workEdit(photo.maintenance_record_id));
-  revalidatePath(routes.vehicle(record.vehicle_id));
+  revalidatePhotoCaches(
+    auth.user.id,
+    photo.maintenance_record_id,
+    record.vehicle_id,
+  );
 
   return { success: copy.photos.removed };
 }

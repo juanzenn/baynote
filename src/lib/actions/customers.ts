@@ -14,7 +14,7 @@ import {
 } from "@/lib/validations/customers";
 
 function revalidateCustomerCaches(userId: string) {
-  invalidateWorkshopCache(userId, "customers", "dashboard");
+  invalidateWorkshopCache(userId, "customers", "vehicles", "dashboard");
   revalidatePath(routes.customers);
   revalidatePath(routes.home);
 }

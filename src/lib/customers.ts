@@ -1,12 +1,11 @@
 import "server-only";
 
-import { unstable_cache } from "next/cache";
-
 import { getAuthContext } from "@/lib/auth-context";
 import { cacheTags } from "@/lib/cache-tags";
 import { copy } from "@/lib/copy";
 import { getSupabasePublicEnv } from "@/lib/env";
 import { createAuthedClient } from "@/lib/supabase/authed";
+import { withWorkshopCache } from "@/lib/workshop-cache";
 
 export type CustomerRecord = {
   id: string;
@@ -52,8 +51,6 @@ function mapCustomer(row: CustomerRow): CustomerRecord {
 const customerSelect =
   "id, name, phone, email, address, notes, preferred_contact, status, created_at, updated_at";
 
-const CUSTOMERS_REVALIDATE_SECONDS = 60;
-
 async function loadCustomers(
   userId: string,
   accessToken: string,
@@ -75,6 +72,26 @@ async function loadCustomers(
   return (data as CustomerRow[]).map(mapCustomer);
 }
 
+async function loadCustomer(
+  userId: string,
+  accessToken: string,
+  id: string,
+): Promise<CustomerRecord | null> {
+  const supabase = createAuthedClient(accessToken);
+  const { data, error } = await supabase
+    .from("customers")
+    .select(customerSelect)
+    .eq("user_id", userId)
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(error.message || copy.customers.errors.load);
+  }
+
+  return data ? mapCustomer(data as CustomerRow) : null;
+}
+
 export async function listCustomers(status: "active" | "archived" = "active") {
   if (!getSupabasePublicEnv()) {
     return [] as CustomerRecord[];
@@ -87,14 +104,11 @@ export async function listCustomers(status: "active" | "archived" = "active") {
 
   const { user, accessToken } = ctx;
 
-  return unstable_cache(
-    async () => loadCustomers(user.id, accessToken, status),
+  return withWorkshopCache(
     ["customers-list", user.id, status],
-    {
-      tags: [cacheTags.customers(user.id)],
-      revalidate: CUSTOMERS_REVALIDATE_SECONDS,
-    },
-  )();
+    [cacheTags.customers(user.id)],
+    () => loadCustomers(user.id, accessToken, status),
+  );
 }
 
 export async function getCustomer(id: string) {
@@ -107,17 +121,11 @@ export async function getCustomer(id: string) {
     return null;
   }
 
-  const supabase = createAuthedClient(ctx.accessToken);
-  const { data, error } = await supabase
-    .from("customers")
-    .select(customerSelect)
-    .eq("user_id", ctx.user.id)
-    .eq("id", id)
-    .maybeSingle();
+  const { user, accessToken } = ctx;
 
-  if (error) {
-    throw new Error(error.message || copy.customers.errors.load);
-  }
-
-  return data ? mapCustomer(data as CustomerRow) : null;
+  return withWorkshopCache(
+    ["customer", user.id, id],
+    [cacheTags.customers(user.id)],
+    () => loadCustomer(user.id, accessToken, id),
+  );
 }

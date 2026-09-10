@@ -16,8 +16,8 @@ import {
   vehicleToColumns,
 } from "@/lib/validations/vehicles";
 
-function revalidateDashboardFor(userId: string) {
-  invalidateWorkshopCache(userId, "dashboard");
+function revalidateVehicleCaches(userId: string) {
+  invalidateWorkshopCache(userId, "vehicles", "customers", "dashboard");
   revalidatePath(routes.home);
 }
 async function requireUser() {
@@ -95,7 +95,7 @@ export async function createVehicle(customerId: string, input: unknown) {
     };
   }
 
-  revalidateDashboardFor(auth.user.id);
+  revalidateVehicleCaches(auth.user.id);
   revalidatePath(routes.customers);
   revalidatePath(routes.customer(customerId));
   revalidatePath(routes.vehicles);
@@ -142,7 +142,7 @@ export async function updateVehicle(id: string, input: unknown) {
     };
   }
 
-  revalidateDashboardFor(auth.user.id);
+  revalidateVehicleCaches(auth.user.id);
   revalidatePath(routes.vehicles);
   revalidatePath(routes.vehicle(id));
   revalidatePath(routes.vehicleEdit(id));
@@ -193,6 +193,7 @@ export async function upsertVehicleCover(
       return { error: copy.photos.errors.upload };
     }
 
+    revalidateVehicleCaches(auth.user.id);
     revalidatePath(routes.vehicle(vehicleId));
     revalidatePath(routes.vehicleEdit(vehicleId));
     revalidatePath(routes.customer(existing.customer_id));
@@ -230,6 +231,7 @@ export async function upsertVehicleCover(
     return { error: copy.photos.errors.upload };
   }
 
+  revalidateVehicleCaches(auth.user.id);
   revalidatePath(routes.vehicle(vehicleId));
   revalidatePath(routes.vehicleEdit(vehicleId));
   revalidatePath(routes.customer(existing.customer_id));
@@ -268,7 +270,7 @@ export async function archiveVehicle(id: string) {
     return { error: copy.vehicles.errors.archive };
   }
 
-  revalidateDashboardFor(auth.user.id);
+  revalidateVehicleCaches(auth.user.id);
   revalidatePath(routes.vehicles);
   revalidatePath(routes.vehicle(id));
   revalidatePath(routes.customer(existing.customer_id));
@@ -306,7 +308,7 @@ export async function restoreVehicle(id: string) {
     return { error: copy.vehicles.errors.restore };
   }
 
-  revalidateDashboardFor(auth.user.id);
+  revalidateVehicleCaches(auth.user.id);
   revalidatePath(routes.vehicles);
   revalidatePath(routes.vehicle(id));
   revalidatePath(routes.customer(existing.customer_id));
