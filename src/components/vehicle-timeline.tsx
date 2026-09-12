@@ -55,7 +55,11 @@ export function VehicleTimeline({
                       </p>
                     </div>
                     <div className="flex flex-col items-end gap-1">
-                      <Badge variant="outline">
+                      <Badge
+                        variant={
+                          item.status === "completed" ? "default" : "secondary"
+                        }
+                      >
                         {copy.maintenance.statusOptions[item.status]}
                       </Badge>
                       <p className="numeric text-sm font-medium">

@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { EmptyState } from "@/components/empty-state";
-import { Button } from "@/components/ui/button";
+import { FilterChip, ListFooter, ListToolbar } from "@/components/list-chrome";
 import {
   Table,
   TableBody,
@@ -27,76 +27,118 @@ export default async function VehiculosPage({
   const vehicles = await listVehicles(showArchived ? "archived" : "active");
 
   return (
-    <div className="mx-auto grid max-w-3xl gap-6">
+    <div className="page-frame">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-medium">{copy.vehicles.title}</h1>
-        <Button asChild variant="outline" className="h-10">
-          <Link
-            href={
-              showArchived ? routes.vehicles : `${routes.vehicles}?archivados=1`
-            }
-          >
-            {showArchived
-              ? copy.vehicles.showActive
-              : copy.vehicles.showArchived}
-          </Link>
-        </Button>
+        <div className="grid gap-1">
+          <p className="section-label">{copy.appName}</p>
+          <h1 className="font-display text-2xl uppercase tracking-[0.06em] md:text-3xl">
+            {copy.vehicles.title}
+          </h1>
+        </div>
       </div>
 
-      {vehicles.length === 0 ? (
-        <EmptyState
-          title={
-            showArchived ? copy.vehicles.emptyArchived : copy.vehicles.empty
-          }
-          description={showArchived ? undefined : copy.empty.vehiclesHint}
-          action={
-            showArchived
-              ? undefined
-              : { href: routes.customers, label: copy.empty.vehiclesCta }
-          }
-        />
-      ) : (
-        <div className="overflow-x-auto rounded-xl border border-border bg-card">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{copy.vehicles.title}</TableHead>
-                <TableHead>{copy.vehicles.customer}</TableHead>
-                <TableHead>{copy.vehicles.registration}</TableHead>
-                <TableHead>{copy.vehicles.currentKm}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {vehicles.map((vehicle) => (
-                <TableRow key={vehicle.id}>
-                  <TableCell>
-                    <Link
-                      href={routes.vehicle(vehicle.id)}
-                      className="font-medium text-primary underline-offset-4 hover:underline"
-                    >
-                      {vehicleLabel(vehicle)}
-                    </Link>
-                  </TableCell>
-                  <TableCell>
-                    <Link
-                      href={routes.customer(vehicle.customerId)}
-                      className="text-muted-foreground underline-offset-4 hover:underline"
-                    >
-                      {vehicle.customerName ?? "—"}
-                    </Link>
-                  </TableCell>
-                  <TableCell className="numeric text-muted-foreground">
-                    {vehicle.registration ?? "—"}
-                  </TableCell>
-                  <TableCell className="numeric text-muted-foreground">
-                    {vehicle.currentKm.toLocaleString("es-VE")} km
-                  </TableCell>
+      <div className="grid gap-0">
+        <ListToolbar>
+          <div className="flex flex-wrap gap-1.5">
+            <FilterChip
+              href={routes.vehicles}
+              label={copy.vehicles.showActive}
+              count={showArchived ? undefined : vehicles.length}
+              active={!showArchived}
+            />
+            <FilterChip
+              href={`${routes.vehicles}?archivados=1`}
+              label={copy.vehicles.showArchived}
+              count={showArchived ? vehicles.length : undefined}
+              active={showArchived}
+            />
+          </div>
+        </ListToolbar>
+
+        {vehicles.length === 0 ? (
+          <div className="pt-4">
+            <EmptyState
+              title={
+                showArchived ? copy.vehicles.emptyArchived : copy.vehicles.empty
+              }
+              description={showArchived ? undefined : copy.empty.vehiclesHint}
+              action={
+                showArchived
+                  ? undefined
+                  : { href: routes.customers, label: copy.empty.vehiclesCta }
+              }
+            />
+          </div>
+        ) : (
+          <>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{copy.vehicles.registration}</TableHead>
+                  <TableHead>{copy.vehicles.title}</TableHead>
+                  <TableHead className="hidden sm:table-cell">
+                    {copy.vehicles.customer}
+                  </TableHead>
+                  <TableHead className="hidden sm:table-cell">
+                    {copy.vehicles.currentKm}
+                  </TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      )}
+              </TableHeader>
+              <TableBody>
+                {vehicles.map((vehicle) => {
+                  const km = `${vehicle.currentKm.toLocaleString("es-VE")} km`;
+                  // Narrow screens drop the owner and mileage columns, so the
+                  // same details ride along under the vehicle name instead.
+                  const details = [vehicle.customerName, km]
+                    .filter(Boolean)
+                    .join(" · ");
+
+                  return (
+                    <TableRow key={vehicle.id}>
+                      <TableCell className="align-top">
+                        {vehicle.registration ? (
+                          <span className="plate text-xs">
+                            {vehicle.registration}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <div className="grid gap-0.5">
+                          <Link
+                            href={routes.vehicle(vehicle.id)}
+                            className="font-bold underline-offset-4 hover:underline"
+                          >
+                            {vehicleLabel(vehicle)}
+                          </Link>
+                          <span className="numeric wrap-anywhere text-xs text-muted-foreground sm:hidden">
+                            {details}
+                          </span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="hidden sm:table-cell">
+                        <Link
+                          href={routes.customer(vehicle.customerId)}
+                          className="text-muted-foreground underline-offset-4 hover:underline"
+                        >
+                          {vehicle.customerName ?? "—"}
+                        </Link>
+                      </TableCell>
+                      <TableCell className="numeric hidden text-muted-foreground sm:table-cell">
+                        {km}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+            <ListFooter>
+              {vehicles.length} {copy.vehicles.title}
+            </ListFooter>
+          </>
+        )}
+      </div>
     </div>
   );
 }

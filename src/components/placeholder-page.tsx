@@ -8,10 +8,10 @@ export function PlaceholderPage({
   description: string;
 }) {
   return (
-    <div className="mx-auto max-w-2xl">
-      <h1 className="text-3xl font-medium">{title}</h1>
+    <div className="page-frame">
+      <h1 className="font-display text-3xl tracking-[0.04em]">{title}</h1>
       <p className="mt-2 text-muted-foreground">{copy.placeholders.comingSoon}</p>
-      <div className="mt-6 rounded-xl border border-border bg-card p-6 shadow-sm">
+      <div className="mt-2 rounded-md border border-border bg-card p-6">
         <p>{description}</p>
       </div>
     </div>

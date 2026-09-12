@@ -196,11 +196,11 @@ function AuthCard({
   return (
     <div className="grid gap-6">
       <div className="text-center">
-        <p className="font-display text-3xl text-primary">{copy.appName}</p>
+        <p className="font-display text-3xl uppercase tracking-[0.16em] text-primary">{copy.appName}</p>
       </div>
       <Card>
         <CardHeader>
-          <h1 className="font-display text-2xl font-medium leading-snug">
+          <h1 className="font-display text-2xl leading-snug tracking-[0.04em]">
             {title}
           </h1>
           <CardDescription>{description}</CardDescription>

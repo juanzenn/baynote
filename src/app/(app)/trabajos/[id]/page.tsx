@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { BackLink } from "@/components/back-link";
 import { DiscardDraftButton } from "@/components/discard-draft-button";
 import { RecordCostSummaryCard } from "@/components/record-cost-summary";
 import { RecordLaborSection } from "@/components/record-labor-section";
@@ -76,17 +77,18 @@ export default async function TrabajoDetailPage({
   );
 
   return (
-    <div className="mx-auto grid max-w-3xl gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="page-frame">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
         <div className="grid gap-2">
-          <Button asChild variant="ghost" className="h-9 w-fit px-0 text-muted-foreground">
-            <Link href={routes.vehicle(record.vehicleId)}>
-              {copy.maintenance.backToVehicle}
-            </Link>
-          </Button>
+          <BackLink
+            href={routes.vehicle(record.vehicleId)}
+            label={copy.maintenance.backToVehicle}
+          />
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-3xl font-medium">{record.title}</h1>
-            <Badge variant="outline">
+            <h1 className="font-display text-3xl tracking-[0.04em]">{record.title}</h1>
+            <Badge
+              variant={record.status === "completed" ? "default" : "secondary"}
+            >
               {copy.maintenance.statusOptions[record.status]}
             </Badge>
           </div>
@@ -102,7 +104,7 @@ export default async function TrabajoDetailPage({
             recordId={record.id}
             status={record.status}
           />
-          <Button asChild variant="outline" className="h-10">
+          <Button asChild variant="outline">
             <Link href={routes.workEdit(record.id)}>{copy.common.edit}</Link>
           </Button>
         </div>
@@ -168,17 +170,19 @@ export default async function TrabajoDetailPage({
         </CardContent>
       </Card>
 
-      <RecordPartsSection
-        recordId={record.id}
-        parts={parts}
-        markupBps={markupBps}
-      />
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <RecordPartsSection
+          recordId={record.id}
+          parts={parts}
+          markupBps={markupBps}
+        />
 
-      <RecordLaborSection
-        recordId={record.id}
-        entries={labor}
-        defaultRateCents={defaultLaborRateCents}
-      />
+        <RecordLaborSection
+          recordId={record.id}
+          entries={labor}
+          defaultRateCents={defaultLaborRateCents}
+        />
+      </div>
 
       <RecordCostSummaryCard summary={costSummary} />
 
