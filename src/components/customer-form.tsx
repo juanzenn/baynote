@@ -74,7 +74,7 @@ export function CustomerForm({
   return (
     <div className="mx-auto grid max-w-xl gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-medium">{title}</h1>
+        <h1 className="font-display text-3xl tracking-[0.04em]">{title}</h1>
         <Button asChild variant="outline" className="h-10">
           <Link href={routes.customers}>{copy.customers.backToList}</Link>
         </Button>

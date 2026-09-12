@@ -58,7 +58,6 @@ export function RecordStatusActions({
         <Button
           type="button"
           variant="outline"
-          className="h-10"
           disabled={pending}
           onClick={() => applyStatus("in_progress")}
         >
@@ -68,7 +67,6 @@ export function RecordStatusActions({
       {canComplete ? (
         <Button
           type="button"
-          className="h-10"
           disabled={pending}
           onClick={() => applyStatus("completed")}
         >
@@ -81,7 +79,7 @@ export function RecordStatusActions({
         onValueChange={(value) => applyStatus(value as Status)}
       >
         <SelectTrigger
-          className="h-10 w-[11.5rem]"
+          className="w-[11.5rem]"
           aria-label={copy.maintenance.changeStatus}
         >
           <SelectValue placeholder={copy.maintenance.changeStatus} />

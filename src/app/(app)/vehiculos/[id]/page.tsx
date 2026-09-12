@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { BackLink } from "@/components/back-link";
+import { StatStrip } from "@/components/stat-strip";
 import { VehicleArchiveActions } from "@/components/vehicle-archive-actions";
 import {
   LastServiceCard,
@@ -73,17 +75,23 @@ export default async function VehiculoDetailPage({
   });
 
   return (
-    <div className="mx-auto grid max-w-3xl gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="page-frame">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
         <div className="grid gap-2">
-          <Button asChild variant="ghost" className="h-9 w-fit px-0 text-muted-foreground">
-            <Link href={routes.vehicles}>{copy.vehicles.backToList}</Link>
-          </Button>
+          <BackLink
+            href={routes.vehicles}
+            label={copy.vehicles.backToList}
+          />
+          {vehicle.registration ? (
+            <span className="plate w-fit text-xl">{vehicle.registration}</span>
+          ) : null}
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-3xl font-medium">
+            <h1 className="font-display text-3xl tracking-[0.04em]">
               {vehicle.nickname ?? identity}
             </h1>
-            <Badge variant="outline">
+            <Badge
+              variant={vehicle.status === "active" ? "default" : "secondary"}
+            >
               {vehicle.status === "active"
                 ? copy.vehicles.statusActive
                 : copy.vehicles.statusArchived}
@@ -98,14 +106,30 @@ export default async function VehiculoDetailPage({
             vehicleId={vehicle.id}
             status={vehicle.status}
           />
-          <Button asChild variant="outline" className="h-10">
+          <Button asChild variant="outline">
             <Link href={routes.vehicleEdit(vehicle.id)}>{copy.common.edit}</Link>
           </Button>
-          <Button asChild className="h-10">
+          <Button asChild>
             <Link href={addWorkHref}>{copy.vehicles.addWork}</Link>
           </Button>
         </div>
       </div>
+
+      <StatStrip
+        className="sm:grid-cols-3"
+        items={[
+          {
+            label: copy.vehicles.currentKm,
+            value: vehicle.currentKm.toLocaleString("es-VE"),
+            hint: "km",
+          },
+          {
+            label: copy.vehicles.totalCost,
+            value: `$${centsToDollarString(totalCostCents)}`,
+          },
+          { label: copy.vehicles.timeline, value: timeline.length },
+        ]}
+      />
 
       {coverUrl ? (
         <Card className="overflow-hidden p-0">
@@ -140,14 +164,6 @@ export default async function VehiculoDetailPage({
               <span className="numeric">
                 {vehicle.currentKm.toLocaleString("es-VE")} km
               </span>
-            }
-          />
-          <DetailRow
-            label={copy.vehicles.registration}
-            value={
-              vehicle.registration ? (
-                <span className="numeric">{vehicle.registration}</span>
-              ) : null
             }
           />
           <DetailRow
@@ -194,7 +210,9 @@ export default async function VehiculoDetailPage({
             {upcoming.hasData ? (
               <>
                 {upcoming.isDue ? (
-                  <Badge variant="outline">{copy.vehicles.upcomingDue}</Badge>
+                  <Badge variant="destructive">
+                    {copy.vehicles.upcomingDue}
+                  </Badge>
                 ) : (
                   <Badge variant="outline">{copy.vehicles.upcomingKnown}</Badge>
                 )}
@@ -214,16 +232,6 @@ export default async function VehiculoDetailPage({
                 {copy.vehicles.emptySection}
               </p>
             )}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{copy.vehicles.totalCost}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="numeric text-2xl font-medium">
-              ${centsToDollarString(totalCostCents)}
-            </p>
           </CardContent>
         </Card>
         <VehicleTimeline items={timeline} />

@@ -12,8 +12,8 @@ export function EmptyState({
   action?: { href: string; label: string };
 }) {
   return (
-    <div className="grid gap-3 rounded-xl border border-dashed border-border bg-card/50 px-4 py-8 text-center sm:px-6">
-      <p className="font-medium">{title}</p>
+    <div className="tick-frame grid gap-3 border border-dashed border-border bg-card/50 px-4 py-10 text-center sm:px-6">
+      <p className="font-bold">{title}</p>
       {description ? (
         <p className="mx-auto max-w-sm text-sm text-muted-foreground">
           {description}
@@ -21,7 +21,7 @@ export function EmptyState({
       ) : null}
       {action ? (
         <div className="pt-1">
-          <Button asChild className="h-10">
+          <Button asChild className="mx-auto h-8">
             <Link href={action.href}>{action.label}</Link>
           </Button>
         </div>
@@ -33,7 +33,7 @@ export function EmptyState({
 export function PageLoading({ label }: { label: string }) {
   return (
     <div
-      className="mx-auto flex max-w-3xl items-center justify-center py-16 text-muted-foreground"
+      className="page-frame place-items-center py-16 text-muted-foreground"
       role="status"
       aria-live="polite"
     >
@@ -54,7 +54,7 @@ export function PageError({
   retryLabel: string;
 }) {
   return (
-    <div className="mx-auto grid max-w-3xl place-items-center gap-3 py-16 text-center">
+    <div className="page-frame place-items-center gap-3 py-16 text-center">
       <h1 className="text-2xl font-medium">{title}</h1>
       <p className="text-muted-foreground">{body}</p>
       <Button type="button" variant="outline" className="h-10" onClick={onRetry}>

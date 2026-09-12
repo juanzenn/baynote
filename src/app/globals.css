@@ -7,9 +7,9 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-source-sans), "Source Sans 3", ui-sans-serif, sans-serif;
+  --font-sans: var(--font-quantico), Quantico, ui-sans-serif, sans-serif;
   --font-mono: var(--font-ibm-plex-mono), "IBM Plex Mono", ui-monospace, monospace;
-  --font-heading: var(--font-display), Fraunces, ui-serif, serif;
+  --font-heading: var(--font-display), Ultra, ui-serif, serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -39,6 +39,8 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-backdrop: var(--backdrop);
+  --color-field: var(--field);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -72,7 +74,9 @@
   --chart-3: oklch(0.62 0.08 85);
   --chart-4: oklch(0.38 0.03 55);
   --chart-5: oklch(0.7 0.04 80);
-  --radius: 0.7rem;
+  --radius: 0rem;
+  --backdrop: oklch(0.925 0.014 85);
+  --field: oklch(0.925 0.016 82);
   --sidebar: oklch(0.94 0.018 80);
   --sidebar-foreground: oklch(0.28 0.03 55);
   --sidebar-primary: oklch(0.42 0.07 125);
@@ -94,7 +98,15 @@
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply bg-backdrop text-foreground;
+  }
+
+  /* Tailwind's Preflight leaves buttons on the browser default cursor, so
+     <button> controls felt dead next to <a> ones. Restore it app-wide. */
+  button:not(:disabled),
+  [role="button"]:not(:disabled),
+  summary {
+    cursor: pointer;
   }
 
   h1,
@@ -102,7 +114,8 @@
   h3,
   h4 {
     font-family: var(--font-heading);
-    letter-spacing: -0.02em;
+    letter-spacing: 0.01em;
+    font-weight: 400;
   }
 }
 
@@ -115,8 +128,88 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Full-bleed console column: the shell owns the outer frame and padding. */
+@utility page-frame {
+  display: grid;
+  width: 100%;
+  gap: calc(var(--spacing) * 6);
+}
+
+/* Tiny uppercase caption used under numerals and above table columns. */
+@utility section-label {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+  line-height: 1.2;
+}
+
+/* Uppercase band heading (LIBRO DEL DÍA, HISTORIAL). Quantico bold reads
+   better than Ultra at these sizes; Ultra stays on page and brand titles. */
+@utility heading-section {
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* Oversized tabular numeral used in stat strips. */
+@utility stat-value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 0.95;
+}
+
+/* Drafting-style crosshairs inset at each corner of a bordered block. Drawn
+   as an overlay so it survives children that paint their own background. */
+@utility tick-frame {
+  position: relative;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-repeat: no-repeat;
+    background-image:
+      linear-gradient(var(--foreground), var(--foreground)),
+      linear-gradient(var(--foreground), var(--foreground)),
+      linear-gradient(var(--foreground), var(--foreground)),
+      linear-gradient(var(--foreground), var(--foreground)),
+      linear-gradient(var(--foreground), var(--foreground)),
+      linear-gradient(var(--foreground), var(--foreground)),
+      linear-gradient(var(--foreground), var(--foreground)),
+      linear-gradient(var(--foreground), var(--foreground));
+    background-size:
+      9px 1px, 1px 9px, 9px 1px, 1px 9px, 9px 1px, 1px 9px, 9px 1px, 1px 9px;
+    background-position:
+      2px 6px,
+      6px 2px,
+      calc(100% - 2px) 6px,
+      calc(100% - 6px) 2px,
+      2px calc(100% - 6px),
+      6px calc(100% - 2px),
+      calc(100% - 2px) calc(100% - 6px),
+      calc(100% - 6px) calc(100% - 2px);
+  }
+}
+
+/* Boxed licence-plate treatment for vehicle registrations. */
+@utility plate {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  border: 1px solid var(--foreground);
+  padding: 0.125rem 0.375rem;
+  display: inline-block;
+  white-space: nowrap;
+}
+
 [data-slot="card"] {
-  box-shadow:
-    0 1px 0 oklch(0.35 0.04 55 / 8%),
-    0 12px 28px oklch(0.35 0.04 55 / 7%);
+  box-shadow: none;
+  border-radius: var(--radius);
 }

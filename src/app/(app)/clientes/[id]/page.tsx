@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { BackLink } from "@/components/back-link";
 import { CustomerArchiveActions } from "@/components/customer-archive-actions";
 import { EmptyState } from "@/components/empty-state";
+import { StatStrip } from "@/components/stat-strip";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -51,15 +53,19 @@ export default async function ClienteDetailPage({
     copy.customers.preferredContactOptions[customer.preferredContact];
 
   return (
-    <div className="mx-auto grid max-w-3xl gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="page-frame">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
         <div className="grid gap-2">
-          <Button asChild variant="ghost" className="h-9 w-fit px-0 text-muted-foreground">
-            <Link href={routes.customers}>{copy.customers.backToList}</Link>
-          </Button>
+          <BackLink
+            href={routes.customers}
+            label={copy.customers.backToList}
+          />
+          <p className="section-label">{copy.customers.detail}</p>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-3xl font-medium">{customer.name}</h1>
-            <Badge variant="outline">
+            <h1 className="font-display text-3xl tracking-[0.04em]">{customer.name}</h1>
+            <Badge
+              variant={customer.status === "active" ? "default" : "secondary"}
+            >
               {customer.status === "active"
                 ? copy.customers.statusActive
                 : copy.customers.statusArchived}
@@ -71,11 +77,22 @@ export default async function ClienteDetailPage({
             customerId={customer.id}
             status={customer.status}
           />
-          <Button asChild className="h-10">
+          <Button asChild>
             <Link href={routes.customerEdit(customer.id)}>{copy.common.edit}</Link>
           </Button>
         </div>
       </div>
+
+      <StatStrip
+        className="sm:grid-cols-2"
+        items={[
+          { label: copy.customers.vehicles, value: vehicles.length },
+          {
+            label: copy.cost.historicalSpend,
+            value: `$${centsToDollarString(spendCents)}`,
+          },
+        ]}
+      />
 
       <Card>
         <CardHeader>
@@ -89,10 +106,6 @@ export default async function ClienteDetailPage({
             label={copy.customers.preferredContact}
             value={preferredLabel}
           />
-          <div className="grid gap-1 sm:grid-cols-[10rem_1fr] sm:gap-4">
-            <p className="text-muted-foreground">{copy.cost.historicalSpend}</p>
-            <p className="numeric">${centsToDollarString(spendCents)}</p>
-          </div>
           {customer.notes ? (
             <>
               <Separator />
@@ -114,7 +127,7 @@ export default async function ClienteDetailPage({
             </p>
           </div>
           {customer.status === "active" ? (
-            <Button asChild className="h-10">
+            <Button asChild>
               <Link href={routes.customerVehicleNew(customer.id)}>
                 {copy.customers.addVehicle}
               </Link>
@@ -133,9 +146,9 @@ export default async function ClienteDetailPage({
                 <li key={vehicle.id}>
                   <Link
                     href={routes.vehicle(vehicle.id)}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-3 hover:bg-muted/40"
+                    className="flex flex-wrap items-center justify-between gap-2 border border-border px-3 py-2.5 hover:bg-muted/40"
                   >
-                    <span className="font-medium">{vehicleLabel(vehicle)}</span>
+                    <span className="font-bold">{vehicleLabel(vehicle)}</span>
                     <span className="numeric text-sm text-muted-foreground">
                       {vehicle.currentKm.toLocaleString("es-VE")} km
                       {vehicle.status === "archived"

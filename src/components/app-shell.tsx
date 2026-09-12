@@ -1,36 +1,26 @@
 "use client";
 
-import {
-  Car,
-  House,
-  Menu,
-  Settings,
-  Users,
-  Wrench,
-} from "lucide-react";
+import { Plus } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
+import { ShellClock } from "@/components/shell-clock";
 import { Button } from "@/components/ui/button";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
 import { copy } from "@/lib/copy";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
-const items = [
-  { href: routes.home, label: copy.nav.home, icon: House },
-  { href: routes.customers, label: copy.nav.customers, icon: Users },
-  { href: routes.vehicles, label: copy.nav.vehicles, icon: Car },
-  { href: routes.addWork, label: copy.nav.addWork, icon: Wrench },
-  { href: routes.settings, label: copy.nav.settings, icon: Settings },
+const primaryNav = [
+  { href: routes.home, label: copy.nav.home },
+  { href: routes.customers, label: copy.nav.customers },
+  { href: routes.vehicles, label: copy.nav.vehicles },
+  { href: routes.settings, label: copy.nav.settings },
 ] as const;
+
+function isActive(pathname: string, href: string) {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
 
 export function AppShell({
   workshopName,
@@ -40,114 +30,105 @@ export function AppShell({
   children: ReactNode;
 }) {
   return (
-    <div className="flex min-h-full flex-1">
-      <aside className="hidden w-60 shrink-0 border-r border-sidebar-border bg-sidebar md:flex md:flex-col">
-        <Brand workshopName={workshopName} />
-        <NavList />
-      </aside>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between gap-3 border-b border-border bg-card/80 px-4 py-3 backdrop-blur md:hidden">
-          <Brand workshopName={workshopName} compact />
-          <MobileMenu workshopName={workshopName} />
-        </header>
-        <main className="flex-1 px-4 py-6 pb-24 md:px-8 md:pb-8">{children}</main>
-        <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 backdrop-blur md:hidden">
-          <ul className="grid grid-cols-5">
-            {items.map((item) => (
-              <li key={item.href}>
-                <BottomLink {...item} />
-              </li>
-            ))}
-          </ul>
-        </nav>
+    <div className="flex h-dvh flex-col overflow-hidden border-border bg-background md:m-3 md:h-[calc(100dvh-1.5rem)] md:border">
+      <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-1.5 md:hidden">
+        <ShellClock
+          show="time"
+          className="numeric text-[11px] text-muted-foreground"
+        />
+        <ShellClock
+          show="shortDate"
+          className="numeric text-[11px] text-muted-foreground"
+        />
       </div>
+
+      <header className="shrink-0 border-b border-border">
+        <div className="flex items-center justify-between gap-4 px-4 py-3 md:px-5">
+          <Brand workshopName={workshopName} />
+          <DesktopNav />
+          <div className="flex shrink-0 items-center gap-3">
+            <ShellClock className="numeric hidden text-[11px] text-muted-foreground lg:inline" />
+            <Button asChild className="hidden h-8 md:inline-flex">
+              <Link href={routes.addWork}>
+                <Plus className="size-3.5" />
+                {copy.nav.addWork}
+              </Link>
+            </Button>
+            <Button asChild size="icon" className="md:hidden">
+              <Link href={routes.addWork}>
+                <Plus className="size-4" />
+                <span className="sr-only">{copy.nav.addWork}</span>
+              </Link>
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      <main className="min-h-0 flex-1 overflow-y-auto px-4 py-5 md:px-5 md:py-6">
+        {children}
+      </main>
+
+      <nav className="shrink-0 border-t border-border bg-background p-2 md:hidden">
+        <ul className="grid grid-cols-4 gap-1.5">
+          {primaryNav.map((item) => (
+            <li key={item.href}>
+              <NavBox {...item} className="w-full justify-center py-2" />
+            </li>
+          ))}
+        </ul>
+      </nav>
     </div>
   );
 }
 
-function Brand({
-  workshopName,
-  compact = false,
-}: {
-  workshopName: string;
-  compact?: boolean;
-}) {
+function Brand({ workshopName }: { workshopName: string }) {
   return (
-    <div className={cn("px-4 py-4", !compact && "border-b border-sidebar-border")}>
-      <p className="font-display text-xl text-primary">{copy.appName}</p>
-      <p className="truncate text-sm text-muted-foreground">{workshopName}</p>
-    </div>
-  );
-}
-
-function NavList({ onNavigate }: { onNavigate?: () => void }) {
-  const pathname = usePathname();
-
-  return (
-    <nav className="flex flex-col gap-1 p-3">
-      {items.map((item) => {
-        const Icon = item.icon;
-        const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            onClick={onNavigate}
-            className={cn(
-              "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-              active
-                ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                : "text-sidebar-foreground hover:bg-sidebar-accent/70",
-            )}
-          >
-            <Icon className="size-4 shrink-0" />
-            {item.label}
-          </Link>
-        );
-      })}
-    </nav>
-  );
-}
-
-function BottomLink({
-  href,
-  label,
-  icon: Icon,
-}: (typeof items)[number]) {
-  const pathname = usePathname();
-  const active = pathname === href || pathname.startsWith(`${href}/`);
-
-  return (
-    <Link
-      href={href}
-      className={cn(
-        "flex flex-col items-center gap-1 px-1 py-2 text-[11px] leading-tight",
-        active ? "text-primary" : "text-muted-foreground",
-      )}
-    >
-      <Icon className="size-5" />
-      <span className="max-w-full truncate">{label}</span>
+    <Link href={routes.home} className="flex min-w-0 items-baseline gap-2">
+      <span className="font-display text-base uppercase tracking-[0.12em] md:text-lg">
+        {copy.appName}
+      </span>
+      <span className="numeric hidden truncate text-[11px] uppercase tracking-[0.06em] text-muted-foreground sm:inline">
+        / {workshopName}
+      </span>
     </Link>
   );
 }
 
-function MobileMenu({ workshopName }: { workshopName: string }) {
-  const [open, setOpen] = useState(false);
+function DesktopNav() {
+  return (
+    <nav className="hidden flex-1 items-center justify-center gap-1.5 md:flex">
+      {primaryNav.map((item) => (
+        <NavBox key={item.href} {...item} />
+      ))}
+    </nav>
+  );
+}
+
+function NavBox({
+  href,
+  label,
+  className,
+}: {
+  href: string;
+  label: string;
+  className?: string;
+}) {
+  const pathname = usePathname();
+  const active = isActive(pathname, href);
 
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger asChild>
-        <Button variant="outline" size="icon" aria-label={copy.nav.openMenu}>
-          <Menu className="size-4" />
-        </Button>
-      </SheetTrigger>
-      <SheetContent side="left" className="bg-sidebar p-0">
-        <SheetHeader className="sr-only">
-          <SheetTitle>{copy.appName}</SheetTitle>
-        </SheetHeader>
-        <Brand workshopName={workshopName} />
-        <NavList onNavigate={() => setOpen(false)} />
-      </SheetContent>
-    </Sheet>
+    <Link
+      href={href}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "flex items-center border px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.12em] transition-colors",
+        active
+          ? "border-primary bg-primary text-primary-foreground"
+          : "border-border text-foreground hover:bg-muted",
+        className,
+      )}
+    >
+      {label}
+    </Link>
   );
 }

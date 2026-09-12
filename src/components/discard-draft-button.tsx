@@ -27,7 +27,7 @@ export function DiscardDraftButton({ recordId }: { recordId: string }) {
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button type="button" variant="outline" className="h-10" disabled={pending}>
+        <Button type="button" variant="outline" disabled={pending}>
           {copy.maintenance.discard}
         </Button>
       </AlertDialogTrigger>

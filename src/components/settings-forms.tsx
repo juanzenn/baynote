@@ -6,13 +6,6 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { InlineError } from "@/components/ui/inline-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,6 +14,7 @@ import { updateWorkshopSettings } from "@/lib/actions/settings";
 import { copy } from "@/lib/copy";
 import { bpsToPercentString, centsToDollarString } from "@/lib/money";
 import type { WorkshopProfile } from "@/lib/profile";
+import { cn } from "@/lib/utils";
 import {
   changePasswordSchema,
   type ChangePasswordValues,
@@ -40,30 +34,55 @@ export function SettingsForms({
   email: string | null;
 }) {
   return (
-    <div className="mx-auto grid max-w-xl gap-6">
-      <div>
-        <h1 className="text-3xl font-medium">{copy.settings.title}</h1>
+    <div className="mx-auto grid w-full max-w-3xl gap-5">
+      <div className="grid gap-1 border-b border-border pb-4">
+        <h1 className="font-display text-2xl uppercase tracking-[0.06em] md:text-3xl">
+          {copy.settings.title}
+        </h1>
         {email ? (
-          <p className="mt-1 text-sm text-muted-foreground">
-            {copy.settings.signedInAs} <span className="numeric">{email}</span>
+          <p className="numeric text-xs text-muted-foreground">
+            {copy.settings.signedInAs} {email}
           </p>
         ) : null}
       </div>
       <WorkshopForm profile={profile} />
       <PasswordForm />
-      <Card>
-        <CardHeader>
-          <CardTitle>{copy.settings.account}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form action={signOut}>
-            <Button type="submit" variant="outline" className="h-10">
-              {copy.auth.signOut}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+      <Section index="03" title={copy.settings.account}>
+        <form action={signOut}>
+          <Button type="submit" variant="outline" className="h-9">
+            {copy.auth.signOut}
+          </Button>
+        </form>
+      </Section>
     </div>
+  );
+}
+
+/** Numbered band + bordered body, mirroring the settings spec in the design. */
+function Section({
+  index,
+  title,
+  hint,
+  children,
+}: {
+  index: string;
+  title: string;
+  hint?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="border border-border">
+      <div className="flex items-baseline gap-3 bg-foreground px-4 py-3 text-background">
+        <span className="stat-value text-2xl">{index}</span>
+        <div className="grid gap-0.5">
+          <h2 className="heading-section">{title}</h2>
+          {hint ? (
+            <p className="text-[11px] text-background/70">{hint}</p>
+          ) : null}
+        </div>
+      </div>
+      <div className="p-4">{children}</div>
+    </section>
   );
 }
 
@@ -79,14 +98,9 @@ function WorkshopForm({ profile }: { profile: WorkshopProfile }) {
   });
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{copy.settings.workshop}</CardTitle>
-        <CardDescription>{copy.settings.markupHint}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form
-          className="grid gap-4"
+    <Section index="01" title={copy.settings.workshop}>
+      <form
+        className="grid gap-4 sm:grid-cols-2"
           onSubmit={form.handleSubmit((values) => {
             startTransition(async () => {
               const result = await updateWorkshopSettings(values);
@@ -101,6 +115,7 @@ function WorkshopForm({ profile }: { profile: WorkshopProfile }) {
           <Field
             id="workshopName"
             label={copy.settings.workshopName}
+            className="sm:col-span-2"
             error={form.formState.errors.workshopName?.message}
           >
             <Input
@@ -146,12 +161,15 @@ function WorkshopForm({ profile }: { profile: WorkshopProfile }) {
               />
             </div>
           </Field>
-          <Button type="submit" className="h-10" disabled={pending}>
+          <Button
+            type="submit"
+            className="h-9 w-fit sm:col-span-2"
+            disabled={pending}
+          >
             {pending ? copy.common.loading : copy.settings.save}
           </Button>
         </form>
-      </CardContent>
-    </Card>
+    </Section>
   );
 }
 
@@ -168,13 +186,9 @@ function PasswordForm() {
   });
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{copy.settings.passwordSection}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <form
-          className="grid gap-4"
+    <Section index="02" title={copy.settings.passwordSection}>
+      <form
+        className="grid gap-4 sm:grid-cols-2"
           onSubmit={form.handleSubmit((values) => {
             setFormError(null);
             startTransition(async () => {
@@ -228,13 +242,19 @@ function PasswordForm() {
               {...form.register("confirmNewPassword")}
             />
           </Field>
-          <InlineError>{formError}</InlineError>
-          <Button type="submit" variant="secondary" className="h-10" disabled={pending}>
+          <div className="sm:col-span-2">
+            <InlineError>{formError}</InlineError>
+          </div>
+          <Button
+            type="submit"
+            variant="secondary"
+            className="h-9 w-fit sm:col-span-2"
+            disabled={pending}
+          >
             {pending ? copy.common.loading : copy.settings.changePassword}
           </Button>
         </form>
-      </CardContent>
-    </Card>
+    </Section>
   );
 }
 
@@ -243,19 +263,21 @@ function Field({
   label,
   hint,
   error,
+  className,
   children,
 }: {
   id: string;
   label: string;
   hint?: string;
   error?: string;
+  className?: string;
   children: ReactNode;
 }) {
   return (
-    <div className="grid gap-2">
+    <div className={cn("grid content-start gap-2", className)}>
       <Label htmlFor={id}>{label}</Label>
       {children}
-      {hint ? <p className="text-sm text-muted-foreground">{hint}</p> : null}
+      {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
       <InlineError>{error}</InlineError>
     </div>
   );
