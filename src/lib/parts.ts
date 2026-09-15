@@ -3,6 +3,7 @@ import "server-only";
 import { getSupabasePublicEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import { formatQuantityFromMillis, parseQuantityMillis } from "@/lib/calculations/quantity";
+import { lookupWorkshopId } from "@/lib/workshop";
 
 export type PartRow = {
   id: string;
@@ -79,10 +80,15 @@ export async function listRecordParts(
     return [];
   }
 
+  const workshopId = await lookupWorkshopId(supabase, user.id);
+  if (!workshopId) {
+    return [];
+  }
+
   const { data, error } = await supabase
     .from("parts")
     .select(PART_SELECT)
-    .eq("user_id", user.id)
+    .eq("workshop_id", workshopId)
     .eq("maintenance_record_id", recordId)
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: true });

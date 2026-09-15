@@ -8,6 +8,7 @@ import { recordCostSummary } from "@/lib/calculations/summary";
 import { getSupabasePublicEnv } from "@/lib/env";
 import { centsToDollarString } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
+import { lookupWorkshopId } from "@/lib/workshop";
 
 export type DashboardRecentJob = {
   id: string;
@@ -83,6 +84,11 @@ export async function getDashboardOverview(
     return empty;
   }
 
+  const workshopId = await lookupWorkshopId(supabase, user.id);
+  if (!workshopId) {
+    return empty;
+  }
+
   const { start: monthStart, end: monthEnd } = monthBoundsIso(todayIso);
 
   const [
@@ -95,17 +101,17 @@ export async function getDashboardOverview(
     supabase
       .from("customers")
       .select("id", { count: "exact", head: true })
-      .eq("user_id", user.id)
+      .eq("workshop_id", workshopId)
       .eq("status", "active"),
     supabase
       .from("vehicles")
       .select("id, current_km")
-      .eq("user_id", user.id)
+      .eq("workshop_id", workshopId)
       .eq("status", "active"),
     supabase
       .from("maintenance_records")
       .select("id", { count: "exact", head: true })
-      .eq("user_id", user.id)
+      .eq("workshop_id", workshopId)
       .eq("status", "completed")
       .gte("date", monthStart)
       .lte("date", monthEnd),
@@ -114,7 +120,7 @@ export async function getDashboardOverview(
       .select(
         "vehicle_id, status, date, next_service_date, next_service_km, created_at",
       )
-      .eq("user_id", user.id)
+      .eq("workshop_id", workshopId)
       .eq("status", "completed")
       .order("date", { ascending: false })
       .order("created_at", { ascending: false }),
@@ -123,7 +129,7 @@ export async function getDashboardOverview(
       .select(
         "id, title, date, vehicle_id, vehicles(make, model, year, nickname, customers(name))",
       )
-      .eq("user_id", user.id)
+      .eq("workshop_id", workshopId)
       .eq("status", "completed")
       .order("date", { ascending: false })
       .order("created_at", { ascending: false })
@@ -214,12 +220,12 @@ export async function getDashboardOverview(
         .select(
           "quantity, unit_cost_cents, markup_bps, delivery_cost_cents, maintenance_record_id",
         )
-        .eq("user_id", user.id)
+        .eq("workshop_id", workshopId)
         .in("maintenance_record_id", recentIds),
       supabase
         .from("labor_entries")
         .select("duration_minutes, hourly_rate_cents, maintenance_record_id")
-        .eq("user_id", user.id)
+        .eq("workshop_id", workshopId)
         .in("maintenance_record_id", recentIds),
     ]);
 

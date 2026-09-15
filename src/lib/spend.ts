@@ -3,6 +3,7 @@ import "server-only";
 import { recordCostSummary } from "@/lib/calculations/summary";
 import { getSupabasePublicEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
+import { lookupWorkshopId } from "@/lib/workshop";
 
 type PartDb = {
   quantity: string | number;
@@ -40,10 +41,15 @@ export async function getVehicleCompletedSpendCents(
     return 0;
   }
 
+  const workshopId = await lookupWorkshopId(supabase, user.id);
+  if (!workshopId) {
+    return 0;
+  }
+
   const { data: records } = await supabase
     .from("maintenance_records")
     .select("id")
-    .eq("user_id", user.id)
+    .eq("workshop_id", workshopId)
     .eq("vehicle_id", vehicleId)
     .eq("status", "completed");
 
@@ -52,7 +58,7 @@ export async function getVehicleCompletedSpendCents(
     return 0;
   }
 
-  return sumCompletedTotals(supabase, user.id, ids);
+  return sumCompletedTotals(supabase, workshopId, ids);
 }
 
 /**
@@ -73,10 +79,15 @@ export async function getCustomerCompletedSpendCents(
     return 0;
   }
 
+  const workshopId = await lookupWorkshopId(supabase, user.id);
+  if (!workshopId) {
+    return 0;
+  }
+
   const { data: vehicles } = await supabase
     .from("vehicles")
     .select("id")
-    .eq("user_id", user.id)
+    .eq("workshop_id", workshopId)
     .eq("customer_id", customerId);
 
   const vehicleIds = (vehicles ?? []).map((v) => v.id as string);
@@ -87,7 +98,7 @@ export async function getCustomerCompletedSpendCents(
   const { data: records } = await supabase
     .from("maintenance_records")
     .select("id")
-    .eq("user_id", user.id)
+    .eq("workshop_id", workshopId)
     .in("vehicle_id", vehicleIds)
     .eq("status", "completed");
 
@@ -96,12 +107,12 @@ export async function getCustomerCompletedSpendCents(
     return 0;
   }
 
-  return sumCompletedTotals(supabase, user.id, ids);
+  return sumCompletedTotals(supabase, workshopId, ids);
 }
 
 async function sumCompletedTotals(
   supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string,
+  workshopId: string,
   recordIds: string[],
 ): Promise<number> {
   const [{ data: parts }, { data: labor }] = await Promise.all([
@@ -110,12 +121,12 @@ async function sumCompletedTotals(
       .select(
         "quantity, unit_cost_cents, markup_bps, delivery_cost_cents, maintenance_record_id",
       )
-      .eq("user_id", userId)
+      .eq("workshop_id", workshopId)
       .in("maintenance_record_id", recordIds),
     supabase
       .from("labor_entries")
       .select("duration_minutes, hourly_rate_cents, maintenance_record_id")
-      .eq("user_id", userId)
+      .eq("workshop_id", workshopId)
       .in("maintenance_record_id", recordIds),
   ]);
 
