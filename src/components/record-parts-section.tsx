@@ -27,13 +27,23 @@ import {
 import { InlineError } from "@/components/ui/inline-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { createPart, deletePart, updatePart } from "@/lib/actions/parts";
 import { partLineCents } from "@/lib/calculations/parts";
 import { copy } from "@/lib/copy";
-import { centsToDollarString } from "@/lib/money";
+import { bpsToPercentString, centsToDollarString } from "@/lib/money";
 import type { PartRow } from "@/lib/parts";
 import {
+  deliveryCostCentsToDollars,
+  markupBpsToPercent,
   partFormSchema,
   unitCostCentsToDollars,
   type PartFormValues,
@@ -45,13 +55,15 @@ function formatUsd(cents: number): string {
   return `$${centsToDollarString(cents)}`;
 }
 
-function emptyValues(): PartFormValues {
+function emptyValues(defaultMarkupBps: number): PartFormValues {
   return {
     name: "",
     partNumber: "",
     brand: "",
     quantity: "1",
     unitCostDollars: "0.00",
+    markupPercent: markupBpsToPercent(defaultMarkupBps),
+    deliveryCostDollars: "0.00",
     notes: "",
   };
 }
@@ -63,6 +75,8 @@ function toFormValues(part: PartRow): PartFormValues {
     brand: part.brand ?? "",
     quantity: part.quantity,
     unitCostDollars: unitCostCentsToDollars(part.unitCostCents),
+    markupPercent: markupBpsToPercent(part.markupBps),
+    deliveryCostDollars: deliveryCostCentsToDollars(part.deliveryCostCents),
     notes: part.notes ?? "",
   };
 }
@@ -92,43 +106,15 @@ function Field({
   );
 }
 
-function PartForm({
-  recordId,
-  part,
-  onDone,
+function PartFormFields({
+  form,
+  pending,
 }: {
-  recordId: string;
-  part?: PartRow;
-  onDone: () => void;
+  form: ReturnType<typeof useForm<PartFormValues>>;
+  pending: boolean;
 }) {
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const form = useForm<PartFormValues>({
-    resolver: zodResolver(partFormSchema),
-    defaultValues: part ? toFormValues(part) : emptyValues(),
-  });
-
   return (
-    <form
-      className="grid gap-3 rounded-lg border border-border p-4"
-      onSubmit={form.handleSubmit((values) => {
-        startTransition(async () => {
-          const result = part
-            ? await updatePart(part.id, values)
-            : await createPart(recordId, values);
-          if (result.error) {
-            toast.error(result.error);
-            return;
-          }
-          toast.success(result.success);
-          onDone();
-          router.refresh();
-        });
-      })}
-    >
-      <p className="text-sm font-medium">
-        {part ? copy.parts.edit : copy.parts.add}
-      </p>
+    <div className="grid gap-3 px-4">
       <Field
         id="part-name"
         label={copy.parts.name}
@@ -137,6 +123,7 @@ function PartForm({
         <Input
           id="part-name"
           className={inputClass}
+          disabled={pending}
           {...form.register("name")}
         />
       </Field>
@@ -149,6 +136,7 @@ function PartForm({
           <Input
             id="part-number"
             className={inputClass}
+            disabled={pending}
             {...form.register("partNumber")}
           />
         </Field>
@@ -160,6 +148,7 @@ function PartForm({
           <Input
             id="part-brand"
             className={inputClass}
+            disabled={pending}
             {...form.register("brand")}
           />
         </Field>
@@ -174,6 +163,7 @@ function PartForm({
             id="part-qty"
             className={`${inputClass} numeric`}
             inputMode="decimal"
+            disabled={pending}
             {...form.register("quantity")}
           />
         </Field>
@@ -191,7 +181,48 @@ function PartForm({
               id="part-cost"
               className={`${inputClass} numeric pl-7`}
               inputMode="decimal"
+              disabled={pending}
               {...form.register("unitCostDollars")}
+            />
+          </div>
+        </Field>
+      </div>
+      <div className="grid gap-3 border border-border p-3 sm:grid-cols-2">
+        <Field
+          id="part-markup"
+          label={copy.parts.markup}
+          hint={copy.parts.markupHint}
+          error={form.formState.errors.markupPercent?.message}
+        >
+          <div className="relative">
+            <Input
+              id="part-markup"
+              className={`${inputClass} numeric pr-8`}
+              inputMode="decimal"
+              disabled={pending}
+              {...form.register("markupPercent")}
+            />
+            <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-muted-foreground">
+              %
+            </span>
+          </div>
+        </Field>
+        <Field
+          id="part-delivery"
+          label={copy.parts.delivery}
+          hint={copy.parts.deliveryHint}
+          error={form.formState.errors.deliveryCostDollars?.message}
+        >
+          <div className="relative">
+            <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted-foreground">
+              $
+            </span>
+            <Input
+              id="part-delivery"
+              className={`${inputClass} numeric pl-7`}
+              inputMode="decimal"
+              disabled={pending}
+              {...form.register("deliveryCostDollars")}
             />
           </div>
         </Field>
@@ -201,23 +232,88 @@ function PartForm({
         label={copy.parts.notes}
         error={form.formState.errors.notes?.message}
       >
-        <Textarea id="part-notes" rows={2} {...form.register("notes")} />
-      </Field>
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" className="h-10" disabled={pending}>
-          {copy.parts.save}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          className="h-10"
+        <Textarea
+          id="part-notes"
+          rows={2}
           disabled={pending}
-          onClick={onDone}
+          {...form.register("notes")}
+        />
+      </Field>
+    </div>
+  );
+}
+
+function PartSheet({
+  open,
+  onOpenChange,
+  recordId,
+  part,
+  defaultMarkupBps,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  recordId: string;
+  part?: PartRow;
+  defaultMarkupBps: number;
+}) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const form = useForm<PartFormValues>({
+    resolver: zodResolver(partFormSchema),
+    values: part ? toFormValues(part) : emptyValues(defaultMarkupBps),
+  });
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent
+        side="right"
+        className="w-full gap-0 overflow-y-auto p-0 sm:max-w-md"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          document.getElementById("part-name")?.focus();
+        }}
+      >
+        <form
+          className="flex min-h-0 flex-1 flex-col"
+          onSubmit={form.handleSubmit((values) => {
+            startTransition(async () => {
+              const result = part
+                ? await updatePart(part.id, values)
+                : await createPart(recordId, values);
+              if (result.error) {
+                toast.error(result.error);
+                return;
+              }
+              toast.success(result.success);
+              onOpenChange(false);
+              router.refresh();
+            });
+          })}
         >
-          {copy.common.cancel}
-        </Button>
-      </div>
-    </form>
+          <SheetHeader className="border-b border-border">
+            <SheetTitle>{part ? copy.parts.edit : copy.parts.add}</SheetTitle>
+            <SheetDescription>{copy.parts.economics}</SheetDescription>
+          </SheetHeader>
+          <div className="flex-1 overflow-y-auto py-4">
+            <PartFormFields form={form} pending={pending} />
+          </div>
+          <SheetFooter className="border-t border-border sm:flex-row">
+            <Button type="submit" className="h-10" disabled={pending}>
+              {copy.parts.save}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-10"
+              disabled={pending}
+              onClick={() => onOpenChange(false)}
+            >
+              {copy.common.cancel}
+            </Button>
+          </SheetFooter>
+        </form>
+      </SheetContent>
+    </Sheet>
   );
 }
 
@@ -271,38 +367,34 @@ function RemovePartButton({ partId }: { partId: string }) {
 export function RecordPartsSection({
   recordId,
   parts,
-  markupBps,
+  defaultMarkupBps,
 }: {
   recordId: string;
   parts: PartRow[];
-  markupBps: number;
+  defaultMarkupBps: number;
 }) {
-  const [mode, setMode] = useState<"list" | "add" | string>("list");
+  const [sheet, setSheet] = useState<"closed" | "add" | string>("closed");
+
+  const openPart =
+    sheet !== "closed" && sheet !== "add"
+      ? parts.find((part) => part.id === sheet)
+      : undefined;
 
   return (
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle>{copy.parts.section}</CardTitle>
-        {mode === "list" ? (
-          <Button
-            type="button"
-            variant="outline"
-            className="h-9"
-            onClick={() => setMode("add")}
-          >
-            {copy.parts.add}
-          </Button>
-        ) : null}
+        <Button
+          type="button"
+          variant="outline"
+          className="h-9"
+          onClick={() => setSheet("add")}
+        >
+          {copy.parts.add}
+        </Button>
       </CardHeader>
       <CardContent className="grid gap-4">
-        {mode === "add" ? (
-          <PartForm
-            recordId={recordId}
-            onDone={() => setMode("list")}
-          />
-        ) : null}
-
-        {parts.length === 0 && mode === "list" ? (
+        {parts.length === 0 ? (
           <p className="text-sm text-muted-foreground">{copy.parts.empty}</p>
         ) : null}
 
@@ -311,23 +403,13 @@ export function RecordPartsSection({
             const line = partLineCents(
               part.quantity,
               part.unitCostCents,
-              markupBps,
+              part.markupBps,
+              part.deliveryCostCents,
             );
-            if (mode === part.id) {
-              return (
-                <li key={part.id}>
-                  <PartForm
-                    recordId={recordId}
-                    part={part}
-                    onDone={() => setMode("list")}
-                  />
-                </li>
-              );
-            }
             return (
               <li
                 key={part.id}
-                className="grid gap-2 rounded-lg border border-border p-3 text-sm"
+                className="grid gap-2 border border-border p-3 text-sm"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="grid gap-1">
@@ -353,6 +435,18 @@ export function RecordPartsSection({
                     </span>
                   </span>
                   <span>
+                    {copy.parts.markup}:{" "}
+                    <span className="numeric text-foreground">
+                      {bpsToPercentString(part.markupBps)}%
+                    </span>
+                  </span>
+                  <span>
+                    {copy.parts.delivery}:{" "}
+                    <span className="numeric text-foreground">
+                      {formatUsd(part.deliveryCostCents)}
+                    </span>
+                  </span>
+                  <span>
                     {copy.parts.lineTotal}:{" "}
                     <span className="numeric text-foreground">
                       {formatUsd(line)}
@@ -364,24 +458,32 @@ export function RecordPartsSection({
                     {part.notes}
                   </p>
                 ) : null}
-                {mode === "list" ? (
-                  <div className="flex flex-wrap gap-1">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="h-9"
-                      onClick={() => setMode(part.id)}
-                    >
-                      {copy.common.edit}
-                    </Button>
-                    <RemovePartButton partId={part.id} />
-                  </div>
-                ) : null}
+                <div className="flex flex-wrap gap-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-9"
+                    onClick={() => setSheet(part.id)}
+                  >
+                    {copy.common.edit}
+                  </Button>
+                  <RemovePartButton partId={part.id} />
+                </div>
               </li>
             );
           })}
         </ul>
       </CardContent>
+
+      <PartSheet
+        open={sheet !== "closed"}
+        onOpenChange={(open) => {
+          if (!open) setSheet("closed");
+        }}
+        recordId={recordId}
+        part={openPart}
+        defaultMarkupBps={defaultMarkupBps}
+      />
     </Card>
   );
 }

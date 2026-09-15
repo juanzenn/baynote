@@ -30,9 +30,8 @@ describe("024 checklist — money & markup", () => {
 
   it("record total = parts + labor", () => {
     const summary = recordCostSummary(
-      [{ quantity: "1", unitCostCents: 1000 }],
+      [{ quantity: "1", unitCostCents: 1000, markupBps: 0 }],
       [{ durationMinutes: 60, hourlyRateCents: 2000 }],
-      0,
     );
     expect(summary.total).toBe(3000);
   });
@@ -161,6 +160,8 @@ describe("024 checklist — Zod schemas", () => {
         brand: "",
         quantity: "0",
         unitCostDollars: "1.00",
+        markupPercent: "0",
+        deliveryCostDollars: "0",
         notes: "",
       }).success,
     ).toBe(false);
@@ -171,6 +172,8 @@ describe("024 checklist — Zod schemas", () => {
         brand: "",
         quantity: "1",
         unitCostDollars: "1.00",
+        markupPercent: "15",
+        deliveryCostDollars: "0.00",
         notes: "",
       }).success,
     ).toBe(true);

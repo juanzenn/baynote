@@ -137,3 +137,13 @@ create policy "workshop_media_own"
     bucket_id = 'workshop-media'
     and split_part(name, '/', 1) = auth.uid()::text
   );
+
+-- After parts.markup_bps / delivery_cost_cents land (drizzle push defaults both to 0),
+-- copy the workshop profile markup onto rows that still have the column default so
+-- historical job totals keep the markup they previously derived live from the profile.
+update public.parts p
+set markup_bps = pr.parts_markup_bps
+from public.profiles pr
+where p.user_id = pr.id
+  and p.markup_bps = 0
+  and pr.parts_markup_bps > 0;

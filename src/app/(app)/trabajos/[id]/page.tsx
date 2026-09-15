@@ -72,12 +72,13 @@ export default async function TrabajoDetailPage({
     parts.map((p) => ({
       quantity: p.quantity,
       unitCostCents: p.unitCostCents,
+      markupBps: p.markupBps,
+      deliveryCostCents: p.deliveryCostCents,
     })),
     labor.map((l) => ({
       durationMinutes: l.durationMinutes,
       hourlyRateCents: l.hourlyRateCents,
     })),
-    markupBps,
   );
   const backHref = fromList
     ? routes.works
@@ -184,7 +185,7 @@ export default async function TrabajoDetailPage({
         <RecordPartsSection
           recordId={record.id}
           parts={parts}
-          markupBps={markupBps}
+          defaultMarkupBps={markupBps}
         />
 
         <RecordLaborSection

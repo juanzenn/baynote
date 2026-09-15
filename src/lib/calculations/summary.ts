@@ -4,6 +4,10 @@ import { partLineCents } from "@/lib/calculations/parts";
 export type PartLineInput = {
   quantity: string;
   unitCostCents: number;
+  /** Per-line markup in basis points (stored on the part row). */
+  markupBps: number;
+  /** Flat delivery cost for the line in cents. */
+  deliveryCostCents?: number;
 };
 
 export type LaborLineInput = {
@@ -19,16 +23,22 @@ export type RecordCostSummary = {
 
 /**
  * Derived job cost. Totals are never stored.
+ * Parts use each line's own markup + delivery (not the live profile markup).
  * Callers decide whether to display money for non-completed statuses.
  */
 export function recordCostSummary(
   parts: PartLineInput[],
   labor: LaborLineInput[],
-  markupBps: number,
 ): RecordCostSummary {
   const partsSubtotal = parts.reduce(
     (sum, line) =>
-      sum + partLineCents(line.quantity, line.unitCostCents, markupBps),
+      sum +
+      partLineCents(
+        line.quantity,
+        line.unitCostCents,
+        line.markupBps,
+        line.deliveryCostCents ?? 0,
+      ),
     0,
   );
   const laborSubtotal = labor.reduce(

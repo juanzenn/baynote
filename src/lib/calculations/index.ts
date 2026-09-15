@@ -31,13 +31,16 @@ import type {
   PartLineInput,
 } from "@/lib/calculations/summary";
 
-export function sumPartLinesCents(
-  lines: PartLineInput[],
-  markupBps: number,
-): number {
+export function sumPartLinesCents(lines: PartLineInput[]): number {
   return lines.reduce(
     (sum, line) =>
-      sum + partLineCents(line.quantity, line.unitCostCents, markupBps),
+      sum +
+      partLineCents(
+        line.quantity,
+        line.unitCostCents,
+        line.markupBps,
+        line.deliveryCostCents ?? 0,
+      ),
     0,
   );
 }

@@ -3,11 +3,12 @@ import "server-only";
 import { recordCostSummary } from "@/lib/calculations/summary";
 import { getSupabasePublicEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
-import { getWorkshopProfile } from "@/lib/profile";
 
 type PartDb = {
   quantity: string | number;
   unit_cost_cents: number;
+  markup_bps: number;
+  delivery_cost_cents: number;
   maintenance_record_id: string;
 };
 
@@ -39,9 +40,6 @@ export async function getVehicleCompletedSpendCents(
     return 0;
   }
 
-  const profile = await getWorkshopProfile();
-  const markupBps = profile?.partsMarkupBps ?? 0;
-
   const { data: records } = await supabase
     .from("maintenance_records")
     .select("id")
@@ -54,7 +52,7 @@ export async function getVehicleCompletedSpendCents(
     return 0;
   }
 
-  return sumCompletedTotals(supabase, user.id, ids, markupBps);
+  return sumCompletedTotals(supabase, user.id, ids);
 }
 
 /**
@@ -74,9 +72,6 @@ export async function getCustomerCompletedSpendCents(
   if (!user) {
     return 0;
   }
-
-  const profile = await getWorkshopProfile();
-  const markupBps = profile?.partsMarkupBps ?? 0;
 
   const { data: vehicles } = await supabase
     .from("vehicles")
@@ -101,19 +96,20 @@ export async function getCustomerCompletedSpendCents(
     return 0;
   }
 
-  return sumCompletedTotals(supabase, user.id, ids, markupBps);
+  return sumCompletedTotals(supabase, user.id, ids);
 }
 
 async function sumCompletedTotals(
   supabase: Awaited<ReturnType<typeof createClient>>,
   userId: string,
   recordIds: string[],
-  markupBps: number,
 ): Promise<number> {
   const [{ data: parts }, { data: labor }] = await Promise.all([
     supabase
       .from("parts")
-      .select("quantity, unit_cost_cents, maintenance_record_id")
+      .select(
+        "quantity, unit_cost_cents, markup_bps, delivery_cost_cents, maintenance_record_id",
+      )
       .eq("user_id", userId)
       .in("maintenance_record_id", recordIds),
     supabase
@@ -142,12 +138,14 @@ async function sumCompletedTotals(
     const partLines = (partsByRecord.get(id) ?? []).map((p) => ({
       quantity: qtyString(p.quantity),
       unitCostCents: p.unit_cost_cents,
+      markupBps: p.markup_bps,
+      deliveryCostCents: p.delivery_cost_cents,
     }));
     const laborLines = (laborByRecord.get(id) ?? []).map((l) => ({
       durationMinutes: l.duration_minutes,
       hourlyRateCents: l.hourly_rate_cents,
     }));
-    total += recordCostSummary(partLines, laborLines, markupBps).total;
+    total += recordCostSummary(partLines, laborLines).total;
   }
   return total;
 }

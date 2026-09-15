@@ -273,6 +273,8 @@ async function main() {
     brand: "Mann",
     quantity: "1",
     unit_cost_cents: 1200,
+    markup_bps: 2500,
+    delivery_cost_cents: 0,
     notes: null,
     sort_order: 0,
   });
@@ -281,6 +283,8 @@ async function main() {
     brand: "Mobil",
     quantity: "1",
     unit_cost_cents: 2800,
+    markup_bps: 2500,
+    delivery_cost_cents: 300,
     notes: null,
     sort_order: 1,
   });
