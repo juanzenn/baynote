@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { toSignupUserMetadata } from "../../../db/schema";
 import { mapAuthError } from "@/lib/auth-errors";
 import { copy } from "@/lib/copy";
 import { getSupabasePublicEnv } from "@/lib/env";
@@ -13,12 +14,22 @@ import {
   signInSchema,
   signUpSchema,
 } from "@/lib/validations/auth";
+import { settingsToColumns } from "@/lib/validations/settings";
 
-async function ensureProfile(userId: string) {
+async function writeWorkshopProfile(
+  userId: string,
+  columns: ReturnType<typeof settingsToColumns>,
+) {
   const supabase = await createClient();
+  const meta = toSignupUserMetadata(columns);
   const { error } = await supabase.from("profiles").upsert(
-    { id: userId },
-    { onConflict: "id", ignoreDuplicates: true },
+    {
+      id: userId,
+      workshop_name: meta.workshop_name || null,
+      parts_markup_bps: meta.parts_markup_bps,
+      default_labor_rate_cents: meta.default_labor_rate_cents,
+    },
+    { onConflict: "id" },
   );
 
   if (error && error.code !== "23505") {
@@ -62,18 +73,32 @@ export async function signUp(input: unknown) {
     return { error: parsed.error.issues[0]?.message ?? copy.auth.errors.generic };
   }
 
+  const columns = settingsToColumns({
+    workshopName: parsed.data.workshopName,
+    markupPercent: parsed.data.markupPercent,
+    laborRateDollars: parsed.data.laborRateDollars,
+  });
+
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
     email: parsed.data.email,
     password: parsed.data.password,
+    options: {
+      data: toSignupUserMetadata(columns),
+    },
   });
 
   if (error) {
     return { error: mapAuthError(error.message) };
   }
 
-  if (data.user) {
-    await ensureProfile(data.user.id);
+  // With a session, UPDATE the trigger-created row (do not insert-ignore).
+  // Without a session (email confirm), handle_new_user reads raw_user_meta_data.
+  if (data.session && data.user) {
+    const profileError = await writeWorkshopProfile(data.user.id, columns);
+    if (profileError) {
+      return { error: copy.auth.errors.profileSave };
+    }
   }
 
   if (!data.session) {

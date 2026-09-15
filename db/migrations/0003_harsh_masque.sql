@@ -1,1 +1,0 @@
-ALTER TABLE "maintenance_records" ADD COLUMN "internal_notes" text;

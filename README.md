@@ -15,7 +15,8 @@ Next.js (App Router), TypeScript, Tailwind, shadcn/ui, Supabase, Drizzle, React 
 | Path | Purpose |
 | --- | --- |
 | `src/` | App Router, components, lib (including Supabase clients) |
-| `db/` | Drizzle schema + SQL migrations (tables, RLS, storage) |
+| `db/` | Drizzle schema (`schema.ts`) + Supabase extras SQL (`extras.sql`) |
+
 | `tests/unit` | Vitest |
 | `tests/e2e` | Playwright |
 | `docs/` | Deploy, seed, and e2e guides |
@@ -63,17 +64,17 @@ Copy into `.env`:
 | `SUPABASE_SERVICE_ROLE_KEY`     | Project Settings → API → `service_role` (server-only; **never** used for CRUD)                                                                                  |
 | `DATABASE_URL`                  | Project Settings → Database → **Session pooler** URI (port **5432**, user `postgres.<project-ref>`). Not Transaction (`6543`). Direct `db.*:5432` is IPv6-only. |
 
-CRUD always goes through the cookie-scoped Supabase client and the **anon** key plus the user JWT. Row Level Security is what keeps one mechanic from seeing another’s rows. The service role key is for migrations and admin tasks only.
+CRUD always goes through the cookie-scoped Supabase client and the **anon** key plus the user JWT. Row Level Security is what keeps one mechanic from seeing another’s rows. The service role key is for seed and admin tasks only.
 
 ### 2. Schema + RLS
 
-With `DATABASE_URL` set, apply tables, auth triggers, RLS policies, and the private `workshop-media` bucket in one step:
+With `DATABASE_URL` set, push the Drizzle schema (tables, checks, RLS policies) and apply Supabase extras (auth triggers, grants, `workshop-media` bucket):
 
 ```bash
-npm run db:migrate
+npm run db:push
 ```
 
-Schema changes: edit [`db/schema.ts`](./db/schema.ts), run `npm run db:generate`, commit the files under [`db/migrations/`](./db/migrations/), then migrate again. Do not hand-edit migration SQL or `db/migrations/meta`.
+Schema changes: edit [`db/schema.ts`](./db/schema.ts), then run `npm run db:push` again. Functions/triggers/storage that Drizzle cannot model live in [`db/extras.sql`](./db/extras.sql) and are re-applied by the same command.
 
 ### 3. Storage paths
 
@@ -116,6 +117,6 @@ Minimum on Vercel:
 | `NEXT_PUBLIC_SUPABASE_URL`      | Supabase API URL                 |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public anon key (RLS + user JWT) |
 
-Do **not** put `SUPABASE_SERVICE_ROLE_KEY` or `DATABASE_URL` on Vercel unless you have a deliberate admin/CI use. Migrations and seed stay on a trusted machine.
+Do **not** put `SUPABASE_SERVICE_ROLE_KEY` or `DATABASE_URL` on Vercel unless you have a deliberate admin/CI use. Schema push and seed stay on a trusted machine.
 
 Also configure Supabase **Site URL** + **Redirect URLs** for the Vercel origin (and `localhost` for local), and Storage CORS so signed uploads/displays work from production.

@@ -101,7 +101,14 @@ export function SignUpForm() {
   const [pending, startTransition] = useTransition();
   const form = useForm<SignUpValues>({
     resolver: zodResolver(signUpSchema),
-    defaultValues: { email: "", password: "", confirmPassword: "" },
+    defaultValues: {
+      email: "",
+      password: "",
+      confirmPassword: "",
+      workshopName: "",
+      markupPercent: "0",
+      laborRateDollars: "0",
+    },
   });
 
   return (
@@ -172,6 +179,62 @@ export function SignUpForm() {
             {...form.register("confirmPassword")}
           />
         </Field>
+
+        <div className="grid gap-4 border-t border-border pt-4">
+          <p className="text-sm font-medium text-foreground">
+            {copy.auth.workshopSection}
+          </p>
+          <Field
+            id="workshopName"
+            label={copy.settings.workshopName}
+            error={form.formState.errors.workshopName?.message}
+          >
+            <Input
+              id="workshopName"
+              autoComplete="organization"
+              className={inputClass}
+              placeholder={copy.settings.workshopNamePlaceholder}
+              {...form.register("workshopName")}
+            />
+          </Field>
+          <Field
+            id="markupPercent"
+            label={copy.settings.markup}
+            hint={copy.settings.markupHint}
+            error={form.formState.errors.markupPercent?.message}
+          >
+            <div className="relative">
+              <Input
+                id="markupPercent"
+                inputMode="decimal"
+                className={`${inputClass} numeric pr-10`}
+                {...form.register("markupPercent")}
+              />
+              <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-muted-foreground">
+                {copy.settings.markupSuffix}
+              </span>
+            </div>
+          </Field>
+          <Field
+            id="laborRateDollars"
+            label={copy.settings.laborRate}
+            hint={copy.settings.laborRateHint}
+            error={form.formState.errors.laborRateDollars?.message}
+          >
+            <div className="relative">
+              <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted-foreground">
+                {copy.settings.laborRatePrefix}
+              </span>
+              <Input
+                id="laborRateDollars"
+                inputMode="decimal"
+                className={`${inputClass} numeric pl-7`}
+                {...form.register("laborRateDollars")}
+              />
+            </div>
+          </Field>
+        </div>
+
         <InlineError>{formError}</InlineError>
         {info ? <p className="text-sm text-primary">{info}</p> : null}
         <Button type="submit" className="h-10" disabled={pending}>
@@ -217,17 +280,20 @@ function AuthCard({
 function Field({
   id,
   label,
+  hint,
   error,
   children,
 }: {
   id: string;
   label: string;
+  hint?: string;
   error?: string;
   children: ReactNode;
 }) {
   return (
     <div className="grid gap-2">
       <Label htmlFor={id}>{label}</Label>
+      {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
       {children}
       <InlineError>{error}</InlineError>
     </div>

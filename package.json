@@ -11,9 +11,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
-    "db:push": "drizzle-kit push",
+    "db:push": "drizzle-kit push && node --env-file=.env scripts/apply-db-extras.mjs",
     "db:seed": "node --env-file=.env scripts/seed-demo.mjs --email=demo@gmail.com --confirm-demo-seed"
   },
   "dependencies": {
@@ -43,12 +41,14 @@
     "@tailwindcss/postcss": "^4",
     "@types/browser-image-compression": "^1.0.1",
     "@types/node": "^22.20.1",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "dotenv": "^17.4.2",
     "drizzle-kit": "^0.31.10",
     "eslint": "^9",
     "eslint-config-next": "16.3.4",
+    "pg": "^8.23.0",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "^5.0.0"
