@@ -80,6 +80,7 @@ test.describe("mechanic core flow", () => {
 
     // Spanish nav
     await expect(page.getByRole("link", { name: "Clientes" }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "Trabajos" }).first()).toBeVisible();
     await expect(page.getByRole("link", { name: "Agregar trabajo" }).first()).toBeVisible();
 
     // Create customer
