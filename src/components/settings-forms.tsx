@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState, useTransition, type ReactNode } from "react";
+import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
@@ -83,6 +83,7 @@ export function SettingsForms({
       {isOwner ? (
         <TeamSection
           index={nextIndex()}
+          workshopId={profile.workshopId}
           members={members}
           activeInviteExpiresAt={activeInviteExpiresAt}
         />
@@ -279,12 +280,58 @@ function WorkshopForm({
   );
 }
 
+type StoredInviteLink = {
+  url: string;
+  expiresAt: string;
+};
+
+function inviteStorageKey(workshopId: string) {
+  return `baynote.invite.${workshopId}`;
+}
+
+function readStoredInviteLink(workshopId: string): StoredInviteLink | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+  try {
+    const raw = window.localStorage.getItem(inviteStorageKey(workshopId));
+    if (!raw) {
+      return null;
+    }
+    const parsed = JSON.parse(raw) as StoredInviteLink;
+    if (
+      !parsed?.url ||
+      !parsed?.expiresAt ||
+      new Date(parsed.expiresAt).getTime() <= Date.now()
+    ) {
+      window.localStorage.removeItem(inviteStorageKey(workshopId));
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredInviteLink(workshopId: string, invite: StoredInviteLink) {
+  window.localStorage.setItem(
+    inviteStorageKey(workshopId),
+    JSON.stringify(invite),
+  );
+}
+
+function clearStoredInviteLink(workshopId: string) {
+  window.localStorage.removeItem(inviteStorageKey(workshopId));
+}
+
 function TeamSection({
   index,
+  workshopId,
   members,
   activeInviteExpiresAt,
 }: {
   index: string;
+  workshopId: string;
   members: TeamMember[];
   activeInviteExpiresAt: string | null;
 }) {
@@ -293,6 +340,25 @@ function TeamSection({
   const [expiresAt, setExpiresAt] = useState<string | null>(
     activeInviteExpiresAt,
   );
+
+  useEffect(() => {
+    if (!activeInviteExpiresAt) {
+      clearStoredInviteLink(workshopId);
+      setInviteUrl(null);
+      setExpiresAt(null);
+      return;
+    }
+
+    setExpiresAt(activeInviteExpiresAt);
+    const stored = readStoredInviteLink(workshopId);
+    if (stored) {
+      setInviteUrl(stored.url);
+      // Prefer server expiry if the invite was regenerated elsewhere.
+      setExpiresAt(activeInviteExpiresAt);
+    } else {
+      setInviteUrl(null);
+    }
+  }, [workshopId, activeInviteExpiresAt]);
 
   return (
     <Section index={index} title={copy.team.title} hint={copy.team.hint}>
@@ -329,7 +395,7 @@ function TeamSection({
           <p className="text-sm font-medium">{copy.team.invite}</p>
           {expiresAt && !inviteUrl ? (
             <p className="text-sm text-muted-foreground">
-              {copy.team.inviteActive} · {copy.team.expiresAt}{" "}
+              {copy.team.inviteActiveMissingLink} · {copy.team.expiresAt}{" "}
               <span className="numeric">
                 {new Date(expiresAt).toLocaleString("es")}
               </span>
@@ -385,8 +451,13 @@ function TeamSection({
                     toast.error(result.error);
                     return;
                   }
-                  setInviteUrl(result.invite.url);
-                  setExpiresAt(result.invite.expiresAt);
+                  const next = {
+                    url: result.invite.url,
+                    expiresAt: result.invite.expiresAt,
+                  };
+                  writeStoredInviteLink(workshopId, next);
+                  setInviteUrl(next.url);
+                  setExpiresAt(next.expiresAt);
                   toast.success(copy.team.created);
                 });
               }}
@@ -410,6 +481,7 @@ function TeamSection({
                       toast.error(result.error);
                       return;
                     }
+                    clearStoredInviteLink(workshopId);
                     setInviteUrl(null);
                     setExpiresAt(null);
                     toast.success(result.success);

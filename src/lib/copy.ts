@@ -107,6 +107,8 @@ export const copy = {
     expiresAt: "Caduca",
     noInvite: "No hay un enlace activo. Crea uno para invitar.",
     inviteActive: "Enlace activo (válido 7 días, varias personas).",
+    inviteActiveMissingLink:
+      "Hay un enlace activo en el servidor, pero no está guardado en este navegador. Regenera para copiarlo de nuevo.",
     revoked: "Enlace revocado.",
     created: "Enlace listo. Cópialo y envíalo a tu equipo.",
     errors: {
