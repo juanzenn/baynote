@@ -358,6 +358,38 @@ export const photos = pgTable(
   ],
 ).enableRLS();
 
+/** Condition / intake photos on a vehicle (separate from cover and job photos). */
+export const vehiclePhotos = pgTable(
+  "vehicle_photos",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    vehicleId: uuid("vehicle_id")
+      .notNull()
+      .references(() => vehicles.id, { onDelete: "cascade" }),
+    storagePath: text("storage_path").notNull(),
+    caption: text("caption"),
+    ...timestamps,
+  },
+  (table) => [
+    index("vehicle_photos_user_id_idx").on(table.userId),
+    index("vehicle_photos_vehicle_id_idx").on(table.vehicleId),
+    check(
+      "vehicle_photos_storage_path_not_blank",
+      sql`btrim(${table.storagePath}) <> ''`,
+    ),
+    pgPolicy("vehicle_photos_own", {
+      as: "permissive",
+      for: "all",
+      to: authenticatedRole,
+      using: sql`${table.userId} = ${authUid}`,
+      withCheck: sql`${table.userId} = ${authUid}`,
+    }),
+  ],
+).enableRLS();
+
 export type Profile = typeof profiles.$inferSelect;
 export type NewProfile = typeof profiles.$inferInsert;
 export type Customer = typeof customers.$inferSelect;
@@ -366,3 +398,4 @@ export type MaintenanceRecord = typeof maintenanceRecords.$inferSelect;
 export type Part = typeof parts.$inferSelect;
 export type LaborEntry = typeof laborEntries.$inferSelect;
 export type Photo = typeof photos.$inferSelect;
+export type VehiclePhoto = typeof vehiclePhotos.$inferSelect;
