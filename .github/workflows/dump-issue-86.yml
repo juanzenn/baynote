@@ -1,0 +1,23 @@
+name: Dump issue 86
+on:
+  push:
+    branches: [cursor/fetch-issue-86-1e93]
+permissions:
+  issues: read
+  contents: read
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch issue 86
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api repos/${{ github.repository }}/issues/86 > issue-86.json
+          echo '===== ISSUE 86 JSON ====='
+          cat issue-86.json
+          echo
+          echo '===== TITLE ====='
+          jq -r .title issue-86.json
+          echo '===== BODY ====='
+          jq -r .body issue-86.json
