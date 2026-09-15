@@ -113,29 +113,22 @@ export const workshopMemberRole = pgEnum("workshop_member_role", [
   "member",
 ]);
 
-/** RLS: caller belongs to the row's workshop. */
+/**
+ * RLS helpers — must call SECURITY DEFINER functions from db/extras.sql.
+ * Inline `workshop_members` subqueries recurse under RLS and return zero rows
+ * for authenticated clients (membership lookup + all domain SELECTs fail).
+ */
 function memberOfWorkshop(workshopIdColumn: unknown) {
-  return sql`${workshopIdColumn} in (
-    select wm.workshop_id from public.workshop_members wm
-    where wm.user_id = ${authUid}
-  )`;
+  return sql`public.is_workshop_member(${workshopIdColumn})`;
 }
 
 function ownerOfWorkshop(workshopIdColumn: unknown) {
-  return sql`exists (
-    select 1 from public.workshop_members wm
-    where wm.workshop_id = ${workshopIdColumn}
-      and wm.user_id = ${authUid}
-      and wm.role = 'owner'
-  )`;
+  return sql`public.is_workshop_owner(${workshopIdColumn})`;
 }
 
 /** INSERT: member of workshop and row attributes the current user as creator. */
 function memberInsertAsSelf(workshopIdColumn: unknown, createdByColumn: unknown) {
-  return sql`${workshopIdColumn} in (
-    select wm.workshop_id from public.workshop_members wm
-    where wm.user_id = ${authUid}
-  ) and ${createdByColumn} = ${authUid}`;
+  return sql`public.is_workshop_member(${workshopIdColumn}) and ${createdByColumn} = ${authUid}`;
 }
 
 export const profiles = pgTable(
@@ -172,10 +165,7 @@ export const profiles = pgTable(
       to: authenticatedRole,
       using: sql`${table.id} in (
         select wm.user_id from public.workshop_members wm
-        where wm.workshop_id in (
-          select my.workshop_id from public.workshop_members my
-          where my.user_id = ${authUid}
-        )
+        where public.is_workshop_member(wm.workshop_id)
       )`,
     }),
   ],
@@ -245,7 +235,8 @@ export const workshopMembers = pgTable(
       as: "permissive",
       for: "select",
       to: authenticatedRole,
-      using: memberOfWorkshop(table.workshopId),
+      // Own row first (bootstraps lookup); definer helper for teammates.
+      using: sql`${table.userId} = ${authUid} or public.is_workshop_member(${table.workshopId})`,
     }),
     /** Direct inserts blocked; SECURITY DEFINER paths create memberships. */
     pgPolicy("workshop_members_no_direct_write", {

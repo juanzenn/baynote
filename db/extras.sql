@@ -79,6 +79,121 @@ revoke all on function public.is_workshop_owner(uuid) from public;
 grant execute on function public.is_workshop_member(uuid) to authenticated;
 grant execute on function public.is_workshop_owner(uuid) to authenticated;
 
+-- Repair RLS policies that used recursive workshop_members subqueries.
+-- Safe to re-run; names match db/schema.ts.
+do $$
+begin
+  -- profiles peer select
+  drop policy if exists "profiles_workshop_peers_select" on public.profiles;
+  create policy "profiles_workshop_peers_select"
+    on public.profiles
+    for select
+    to authenticated
+    using (
+      id in (
+        select wm.user_id from public.workshop_members wm
+        where public.is_workshop_member(wm.workshop_id)
+      )
+    );
+
+  -- workshops
+  drop policy if exists "workshops_member_select" on public.workshops;
+  create policy "workshops_member_select"
+    on public.workshops
+    for select
+    to authenticated
+    using (public.is_workshop_member(id));
+
+  drop policy if exists "workshops_owner_update" on public.workshops;
+  create policy "workshops_owner_update"
+    on public.workshops
+    for update
+    to authenticated
+    using (public.is_workshop_owner(id))
+    with check (public.is_workshop_owner(id));
+
+  drop policy if exists "workshops_no_direct_insert" on public.workshops;
+  create policy "workshops_no_direct_insert"
+    on public.workshops
+    for insert
+    to authenticated
+    with check (false);
+
+  -- workshop_members (critical: own row must be visible without recursion)
+  drop policy if exists "workshop_members_select" on public.workshop_members;
+  create policy "workshop_members_select"
+    on public.workshop_members
+    for select
+    to authenticated
+    using (
+      user_id = auth.uid()
+      or public.is_workshop_member(workshop_id)
+    );
+
+  drop policy if exists "workshop_members_no_direct_write" on public.workshop_members;
+  create policy "workshop_members_no_direct_write"
+    on public.workshop_members
+    for insert
+    to authenticated
+    with check (false);
+
+  -- workshop_invites
+  drop policy if exists "workshop_invites_owner_all" on public.workshop_invites;
+  create policy "workshop_invites_owner_all"
+    on public.workshop_invites
+    for all
+    to authenticated
+    using (public.is_workshop_owner(workshop_id))
+    with check (public.is_workshop_owner(workshop_id));
+end;
+$$;
+
+do $$
+declare
+  t text;
+  tables text[] := array[
+    'customers',
+    'vehicles',
+    'maintenance_records',
+    'parts',
+    'labor_entries',
+    'photos',
+    'vehicle_photos'
+  ];
+begin
+  foreach t in array tables
+  loop
+    if to_regclass(format('public.%I', t)) is null then
+      continue;
+    end if;
+
+    execute format('drop policy if exists %I on public.%I', t || '_workshop_select', t);
+    execute format('drop policy if exists %I on public.%I', t || '_workshop_insert', t);
+    execute format('drop policy if exists %I on public.%I', t || '_workshop_update', t);
+    execute format('drop policy if exists %I on public.%I', t || '_workshop_delete', t);
+    -- legacy combined name if present
+    execute format('drop policy if exists %I on public.%I', t || '_workshop', t);
+
+    execute format(
+      'create policy %I on public.%I for select to authenticated using (public.is_workshop_member(workshop_id))',
+      t || '_workshop_select', t
+    );
+    execute format(
+      'create policy %I on public.%I for insert to authenticated with check (public.is_workshop_member(workshop_id) and created_by = auth.uid())',
+      t || '_workshop_insert', t
+    );
+    execute format(
+      'create policy %I on public.%I for update to authenticated using (public.is_workshop_member(workshop_id)) with check (public.is_workshop_member(workshop_id))',
+      t || '_workshop_update', t
+    );
+    execute format(
+      'create policy %I on public.%I for delete to authenticated using (public.is_workshop_member(workshop_id))',
+      t || '_workshop_delete', t
+    );
+  end loop;
+end;
+$$;
+
 -- Seed profile (+ workshop/owner for non-invite signup) from auth metadata.
 -- Keys must stay in sync with signupProfileMetadataKeys in db/schema.ts.
 create or replace function public.handle_new_user()
