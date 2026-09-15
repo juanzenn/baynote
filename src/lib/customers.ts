@@ -3,6 +3,7 @@ import "server-only";
 import { copy } from "@/lib/copy";
 import { getSupabasePublicEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
+import { lookupWorkshopId } from "@/lib/workshop";
 
 export type CustomerRecord = {
   id: string;
@@ -62,10 +63,15 @@ export async function listCustomers(status: "active" | "archived" = "active") {
     return [];
   }
 
+  const workshopId = await lookupWorkshopId(supabase, user.id);
+  if (!workshopId) {
+    return [];
+  }
+
   const { data, error } = await supabase
     .from("customers")
     .select(customerSelect)
-    .eq("user_id", user.id)
+    .eq("workshop_id", workshopId)
     .eq("status", status)
     .order("created_at", { ascending: false });
 
@@ -90,10 +96,15 @@ export async function getCustomer(id: string) {
     return null;
   }
 
+  const workshopId = await lookupWorkshopId(supabase, user.id);
+  if (!workshopId) {
+    return null;
+  }
+
   const { data, error } = await supabase
     .from("customers")
     .select(customerSelect)
-    .eq("user_id", user.id)
+    .eq("workshop_id", workshopId)
     .eq("id", id)
     .maybeSingle();
 

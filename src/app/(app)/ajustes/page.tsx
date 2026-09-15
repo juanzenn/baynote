@@ -16,9 +16,13 @@ export default async function SettingsPage() {
       profile={
         profile ?? {
           id: user?.id ?? "unknown",
+          workshopId: "unknown",
+          role: "owner",
+          displayName: null,
           workshopName: null,
           partsMarkupBps: 0,
           defaultLaborRateCents: 0,
+          needsDisplayName: true,
         }
       }
       email={user?.email ?? null}

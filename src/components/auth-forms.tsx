@@ -102,6 +102,7 @@ export function SignUpForm() {
   const form = useForm<SignUpValues>({
     resolver: zodResolver(signUpSchema),
     defaultValues: {
+      displayName: "",
       email: "",
       password: "",
       confirmPassword: "",
@@ -151,6 +152,20 @@ export function SignUpForm() {
             autoComplete="email"
             className={inputClass}
             {...form.register("email")}
+          />
+        </Field>
+        <Field
+          id="displayName"
+          label={copy.auth.displayName}
+          hint={copy.auth.displayNameHint}
+          error={form.formState.errors.displayName?.message}
+        >
+          <Input
+            id="displayName"
+            className={inputClass}
+            placeholder={copy.auth.displayNamePlaceholder}
+            autoComplete="nickname"
+            {...form.register("displayName")}
           />
         </Field>
         <Field

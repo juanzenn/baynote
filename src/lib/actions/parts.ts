@@ -3,38 +3,21 @@
 import { revalidatePath } from "next/cache";
 
 import { copy } from "@/lib/copy";
-import { getSupabasePublicEnv } from "@/lib/env";
 import { routes } from "@/lib/routes";
 import { createClient } from "@/lib/supabase/server";
 import { partFormSchema, partToColumns } from "@/lib/validations/parts";
-
-async function requireUser() {
-  if (!getSupabasePublicEnv()) {
-    return { error: copy.auth.errors.missingConfig as string };
-  }
-
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return { error: copy.auth.errors.unauthenticated as string };
-  }
-
-  return { supabase, user };
-}
+import { requireWorkshop } from "@/lib/workshop";
 
 async function loadOwnedRecord(
   supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string,
+  workshopId: string,
   recordId: string,
 ) {
   const { data, error } = await supabase
     .from("maintenance_records")
     .select("id, vehicle_id, vehicles(customer_id)")
     .eq("id", recordId)
-    .eq("user_id", userId)
+    .eq("workshop_id", workshopId)
     .maybeSingle();
 
   if (error || !data) {
@@ -70,7 +53,7 @@ function revalidatePartPaths(
 }
 
 export async function createPart(recordId: string, input: unknown) {
-  const auth = await requireUser();
+  const auth = await requireWorkshop();
   if ("error" in auth) {
     return { error: auth.error };
   }
@@ -84,7 +67,7 @@ export async function createPart(recordId: string, input: unknown) {
 
   const record = await loadOwnedRecord(
     auth.supabase,
-    auth.user.id,
+    auth.workshopId,
     recordId,
   );
   if (!record) {
@@ -94,7 +77,7 @@ export async function createPart(recordId: string, input: unknown) {
   const { data: maxRow } = await auth.supabase
     .from("parts")
     .select("sort_order")
-    .eq("user_id", auth.user.id)
+    .eq("workshop_id", auth.workshopId)
     .eq("maintenance_record_id", recordId)
     .order("sort_order", { ascending: false })
     .limit(1)
@@ -107,7 +90,8 @@ export async function createPart(recordId: string, input: unknown) {
   const { data, error } = await auth.supabase
     .from("parts")
     .insert({
-      user_id: auth.user.id,
+      workshop_id: auth.workshopId,
+      created_by: auth.user.id,
       maintenance_record_id: recordId,
       sort_order: sortOrder,
       ...columns,
@@ -124,7 +108,7 @@ export async function createPart(recordId: string, input: unknown) {
 }
 
 export async function updatePart(partId: string, input: unknown) {
-  const auth = await requireUser();
+  const auth = await requireWorkshop();
   if ("error" in auth) {
     return { error: auth.error };
   }
@@ -140,7 +124,7 @@ export async function updatePart(partId: string, input: unknown) {
     .from("parts")
     .select("id, maintenance_record_id")
     .eq("id", partId)
-    .eq("user_id", auth.user.id)
+    .eq("workshop_id", auth.workshopId)
     .maybeSingle();
 
   if (existingError || !existing) {
@@ -149,7 +133,7 @@ export async function updatePart(partId: string, input: unknown) {
 
   const record = await loadOwnedRecord(
     auth.supabase,
-    auth.user.id,
+    auth.workshopId,
     existing.maintenance_record_id,
   );
   if (!record) {
@@ -164,7 +148,7 @@ export async function updatePart(partId: string, input: unknown) {
       updated_at: new Date().toISOString(),
     })
     .eq("id", partId)
-    .eq("user_id", auth.user.id);
+    .eq("workshop_id", auth.workshopId);
 
   if (error) {
     return { error: copy.parts.errors.save };
@@ -175,7 +159,7 @@ export async function updatePart(partId: string, input: unknown) {
 }
 
 export async function deletePart(partId: string) {
-  const auth = await requireUser();
+  const auth = await requireWorkshop();
   if ("error" in auth) {
     return { error: auth.error };
   }
@@ -184,7 +168,7 @@ export async function deletePart(partId: string) {
     .from("parts")
     .select("id, maintenance_record_id")
     .eq("id", partId)
-    .eq("user_id", auth.user.id)
+    .eq("workshop_id", auth.workshopId)
     .maybeSingle();
 
   if (existingError || !existing) {
@@ -193,7 +177,7 @@ export async function deletePart(partId: string) {
 
   const record = await loadOwnedRecord(
     auth.supabase,
-    auth.user.id,
+    auth.workshopId,
     existing.maintenance_record_id,
   );
   if (!record) {
@@ -204,7 +188,7 @@ export async function deletePart(partId: string) {
     .from("parts")
     .delete()
     .eq("id", partId)
-    .eq("user_id", auth.user.id);
+    .eq("workshop_id", auth.workshopId);
 
   if (error) {
     return { error: copy.parts.errors.remove };
