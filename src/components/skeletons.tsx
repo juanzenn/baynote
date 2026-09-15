@@ -859,7 +859,9 @@ export function SettingsAjustesPageSkeleton({
         <SkeletonTitle wide className="h-8 md:h-9" />
         <Skeleton className="h-3 w-48" />
       </div>
+      <SkeletonSettingsSection fields={1} twoColumn={false} />
       <SkeletonSettingsSection fields={3} />
+      <SkeletonSettingsSection fields={2} />
       <SkeletonSettingsSection fields={3} />
       <section className="border border-border">
         <div className="flex items-baseline gap-3 bg-foreground px-4 py-3">
