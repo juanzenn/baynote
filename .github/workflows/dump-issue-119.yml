@@ -1,0 +1,34 @@
+name: Dump issue 119
+on:
+  push:
+    branches: [cursor/fetch-issue-119-dea7]
+permissions:
+  contents: read
+  issues: read
+jobs:
+  dump:
+    name: Dump issue 119
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          n=119
+          echo "===== ISSUE $n ====="
+          if gh api "repos/juanzenn/baynote/issues/$n" > "issue-$n.json"; then
+            echo "===== TITLE ====="
+            jq -r .title "issue-$n.json"
+            echo "===== BODY ====="
+            jq -r .body "issue-$n.json"
+            echo "===== STATE ====="
+            jq -r .state "issue-$n.json"
+            echo "===== LABELS ====="
+            jq -r '.labels[].name' "issue-$n.json"
+            echo "===== COMMENTS ====="
+            gh api "repos/juanzenn/baynote/issues/$n/comments" --jq '.[] | "---\n\(.user.login): \(.body)"'
+          else
+            echo "FAILED to fetch issue $n"
+            echo "===== RECENT OPEN ISSUES ====="
+            gh api "repos/juanzenn/baynote/issues?state=open&per_page=50" --jq '.[] | select(.pull_request == null) | "#\(.number) \(.title)"'
+          fi
