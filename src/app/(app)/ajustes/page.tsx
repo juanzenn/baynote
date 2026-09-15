@@ -1,4 +1,5 @@
 import { SettingsForms } from "@/components/settings-forms";
+import { getActiveInvite, listTeamMembers } from "@/lib/actions/team";
 import { copy } from "@/lib/copy";
 import { getSessionUser, getWorkshopProfile } from "@/lib/profile";
 
@@ -10,6 +11,18 @@ export default async function SettingsPage() {
     getWorkshopProfile(),
     getSessionUser(),
   ]);
+
+  const isOwner = profile?.role === "owner";
+  const [membersResult, inviteResult] = isOwner
+    ? await Promise.all([listTeamMembers(), getActiveInvite()])
+    : [{ members: [] }, { invite: null }];
+
+  const members =
+    membersResult && "members" in membersResult ? membersResult.members : [];
+  const activeInviteExpiresAt =
+    inviteResult && "invite" in inviteResult && inviteResult.invite
+      ? inviteResult.invite.expiresAt
+      : null;
 
   return (
     <SettingsForms
@@ -26,6 +39,8 @@ export default async function SettingsPage() {
         }
       }
       email={user?.email ?? null}
+      members={members}
+      activeInviteExpiresAt={activeInviteExpiresAt}
     />
   );
 }

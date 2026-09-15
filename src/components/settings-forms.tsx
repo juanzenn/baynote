@@ -5,6 +5,7 @@ import { useState, useTransition, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
+import { TeamSection } from "@/components/team-settings";
 import { Button } from "@/components/ui/button";
 import { InlineError } from "@/components/ui/inline-error";
 import { Input } from "@/components/ui/input";
@@ -15,6 +16,7 @@ import {
   updateDisplayName,
 } from "@/lib/actions/auth";
 import { updateWorkshopSettings } from "@/lib/actions/settings";
+import type { TeamMember } from "@/lib/actions/team";
 import { copy } from "@/lib/copy";
 import { bpsToPercentString, centsToDollarString } from "@/lib/money";
 import type { WorkshopProfile } from "@/lib/profile";
@@ -35,9 +37,13 @@ const inputClass = "h-10 text-base";
 export function SettingsForms({
   profile,
   email,
+  members,
+  activeInviteExpiresAt,
 }: {
   profile: WorkshopProfile;
   email: string | null;
+  members: TeamMember[];
+  activeInviteExpiresAt: string | null;
 }) {
   const isOwner = profile.role === "owner";
   let section = 1;
@@ -69,6 +75,15 @@ export function SettingsForms({
 
       {isOwner ? (
         <WorkshopForm index={nextIndex()} profile={profile} />
+      ) : null}
+
+      {isOwner ? (
+        <TeamSection
+          index={nextIndex()}
+          workshopId={profile.workshopId}
+          members={members}
+          activeInviteExpiresAt={activeInviteExpiresAt}
+        />
       ) : null}
 
       <PasswordForm index={nextIndex()} />
