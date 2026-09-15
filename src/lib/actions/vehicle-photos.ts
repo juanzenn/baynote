@@ -5,37 +5,19 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 
 import { copy } from "@/lib/copy";
-import { getSupabasePublicEnv } from "@/lib/env";
 import { routes } from "@/lib/routes";
 import {
   MAX_CONDITION_PHOTOS_PER_VEHICLE,
   WORKSHOP_MEDIA_BUCKET,
   vehicleConditionPhotoPath,
 } from "@/lib/supabase/storage";
-import { createClient } from "@/lib/supabase/server";
-
-async function requireUser() {
-  if (!getSupabasePublicEnv()) {
-    return { error: copy.auth.errors.missingConfig as string };
-  }
-
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return { error: copy.auth.errors.unauthenticated as string };
-  }
-
-  return { supabase, user };
-}
+import { requireWorkshop } from "@/lib/workshop";
 
 export async function uploadVehicleConditionPhotos(
   vehicleId: string,
   formData: FormData,
 ) {
-  const auth = await requireUser();
+  const auth = await requireWorkshop();
   if ("error" in auth) {
     return { error: auth.error };
   }
@@ -44,7 +26,7 @@ export async function uploadVehicleConditionPhotos(
     .from("vehicles")
     .select("id, customer_id")
     .eq("id", vehicleId)
-    .eq("user_id", auth.user.id)
+    .eq("workshop_id", auth.workshopId)
     .maybeSingle();
 
   if (vehicleError || !vehicle) {
@@ -68,7 +50,7 @@ export async function uploadVehicleConditionPhotos(
   const { count, error: countError } = await auth.supabase
     .from("vehicle_photos")
     .select("id", { count: "exact", head: true })
-    .eq("user_id", auth.user.id)
+    .eq("workshop_id", auth.workshopId)
     .eq("vehicle_id", vehicleId);
 
   if (countError) {
@@ -87,7 +69,11 @@ export async function uploadVehicleConditionPhotos(
 
   for (const file of toUpload) {
     const fileName = `${randomUUID()}.jpg`;
-    const path = vehicleConditionPhotoPath(auth.user.id, vehicleId, fileName);
+    const path = vehicleConditionPhotoPath(
+      auth.workshopId,
+      vehicleId,
+      fileName,
+    );
 
     const { error: uploadError } = await auth.supabase.storage
       .from(WORKSHOP_MEDIA_BUCKET)
@@ -105,7 +91,8 @@ export async function uploadVehicleConditionPhotos(
     const { error: insertError } = await auth.supabase
       .from("vehicle_photos")
       .insert({
-        user_id: auth.user.id,
+        workshop_id: auth.workshopId,
+        created_by: auth.user.id,
         vehicle_id: vehicleId,
         storage_path: path,
         caption,
@@ -144,7 +131,7 @@ export async function uploadVehicleConditionPhotos(
 }
 
 export async function deleteVehicleConditionPhoto(photoId: string) {
-  const auth = await requireUser();
+  const auth = await requireWorkshop();
   if ("error" in auth) {
     return { error: auth.error };
   }
@@ -153,7 +140,7 @@ export async function deleteVehicleConditionPhoto(photoId: string) {
     .from("vehicle_photos")
     .select("id, storage_path, vehicle_id, vehicles(customer_id)")
     .eq("id", photoId)
-    .eq("user_id", auth.user.id)
+    .eq("workshop_id", auth.workshopId)
     .maybeSingle();
 
   if (photoError || !photo) {
@@ -170,7 +157,7 @@ export async function deleteVehicleConditionPhoto(photoId: string) {
     .from("vehicle_photos")
     .delete()
     .eq("id", photoId)
-    .eq("user_id", auth.user.id);
+    .eq("workshop_id", auth.workshopId);
 
   if (deleteRowError) {
     return { error: copy.vehicles.conditionPhotos.errors.remove };

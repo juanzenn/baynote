@@ -3,33 +3,16 @@
 import { revalidatePath } from "next/cache";
 
 import { copy } from "@/lib/copy";
-import { getSupabasePublicEnv } from "@/lib/env";
 import { routes } from "@/lib/routes";
 import {
   WORKSHOP_MEDIA_BUCKET,
   vehicleCoverPath,
 } from "@/lib/supabase/storage";
-import { createClient } from "@/lib/supabase/server";
 import {
   vehicleFormSchema,
   vehicleToColumns,
 } from "@/lib/validations/vehicles";
-async function requireUser() {
-  if (!getSupabasePublicEnv()) {
-    return { error: copy.auth.errors.missingConfig as string };
-  }
-
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return { error: copy.auth.errors.unauthenticated as string };
-  }
-
-  return { supabase, user };
-}
+import { requireWorkshop } from "@/lib/workshop";
 
 function uniqueConstraintError(message: string | undefined) {
   const text = message?.toLowerCase() ?? "";
@@ -43,7 +26,7 @@ function uniqueConstraintError(message: string | undefined) {
 }
 
 export async function createVehicle(customerId: string, input: unknown) {
-  const auth = await requireUser();
+  const auth = await requireWorkshop();
   if ("error" in auth) {
     return { error: auth.error };
   }
@@ -59,7 +42,7 @@ export async function createVehicle(customerId: string, input: unknown) {
     .from("customers")
     .select("id, status")
     .eq("id", customerId)
-    .eq("user_id", auth.user.id)
+    .eq("workshop_id", auth.workshopId)
     .maybeSingle();
 
   if (customerError || !customer) {
@@ -74,7 +57,8 @@ export async function createVehicle(customerId: string, input: unknown) {
   const { data, error } = await auth.supabase
     .from("vehicles")
     .insert({
-      user_id: auth.user.id,
+      workshop_id: auth.workshopId,
+      created_by: auth.user.id,
       customer_id: customerId,
       ...columns,
       status: "active",
@@ -96,7 +80,7 @@ export async function createVehicle(customerId: string, input: unknown) {
 }
 
 export async function updateVehicle(id: string, input: unknown) {
-  const auth = await requireUser();
+  const auth = await requireWorkshop();
   if ("error" in auth) {
     return { error: auth.error };
   }
@@ -112,7 +96,7 @@ export async function updateVehicle(id: string, input: unknown) {
     .from("vehicles")
     .select("id, customer_id")
     .eq("id", id)
-    .eq("user_id", auth.user.id)
+    .eq("workshop_id", auth.workshopId)
     .maybeSingle();
 
   if (existingError || !existing) {
@@ -127,7 +111,7 @@ export async function updateVehicle(id: string, input: unknown) {
       updated_at: new Date().toISOString(),
     })
     .eq("id", id)
-    .eq("user_id", auth.user.id);
+    .eq("workshop_id", auth.workshopId);
 
   if (error) {
     return {
@@ -150,7 +134,7 @@ export async function upsertVehicleCover(
   vehicleId: string,
   formData: FormData,
 ) {
-  const auth = await requireUser();
+  const auth = await requireWorkshop();
   if ("error" in auth) {
     return { error: auth.error };
   }
@@ -159,14 +143,14 @@ export async function upsertVehicleCover(
     .from("vehicles")
     .select("id, customer_id, cover_image_path")
     .eq("id", vehicleId)
-    .eq("user_id", auth.user.id)
+    .eq("workshop_id", auth.workshopId)
     .maybeSingle();
 
   if (existingError || !existing) {
     return { error: copy.vehicles.errors.notFound };
   }
 
-  const path = vehicleCoverPath(auth.user.id, vehicleId);
+  const path = vehicleCoverPath(auth.workshopId, vehicleId);
   const remove = formData.get("remove") === "true";
   const file = formData.get("file");
 
@@ -179,7 +163,7 @@ export async function upsertVehicleCover(
         updated_at: new Date().toISOString(),
       })
       .eq("id", vehicleId)
-      .eq("user_id", auth.user.id);
+      .eq("workshop_id", auth.workshopId);
 
     if (error) {
       return { error: copy.photos.errors.upload };
@@ -215,7 +199,7 @@ export async function upsertVehicleCover(
       updated_at: new Date().toISOString(),
     })
     .eq("id", vehicleId)
-    .eq("user_id", auth.user.id);
+    .eq("workshop_id", auth.workshopId);
 
   if (error) {
     await auth.supabase.storage.from(WORKSHOP_MEDIA_BUCKET).remove([path]);
@@ -230,7 +214,7 @@ export async function upsertVehicleCover(
 }
 
 export async function archiveVehicle(id: string) {
-  const auth = await requireUser();
+  const auth = await requireWorkshop();
   if ("error" in auth) {
     return { error: auth.error };
   }
@@ -239,7 +223,7 @@ export async function archiveVehicle(id: string) {
     .from("vehicles")
     .select("id, customer_id")
     .eq("id", id)
-    .eq("user_id", auth.user.id)
+    .eq("workshop_id", auth.workshopId)
     .maybeSingle();
 
   if (existingError || !existing) {
@@ -254,7 +238,7 @@ export async function archiveVehicle(id: string) {
       updated_at: new Date().toISOString(),
     })
     .eq("id", id)
-    .eq("user_id", auth.user.id);
+    .eq("workshop_id", auth.workshopId);
 
   if (error) {
     return { error: copy.vehicles.errors.archive };
@@ -267,7 +251,7 @@ export async function archiveVehicle(id: string) {
 }
 
 export async function restoreVehicle(id: string) {
-  const auth = await requireUser();
+  const auth = await requireWorkshop();
   if ("error" in auth) {
     return { error: auth.error };
   }
@@ -276,7 +260,7 @@ export async function restoreVehicle(id: string) {
     .from("vehicles")
     .select("id, customer_id")
     .eq("id", id)
-    .eq("user_id", auth.user.id)
+    .eq("workshop_id", auth.workshopId)
     .maybeSingle();
 
   if (existingError || !existing) {
@@ -291,7 +275,7 @@ export async function restoreVehicle(id: string) {
       updated_at: new Date().toISOString(),
     })
     .eq("id", id)
-    .eq("user_id", auth.user.id);
+    .eq("workshop_id", auth.workshopId);
 
   if (error) {
     return { error: copy.vehicles.errors.restore };
