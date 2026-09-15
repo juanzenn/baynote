@@ -273,6 +273,10 @@ export const parts = pgTable(
     brand: text("brand"),
     quantity: numeric("quantity", { precision: 12, scale: 3 }).notNull(),
     unitCostCents: integer("unit_cost_cents").notNull(),
+    /** Per-line workshop markup in basis points; seeded from profile on create. */
+    markupBps: integer("markup_bps").notNull().default(0),
+    /** Flat delivery cost for the line in USD cents (not per unit). */
+    deliveryCostCents: integer("delivery_cost_cents").notNull().default(0),
     notes: text("notes"),
     sortOrder: integer("sort_order").notNull().default(0),
     ...timestamps,
@@ -283,6 +287,11 @@ export const parts = pgTable(
     check("parts_name_not_blank", sql`btrim(${table.name}) <> ''`),
     check("parts_quantity_positive", sql`${table.quantity} > 0`),
     check("parts_unit_cost_non_negative", sql`${table.unitCostCents} >= 0`),
+    check("parts_markup_non_negative", sql`${table.markupBps} >= 0`),
+    check(
+      "parts_delivery_cost_non_negative",
+      sql`${table.deliveryCostCents} >= 0`,
+    ),
     pgPolicy("parts_own", {
       as: "permissive",
       for: "all",

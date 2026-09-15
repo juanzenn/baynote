@@ -7,7 +7,6 @@ import {
 import { recordCostSummary } from "@/lib/calculations/summary";
 import { getSupabasePublicEnv } from "@/lib/env";
 import { centsToDollarString } from "@/lib/money";
-import { getWorkshopProfile } from "@/lib/profile";
 import { createClient } from "@/lib/supabase/server";
 
 export type DashboardRecentJob = {
@@ -85,8 +84,6 @@ export async function getDashboardOverview(
   }
 
   const { start: monthStart, end: monthEnd } = monthBoundsIso(todayIso);
-  const profile = await getWorkshopProfile();
-  const markupBps = profile?.partsMarkupBps ?? 0;
 
   const [
     { count: customerCount },
@@ -214,7 +211,9 @@ export async function getDashboardOverview(
     const [{ data: parts }, { data: labor }] = await Promise.all([
       supabase
         .from("parts")
-        .select("quantity, unit_cost_cents, maintenance_record_id")
+        .select(
+          "quantity, unit_cost_cents, markup_bps, delivery_cost_cents, maintenance_record_id",
+        )
         .eq("user_id", user.id)
         .in("maintenance_record_id", recentIds),
       supabase
@@ -226,7 +225,12 @@ export async function getDashboardOverview(
 
     const partsByRecord = new Map<
       string,
-      { quantity: string; unitCostCents: number }[]
+      {
+        quantity: string;
+        unitCostCents: number;
+        markupBps: number;
+        deliveryCostCents: number;
+      }[]
     >();
     for (const row of parts ?? []) {
       const id = row.maintenance_record_id as string;
@@ -234,6 +238,8 @@ export async function getDashboardOverview(
       list.push({
         quantity: String(row.quantity),
         unitCostCents: row.unit_cost_cents as number,
+        markupBps: row.markup_bps as number,
+        deliveryCostCents: row.delivery_cost_cents as number,
       });
       partsByRecord.set(id, list);
     }
@@ -258,7 +264,6 @@ export async function getDashboardOverview(
         recordCostSummary(
           partsByRecord.get(id) ?? [],
           laborByRecord.get(id) ?? [],
-          markupBps,
         ).total,
       );
     }

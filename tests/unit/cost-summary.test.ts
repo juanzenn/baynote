@@ -8,24 +8,30 @@ import {
 describe("recordCostSummary", () => {
   it("sums parts and labor", () => {
     const summary = recordCostSummary(
-      [{ quantity: "2", unitCostCents: 1000 }], // 2000 @ 0%
-      [{ durationMinutes: 60, hourlyRateCents: 5000 }], // 5000
-      0,
+      [{ quantity: "2", unitCostCents: 1000, markupBps: 0 }],
+      [{ durationMinutes: 60, hourlyRateCents: 5000 }],
     );
     expect(summary.partsSubtotal).toBe(2000);
     expect(summary.laborSubtotal).toBe(5000);
     expect(summary.total).toBe(7000);
   });
 
-  it("applies markup only to parts", () => {
+  it("uses per-line markup and delivery", () => {
     const summary = recordCostSummary(
-      [{ quantity: "1", unitCostCents: 1000 }],
+      [
+        { quantity: "1", unitCostCents: 1000, markupBps: 1000 },
+        {
+          quantity: "1",
+          unitCostCents: 1000,
+          markupBps: 0,
+          deliveryCostCents: 250,
+        },
+      ],
       [{ durationMinutes: 60, hourlyRateCents: 1000 }],
-      1000, // 10%
     );
-    expect(summary.partsSubtotal).toBe(1100);
+    expect(summary.partsSubtotal).toBe(2350);
     expect(summary.laborSubtotal).toBe(1000);
-    expect(summary.total).toBe(2100);
+    expect(summary.total).toBe(3350);
   });
 });
 

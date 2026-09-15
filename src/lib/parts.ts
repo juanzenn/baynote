@@ -13,6 +13,10 @@ export type PartRow = {
   /** Decimal string with up to 3 places, e.g. "1.5" */
   quantity: string;
   unitCostCents: number;
+  /** Per-line markup in basis points */
+  markupBps: number;
+  /** Flat delivery cost for the line in cents */
+  deliveryCostCents: number;
   notes: string | null;
   sortOrder: number;
 };
@@ -25,6 +29,8 @@ type PartDbRow = {
   brand: string | null;
   quantity: string | number;
   unit_cost_cents: number;
+  markup_bps: number;
+  delivery_cost_cents: number;
   notes: string | null;
   sort_order: number;
 };
@@ -47,13 +53,15 @@ function mapPart(row: PartDbRow): PartRow {
     brand: row.brand,
     quantity: normalizeQuantity(row.quantity),
     unitCostCents: row.unit_cost_cents,
+    markupBps: row.markup_bps,
+    deliveryCostCents: row.delivery_cost_cents,
     notes: row.notes,
     sortOrder: row.sort_order,
   };
 }
 
 const PART_SELECT =
-  "id, maintenance_record_id, name, part_number, brand, quantity, unit_cost_cents, notes, sort_order";
+  "id, maintenance_record_id, name, part_number, brand, quantity, unit_cost_cents, markup_bps, delivery_cost_cents, notes, sort_order";
 
 export async function listRecordParts(
   recordId: string,

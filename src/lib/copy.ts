@@ -304,7 +304,6 @@ export const copy = {
     brand: "Marca",
     quantity: "Cantidad",
     unitCost: "Costo unitario",
-    unitCostHint: "Antes del recargo del taller.",
     markup: "Recargo",
     markupHint: "Porcentaje de recargo de este ítem (por defecto el del taller).",
     delivery: "Costo de entrega",

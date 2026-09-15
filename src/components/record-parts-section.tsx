@@ -31,9 +31,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { createPart, deletePart, updatePart } from "@/lib/actions/parts";
 import { partLineCents } from "@/lib/calculations/parts";
 import { copy } from "@/lib/copy";
-import { centsToDollarString } from "@/lib/money";
+import { bpsToPercentString, centsToDollarString } from "@/lib/money";
 import type { PartRow } from "@/lib/parts";
 import {
+  deliveryCostCentsToDollars,
+  markupBpsToPercent,
   partFormSchema,
   unitCostCentsToDollars,
   type PartFormValues,
@@ -45,13 +47,15 @@ function formatUsd(cents: number): string {
   return `$${centsToDollarString(cents)}`;
 }
 
-function emptyValues(): PartFormValues {
+function emptyValues(defaultMarkupBps: number): PartFormValues {
   return {
     name: "",
     partNumber: "",
     brand: "",
     quantity: "1",
     unitCostDollars: "0.00",
+    markupPercent: markupBpsToPercent(defaultMarkupBps),
+    deliveryCostDollars: "0.00",
     notes: "",
   };
 }
@@ -63,6 +67,8 @@ function toFormValues(part: PartRow): PartFormValues {
     brand: part.brand ?? "",
     quantity: part.quantity,
     unitCostDollars: unitCostCentsToDollars(part.unitCostCents),
+    markupPercent: markupBpsToPercent(part.markupBps),
+    deliveryCostDollars: deliveryCostCentsToDollars(part.deliveryCostCents),
     notes: part.notes ?? "",
   };
 }
@@ -95,17 +101,19 @@ function Field({
 function PartForm({
   recordId,
   part,
+  defaultMarkupBps,
   onDone,
 }: {
   recordId: string;
   part?: PartRow;
+  defaultMarkupBps: number;
   onDone: () => void;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const form = useForm<PartFormValues>({
     resolver: zodResolver(partFormSchema),
-    defaultValues: part ? toFormValues(part) : emptyValues(),
+    defaultValues: part ? toFormValues(part) : emptyValues(defaultMarkupBps),
   });
 
   return (
@@ -126,9 +134,12 @@ function PartForm({
         });
       })}
     >
-      <p className="text-sm font-medium">
-        {part ? copy.parts.edit : copy.parts.add}
-      </p>
+      <div className="grid gap-1">
+        <p className="text-sm font-medium">
+          {part ? copy.parts.edit : copy.parts.add}
+        </p>
+        <p className="text-xs text-muted-foreground">{copy.parts.economics}</p>
+      </div>
       <Field
         id="part-name"
         label={copy.parts.name}
@@ -137,6 +148,7 @@ function PartForm({
         <Input
           id="part-name"
           className={inputClass}
+          disabled={pending}
           {...form.register("name")}
         />
       </Field>
@@ -149,6 +161,7 @@ function PartForm({
           <Input
             id="part-number"
             className={inputClass}
+            disabled={pending}
             {...form.register("partNumber")}
           />
         </Field>
@@ -160,6 +173,7 @@ function PartForm({
           <Input
             id="part-brand"
             className={inputClass}
+            disabled={pending}
             {...form.register("brand")}
           />
         </Field>
@@ -174,13 +188,13 @@ function PartForm({
             id="part-qty"
             className={`${inputClass} numeric`}
             inputMode="decimal"
+            disabled={pending}
             {...form.register("quantity")}
           />
         </Field>
         <Field
           id="part-cost"
           label={copy.parts.unitCost}
-          hint={copy.parts.unitCostHint}
           error={form.formState.errors.unitCostDollars?.message}
         >
           <div className="relative">
@@ -191,7 +205,48 @@ function PartForm({
               id="part-cost"
               className={`${inputClass} numeric pl-7`}
               inputMode="decimal"
+              disabled={pending}
               {...form.register("unitCostDollars")}
+            />
+          </div>
+        </Field>
+      </div>
+      <div className="grid gap-3 border border-border p-3 sm:grid-cols-2">
+        <Field
+          id="part-markup"
+          label={copy.parts.markup}
+          hint={copy.parts.markupHint}
+          error={form.formState.errors.markupPercent?.message}
+        >
+          <div className="relative">
+            <Input
+              id="part-markup"
+              className={`${inputClass} numeric pr-8`}
+              inputMode="decimal"
+              disabled={pending}
+              {...form.register("markupPercent")}
+            />
+            <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-muted-foreground">
+              %
+            </span>
+          </div>
+        </Field>
+        <Field
+          id="part-delivery"
+          label={copy.parts.delivery}
+          hint={copy.parts.deliveryHint}
+          error={form.formState.errors.deliveryCostDollars?.message}
+        >
+          <div className="relative">
+            <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted-foreground">
+              $
+            </span>
+            <Input
+              id="part-delivery"
+              className={`${inputClass} numeric pl-7`}
+              inputMode="decimal"
+              disabled={pending}
+              {...form.register("deliveryCostDollars")}
             />
           </div>
         </Field>
@@ -201,7 +256,12 @@ function PartForm({
         label={copy.parts.notes}
         error={form.formState.errors.notes?.message}
       >
-        <Textarea id="part-notes" rows={2} {...form.register("notes")} />
+        <Textarea
+          id="part-notes"
+          rows={2}
+          disabled={pending}
+          {...form.register("notes")}
+        />
       </Field>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" className="h-10" disabled={pending}>
@@ -271,11 +331,11 @@ function RemovePartButton({ partId }: { partId: string }) {
 export function RecordPartsSection({
   recordId,
   parts,
-  markupBps,
+  defaultMarkupBps,
 }: {
   recordId: string;
   parts: PartRow[];
-  markupBps: number;
+  defaultMarkupBps: number;
 }) {
   const [mode, setMode] = useState<"list" | "add" | string>("list");
 
@@ -298,6 +358,7 @@ export function RecordPartsSection({
         {mode === "add" ? (
           <PartForm
             recordId={recordId}
+            defaultMarkupBps={defaultMarkupBps}
             onDone={() => setMode("list")}
           />
         ) : null}
@@ -311,7 +372,8 @@ export function RecordPartsSection({
             const line = partLineCents(
               part.quantity,
               part.unitCostCents,
-              markupBps,
+              part.markupBps,
+              part.deliveryCostCents,
             );
             if (mode === part.id) {
               return (
@@ -319,6 +381,7 @@ export function RecordPartsSection({
                   <PartForm
                     recordId={recordId}
                     part={part}
+                    defaultMarkupBps={defaultMarkupBps}
                     onDone={() => setMode("list")}
                   />
                 </li>
@@ -350,6 +413,18 @@ export function RecordPartsSection({
                     {copy.parts.unitCost}:{" "}
                     <span className="numeric text-foreground">
                       {formatUsd(part.unitCostCents)}
+                    </span>
+                  </span>
+                  <span>
+                    {copy.parts.markup}:{" "}
+                    <span className="numeric text-foreground">
+                      {bpsToPercentString(part.markupBps)}%
+                    </span>
+                  </span>
+                  <span>
+                    {copy.parts.delivery}:{" "}
+                    <span className="numeric text-foreground">
+                      {formatUsd(part.deliveryCostCents)}
                     </span>
                   </span>
                   <span>

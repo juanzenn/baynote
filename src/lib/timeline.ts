@@ -10,7 +10,6 @@ import {
   type MaintenanceRecordRow,
 } from "@/lib/maintenance";
 import { centsToDollarString } from "@/lib/money";
-import { getWorkshopProfile } from "@/lib/profile";
 import { createClient } from "@/lib/supabase/server";
 
 export type TimelineItem = MaintenanceRecordRow & {
@@ -40,8 +39,6 @@ export async function listVehicleTimeline(
     return [];
   }
 
-  const profile = await getWorkshopProfile();
-  const markupBps = profile?.partsMarkupBps ?? 0;
   const ids = records.map((r) => r.id);
 
   const [{ data: photoRows }, { data: partRows }, { data: laborRows }] =
@@ -53,7 +50,9 @@ export async function listVehicleTimeline(
         .in("maintenance_record_id", ids),
       supabase
         .from("parts")
-        .select("quantity, unit_cost_cents, maintenance_record_id")
+        .select(
+          "quantity, unit_cost_cents, markup_bps, delivery_cost_cents, maintenance_record_id",
+        )
         .eq("user_id", user.id)
         .in("maintenance_record_id", ids),
       supabase
@@ -71,7 +70,12 @@ export async function listVehicleTimeline(
 
   const partsByRecord = new Map<
     string,
-    { quantity: string; unitCostCents: number }[]
+    {
+      quantity: string;
+      unitCostCents: number;
+      markupBps: number;
+      deliveryCostCents: number;
+    }[]
   >();
   for (const row of partRows ?? []) {
     const id = row.maintenance_record_id as string;
@@ -79,6 +83,8 @@ export async function listVehicleTimeline(
     list.push({
       quantity: String(row.quantity),
       unitCostCents: row.unit_cost_cents as number,
+      markupBps: row.markup_bps as number,
+      deliveryCostCents: row.delivery_cost_cents as number,
     });
     partsByRecord.set(id, list);
   }
@@ -101,7 +107,6 @@ export async function listVehicleTimeline(
     const summary = recordCostSummary(
       partsByRecord.get(record.id) ?? [],
       laborByRecord.get(record.id) ?? [],
-      markupBps,
     );
     return {
       ...record,

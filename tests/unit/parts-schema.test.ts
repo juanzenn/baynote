@@ -9,6 +9,8 @@ const base = {
   brand: "Mann",
   quantity: "2",
   unitCostDollars: "12.50",
+  markupPercent: "25",
+  deliveryCostDollars: "1.50",
   notes: "",
 };
 
@@ -21,6 +23,8 @@ describe("part form schema", () => {
     expect(columns.name).toBe("Filtro de aceite");
     expect(columns.quantity).toBe("2");
     expect(columns.unit_cost_cents).toBe(1250);
+    expect(columns.markup_bps).toBe(2500);
+    expect(columns.delivery_cost_cents).toBe(150);
     expect(columns.part_number).toBe("OF-123");
   });
 
@@ -45,11 +49,24 @@ describe("part form schema", () => {
     expect(result.success).toBe(false);
   });
 
-  it("accepts fractional quantity", () => {
-    const result = partFormSchema.safeParse({ ...base, quantity: "0.5" });
+  it("rejects negative delivery", () => {
+    const result = partFormSchema.safeParse({
+      ...base,
+      deliveryCostDollars: "-0.01",
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("accepts zero delivery and fractional quantity", () => {
+    const result = partFormSchema.safeParse({
+      ...base,
+      quantity: "0.5",
+      deliveryCostDollars: "0",
+    });
     expect(result.success).toBe(true);
     if (result.success) {
       expect(partToColumns(result.data).quantity).toBe("0.5");
+      expect(partToColumns(result.data).delivery_cost_cents).toBe(0);
     }
   });
 });
