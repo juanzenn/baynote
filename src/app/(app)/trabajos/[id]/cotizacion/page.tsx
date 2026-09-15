@@ -29,10 +29,14 @@ export async function generateMetadata({
 
 export default async function TrabajoQuotePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ print?: string }>;
 }) {
   const { id } = await params;
+  const { print } = await searchParams;
+  const autoPrint = print === "1";
   const record = await getMaintenanceRecord(id);
 
   if (!record) {
@@ -66,7 +70,7 @@ export default async function TrabajoQuotePage({
 
   return (
     <div className="page-frame quote-print-root">
-      <PrintQuoteActions recordId={record.id} />
+      <PrintQuoteActions recordId={record.id} autoPrint={autoPrint} />
 
       <article className="mx-auto grid w-full max-w-2xl gap-6">
         <header className="grid gap-2 border-b border-border pb-4">

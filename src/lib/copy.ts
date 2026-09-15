@@ -323,8 +323,11 @@ export const copy = {
     print: "Imprimir cotización PDF",
     documentTitle: "Cotización",
     printHint: "Usa Imprimir → Guardar como PDF en el teléfono o la computadora.",
+    printHintAuto:
+      "Se abre el diálogo de impresión. Elige Guardar como PDF si lo necesitas. Si no apareció, usa el botón.",
     backToJob: "Volver al trabajo",
   },
+
 
   labor: {
     section: "Mano de obra",
