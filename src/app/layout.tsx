@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import { Toaster } from "@/components/ui/sonner";
 import { copy } from "@/lib/copy";
+import { siteOrigin } from "@/lib/site-url";
 
 import "./globals.css";
 
@@ -26,11 +27,28 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: siteOrigin(),
   title: {
     default: copy.appName,
     template: `%s · ${copy.appName}`,
   },
-  description: copy.tagline,
+  description: copy.seoDescription,
+  applicationName: copy.appName,
+  openGraph: {
+    type: "website",
+    locale: "es_VE",
+    siteName: copy.appName,
+    title: copy.appName,
+    description: copy.seoDescription,
+  },
+  twitter: {
+    card: "summary",
+    title: copy.appName,
+    description: copy.seoDescription,
+  },
+  appleWebApp: {
+    title: copy.appName,
+  },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

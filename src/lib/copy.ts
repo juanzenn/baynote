@@ -1,6 +1,9 @@
 export const copy = {
   appName: "Baynote",
   tagline: "Libreta de mantenimiento para tu taller",
+  /** Root SEO / social description (Spanish, workshop-notebook positioning). */
+  seoDescription:
+    "Libreta digital de mantenimiento para mecánicos independientes: clientes, vehículos, trabajos y cotizaciones en un solo lugar.",
 
   nav: {
     home: "Inicio",
