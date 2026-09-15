@@ -16,6 +16,16 @@ export type LaborLineInput = {
 };
 
 export type RecordCostSummary = {
+  /** Sum of qty × unit cost before workshop markup (no delivery). */
+  partsBase: number;
+  /** Workshop upcharge / recargo (marked-up parts − base). */
+  partsMarkup: number;
+  /** Sum of per-line delivery costs. */
+  partsDelivery: number;
+  /**
+   * Customer-facing parts total: base + markup + delivery.
+   * Kept for callers that only need one parts figure.
+   */
   partsSubtotal: number;
   laborSubtotal: number;
   total: number;
@@ -30,23 +40,34 @@ export function recordCostSummary(
   parts: PartLineInput[],
   labor: LaborLineInput[],
 ): RecordCostSummary {
-  const partsSubtotal = parts.reduce(
-    (sum, line) =>
-      sum +
-      partLineCents(
-        line.quantity,
-        line.unitCostCents,
-        line.markupBps,
-        line.deliveryCostCents ?? 0,
-      ),
-    0,
-  );
+  let partsBase = 0;
+  let partsMarkedUp = 0;
+  let partsDelivery = 0;
+
+  for (const line of parts) {
+    const delivery = line.deliveryCostCents ?? 0;
+    const base = partLineCents(line.quantity, line.unitCostCents, 0);
+    const markedUp = partLineCents(
+      line.quantity,
+      line.unitCostCents,
+      line.markupBps,
+    );
+    partsBase += base;
+    partsMarkedUp += markedUp;
+    partsDelivery += delivery;
+  }
+
+  const partsMarkup = partsMarkedUp - partsBase;
+  const partsSubtotal = partsMarkedUp + partsDelivery;
   const laborSubtotal = labor.reduce(
     (sum, line) =>
       sum + laborLineCents(line.durationMinutes, line.hourlyRateCents),
     0,
   );
   return {
+    partsBase,
+    partsMarkup,
+    partsDelivery,
     partsSubtotal,
     laborSubtotal,
     total: partsSubtotal + laborSubtotal,
