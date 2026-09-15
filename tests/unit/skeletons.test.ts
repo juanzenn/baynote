@@ -9,6 +9,7 @@ import {
   CustomerVehicleFormPageSkeleton,
   DashboardInicioPageSkeleton,
   PageSkeleton,
+  SettingsAjustesPageSkeleton,
   SkeletonBusy,
   SkeletonDetailSection,
   SkeletonFormField,
@@ -173,6 +174,22 @@ describe("dashboard (Inicio) skeletons", () => {
     expect(html).toContain("min-h-28");
     expect(html).toContain("divide-y");
     expect(html).toContain("tick-frame");
+    expect(html).toContain('data-slot="skeleton"');
+  });
+});
+
+describe("settings (Ajustes) skeletons", () => {
+  it("approximates workshop, password, and account form sections", () => {
+    const html = renderToStaticMarkup(
+      createElement(SettingsAjustesPageSkeleton),
+    );
+    expect(html).toContain('role="status"');
+    expect(html).toContain(`aria-label="${copy.common.loading}"`);
+    expect(html).toContain("max-w-3xl");
+    expect(html).toContain("bg-foreground");
+    expect(html).toContain("sm:grid-cols-2");
+    expect(html).toContain("bg-field");
+    expect(html).toContain("sm:col-span-2");
     expect(html).toContain('data-slot="skeleton"');
   });
 });

@@ -766,3 +766,74 @@ export function DashboardInicioPageSkeleton({
     </SkeletonPageFrame>
   );
 }
+
+/**
+ * Numbered settings band matching {@link SettingsForms} Section chrome:
+ * dark index header + bordered body with form-field placeholders.
+ */
+export function SkeletonSettingsSection({
+  fields = 3,
+  twoColumn = true,
+  className,
+}: {
+  fields?: number;
+  twoColumn?: boolean;
+  className?: string;
+}) {
+  return (
+    <section className={cn("border border-border", className)}>
+      <div className="flex items-baseline gap-3 bg-foreground px-4 py-3">
+        <Skeleton className="h-8 w-10 bg-background/25" />
+        <div className="grid gap-1">
+          <Skeleton className="h-4 w-32 bg-background/25" />
+          <Skeleton className="h-3 w-40 bg-background/20" />
+        </div>
+      </div>
+      <div className="grid gap-4 p-4 sm:grid-cols-2">
+        {Array.from({ length: fields }).map((_, index) => (
+          <SkeletonFormField
+            key={index}
+            className={
+              twoColumn && index === 0 && fields >= 3 ? "sm:col-span-2" : undefined
+            }
+          />
+        ))}
+        <Skeleton className="h-9 w-32 sm:col-span-2" />
+      </div>
+    </section>
+  );
+}
+
+/**
+ * `/ajustes`: title band + workshop / password / account form sections.
+ */
+export function SettingsAjustesPageSkeleton({
+  label = copy.common.loading,
+  className,
+}: {
+  label?: string;
+  className?: string;
+}) {
+  return (
+    <SkeletonBusy
+      className={cn("mx-auto grid w-full max-w-3xl gap-5", className)}
+      label={label}
+    >
+      <div className="grid gap-2 border-b border-border pb-4">
+        <SkeletonTitle wide className="h-8 md:h-9" />
+        <Skeleton className="h-3 w-48" />
+      </div>
+      <SkeletonSettingsSection fields={3} />
+      <SkeletonSettingsSection fields={3} />
+      <section className="border border-border">
+        <div className="flex items-baseline gap-3 bg-foreground px-4 py-3">
+          <Skeleton className="h-8 w-10 bg-background/25" />
+          <Skeleton className="h-4 w-28 bg-background/25" />
+        </div>
+        <div className="p-4">
+          <Skeleton className="h-9 w-28 border border-border" />
+        </div>
+      </section>
+    </SkeletonBusy>
+  );
+}
