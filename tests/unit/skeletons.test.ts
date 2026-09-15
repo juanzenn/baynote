@@ -16,6 +16,7 @@ import {
   SkeletonListRows,
   SkeletonStatStrip,
   SkeletonTitle,
+  JobsListPageSkeleton,
   MaintenanceFormPageSkeleton,
   VehicleDetailPageSkeleton,
   VehicleFormPageSkeleton,
@@ -140,6 +141,16 @@ describe("vehicles module skeletons", () => {
 });
 
 describe("maintenance / work module skeletons", () => {
+  it("jobs list skeleton approximates title, CTA, header, and rows", () => {
+    const html = renderToStaticMarkup(createElement(JobsListPageSkeleton));
+    expect(html).toContain('role="status"');
+    expect(html).toContain(`aria-label="${copy.common.loading}"`);
+    expect(html).toContain("page-frame");
+    expect(html).toContain("border-y");
+    expect(html).toContain("border-b");
+    expect(html).toContain('data-slot="skeleton"');
+  });
+
   it("form skeleton uses narrow form chrome and field blocks", () => {
     const html = renderToStaticMarkup(
       createElement(MaintenanceFormPageSkeleton),

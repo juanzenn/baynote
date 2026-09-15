@@ -608,6 +608,42 @@ export function SkeletonPhotosSection({
   );
 }
 
+/**
+ * `/trabajos` list: title band + CTA, table-header chrome, row placeholders.
+ * (No filter toolbar — the loaded list has none.)
+ */
+export function JobsListPageSkeleton({
+  label = copy.common.loading,
+  className,
+}: {
+  label?: string;
+  className?: string;
+}) {
+  return (
+    <SkeletonPageFrame className={className} label={label}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="grid gap-1">
+          <SkeletonSectionLabel />
+          <SkeletonTitle wide />
+        </div>
+        <SkeletonAction />
+      </div>
+
+      <div className="grid gap-0">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-y border-border px-1 py-3">
+          <Skeleton className="h-3 w-28" />
+          <Skeleton className="h-3 w-20" />
+          <Skeleton className="hidden h-3 w-20 sm:block" />
+          <Skeleton className="hidden h-3 w-28 md:block" />
+          <Skeleton className="hidden h-3 w-24 lg:block" />
+        </div>
+        <SkeletonListRows rows={6} columns={5} />
+        <Skeleton className="mt-2 h-3 w-28" />
+      </div>
+    </SkeletonPageFrame>
+  );
+}
+
 /** `/agregar-trabajo` and `/trabajos/[id]/editar`. */
 export function MaintenanceFormPageSkeleton({
   label = copy.common.loading,
