@@ -25,7 +25,7 @@ import { getMaintenanceRecord } from "@/lib/maintenance";
 import { listRecordParts } from "@/lib/parts";
 import { listRecordPhotos } from "@/lib/photos";
 import { getWorkshopProfile } from "@/lib/profile";
-import { routes } from "@/lib/routes";
+import { routes, workFromListParam } from "@/lib/routes";
 import { formatDateDisplay } from "@/lib/validations/maintenance";
 
 export const dynamic = "force-dynamic";
@@ -44,10 +44,14 @@ export async function generateMetadata({
 
 export default async function TrabajoDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ from?: string }>;
 }) {
   const { id } = await params;
+  const { from } = await searchParams;
+  const fromList = from === workFromListParam;
   const record = await getMaintenanceRecord(id);
 
   if (!record) {
@@ -75,15 +79,19 @@ export default async function TrabajoDetailPage({
     })),
     markupBps,
   );
+  const backHref = fromList
+    ? routes.works
+    : routes.vehicle(record.vehicleId);
+  const backLabel = fromList
+    ? copy.maintenance.backToList
+    : copy.maintenance.backToVehicle;
+  const editOpts = fromList ? ({ from: "list" } as const) : undefined;
 
   return (
     <div className="page-frame">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
         <div className="grid gap-2">
-          <BackLink
-            href={routes.vehicle(record.vehicleId)}
-            label={copy.maintenance.backToVehicle}
-          />
+          <BackLink href={backHref} label={backLabel} />
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="font-display text-3xl tracking-[0.04em]">{record.title}</h1>
             <Badge
@@ -105,7 +113,9 @@ export default async function TrabajoDetailPage({
             status={record.status}
           />
           <Button asChild variant="outline">
-            <Link href={routes.workEdit(record.id)}>{copy.common.edit}</Link>
+            <Link href={routes.workEdit(record.id, editOpts)}>
+              {copy.common.edit}
+            </Link>
           </Button>
         </div>
       </div>

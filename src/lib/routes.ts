@@ -14,10 +14,19 @@ export const routes = {
   vehicleEdit: (id: string) => `/vehiculos/${id}/editar` as const,
   works: "/trabajos",
   addWork: "/agregar-trabajo",
-  work: (id: string) => `/trabajos/${id}` as const,
-  workEdit: (id: string) => `/trabajos/${id}/editar` as const,
+  work: (id: string, opts?: { from?: "list" }) =>
+    opts?.from === "list"
+      ? (`/trabajos/${id}?from=list` as const)
+      : (`/trabajos/${id}` as const),
+  workEdit: (id: string, opts?: { from?: "list" }) =>
+    opts?.from === "list"
+      ? (`/trabajos/${id}/editar?from=list` as const)
+      : (`/trabajos/${id}/editar` as const),
   settings: "/ajustes",
 } as const;
+
+/** Query value used when navigating list → job detail (back-to-list affordance). */
+export const workFromListParam = "list" as const;
 
 export const authRoutes = [routes.signIn, routes.signUp] as const;
 

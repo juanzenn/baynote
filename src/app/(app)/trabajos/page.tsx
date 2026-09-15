@@ -80,7 +80,7 @@ export default async function TrabajosPage() {
                       <TableCell>
                         <div className="grid gap-0.5">
                           <Link
-                            href={routes.work(job.id)}
+                            href={routes.work(job.id, { from: "list" })}
                             className="font-bold underline-offset-4 hover:underline"
                           >
                             {job.title}
