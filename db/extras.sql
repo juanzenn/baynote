@@ -1,6 +1,8 @@
 -- Supabase extras that drizzle-kit push cannot manage (functions, auth triggers,
 -- grants, storage). Idempotent — safe to re-run after every `npm run db:push`.
 
+create extension if not exists pgcrypto with schema extensions;
+
 -- updated_at touch
 create or replace function public.set_updated_at()
 returns trigger
@@ -196,11 +198,80 @@ $$;
 
 -- Seed profile (+ workshop/owner for non-invite signup) from auth metadata.
 -- Keys must stay in sync with signupProfileMetadataKeys in db/schema.ts.
+create or replace function public.hash_invite_token(p_token text)
+returns text
+language plpgsql
+immutable
+set search_path = public, extensions
+as $$
+begin
+  if p_token is null or btrim(p_token) = '' then
+    return null;
+  end if;
+  -- Match Node: createHash('sha256').update(token.trim(), 'utf8').digest('hex')
+  return encode(digest(convert_to(btrim(p_token), 'UTF8'), 'sha256'), 'hex');
+end;
+$$;
+
+create or replace function public.accept_workshop_invite_for_user(
+  p_token text,
+  p_user_id uuid
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  token_hash text;
+  invite_row public.workshop_invites%rowtype;
+begin
+  if p_user_id is null then
+    raise exception 'not_authenticated';
+  end if;
+
+  if p_token is null or btrim(p_token) = '' then
+    raise exception 'invalid_invite';
+  end if;
+
+  token_hash := public.hash_invite_token(p_token);
+
+  select * into invite_row
+  from public.workshop_invites wi
+  where wi.token_hash = token_hash
+  for update;
+
+  if not found then
+    raise exception 'invalid_invite';
+  end if;
+
+  if invite_row.revoked_at is not null then
+    raise exception 'invite_revoked';
+  end if;
+
+  if invite_row.expires_at <= now() then
+    raise exception 'invite_expired';
+  end if;
+
+  if exists (
+    select 1 from public.workshop_members wm where wm.user_id = p_user_id
+  ) then
+    -- Idempotent: already in a shop (possibly this one via a prior attempt).
+    raise exception 'already_membered';
+  end if;
+
+  insert into public.workshop_members (workshop_id, user_id, role)
+  values (invite_row.workshop_id, p_user_id, 'member');
+
+  return invite_row.workshop_id;
+end;
+$$;
+
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, extensions
 as $$
 declare
   meta jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb);
@@ -239,8 +310,15 @@ begin
   values (new.id, display_name, new.email)
   on conflict (id) do nothing;
 
-  -- Invite signup: membership is created by accept_workshop_invite after auth.
+  -- Invite signup: attach membership here (auth.uid() is null in this trigger).
   if invite_token is not null then
+    begin
+      perform public.accept_workshop_invite_for_user(invite_token, new.id);
+    exception
+      when others then
+        -- Leave profile without membership; client accept / sign-in can retry.
+        raise warning 'invite accept on signup failed for %: %', new.id, sqlerrm;
+    end;
     return new;
   end if;
 
@@ -271,53 +349,15 @@ create or replace function public.accept_workshop_invite(p_token text)
 returns uuid
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, extensions
 as $$
-declare
-  token_hash text;
-  invite_row public.workshop_invites%rowtype;
-  uid uuid := auth.uid();
 begin
-  if uid is null then
-    raise exception 'not_authenticated';
-  end if;
-
-  if p_token is null or btrim(p_token) = '' then
-    raise exception 'invalid_invite';
-  end if;
-
-  token_hash := encode(digest(convert_to(btrim(p_token), 'UTF8'), 'sha256'), 'hex');
-
-  select * into invite_row
-  from public.workshop_invites wi
-  where wi.token_hash = token_hash
-  for update;
-
-  if not found then
-    raise exception 'invalid_invite';
-  end if;
-
-  if invite_row.revoked_at is not null then
-    raise exception 'invite_revoked';
-  end if;
-
-  if invite_row.expires_at <= now() then
-    raise exception 'invite_expired';
-  end if;
-
-  if exists (
-    select 1 from public.workshop_members wm where wm.user_id = uid
-  ) then
-    raise exception 'already_membered';
-  end if;
-
-  insert into public.workshop_members (workshop_id, user_id, role)
-  values (invite_row.workshop_id, uid, 'member');
-
-  return invite_row.workshop_id;
+  return public.accept_workshop_invite_for_user(p_token, auth.uid());
 end;
 $$;
 
+revoke all on function public.hash_invite_token(text) from public;
+revoke all on function public.accept_workshop_invite_for_user(text, uuid) from public;
 revoke all on function public.accept_workshop_invite(text) from public;
 grant execute on function public.accept_workshop_invite(text) to authenticated;
 

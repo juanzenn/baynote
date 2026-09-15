@@ -42,15 +42,38 @@ function mapInviteRpcError(message: string) {
   return copy.auth.errors.generic;
 }
 
-async function acceptInviteRpc(token: string) {
+async function acceptInviteRpc(
+  token: string,
+  opts?: { allowAlreadyMember?: boolean },
+) {
   const supabase = await createClient();
   const { error } = await supabase.rpc("accept_workshop_invite", {
     p_token: token,
   });
   if (error) {
+    if (
+      opts?.allowAlreadyMember &&
+      error.message.includes("already_membered")
+    ) {
+      return null;
+    }
     return mapInviteRpcError(error.message);
   }
   return null;
+}
+
+/** If signup stored invite_token in metadata but accept never ran, finish join. */
+async function acceptPendingInviteFromMetadata() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const pending = user?.user_metadata?.invite_token;
+  if (typeof pending !== "string" || !pending.trim()) {
+    return;
+  }
+
+  await acceptInviteRpc(pending, { allowAlreadyMember: true });
 }
 
 async function writeSoloSignup(
@@ -122,6 +145,8 @@ export async function signIn(input: unknown) {
   if (error) {
     return { error: mapAuthError(error.message) };
   }
+
+  await acceptPendingInviteFromMetadata();
 
   revalidatePath("/", "layout");
   redirect(routes.home);
@@ -206,6 +231,7 @@ export async function signUpWithInvite(input: unknown) {
   }
 
   if (!data.session || !data.user) {
+    // Trigger should have attached membership using invite_token metadata.
     return { info: copy.auth.checkEmail };
   }
 
@@ -222,7 +248,10 @@ export async function signUpWithInvite(input: unknown) {
     return { error: copy.auth.errors.profileSave };
   }
 
-  const inviteError = await acceptInviteRpc(parsed.data.inviteToken);
+  // Trigger may have already joined; allow already_membered.
+  const inviteError = await acceptInviteRpc(parsed.data.inviteToken, {
+    allowAlreadyMember: true,
+  });
   if (inviteError) {
     return { error: inviteError };
   }

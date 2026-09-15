@@ -1,0 +1,16 @@
+-- One-shot: attach an orphan invite signup to a workshop by email + raw invite token.
+-- Run in Supabase SQL as postgres. Replace the two literals.
+--
+-- select public.accept_workshop_invite_for_user(
+--   '<raw-token-from-invite-url>',
+--   (select id from auth.users where email = 'second-user@example.com')
+-- );
+
+-- Or, if you know workshop id and user id and don't have the token:
+-- insert into public.workshop_members (workshop_id, user_id, role)
+-- values (
+--   'b6089faf-75fb-44e3-8855-6bcb4631028c',
+--   (select id from auth.users where email = 'second-user@example.com'),
+--   'member'
+-- )
+-- on conflict (user_id) do nothing;
