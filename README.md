@@ -80,6 +80,7 @@ Schema changes: edit [`db/schema.ts`](./db/schema.ts), then run `npm run db:push
 
 ```text
 /{user_id}/vehicles/{vehicle_id}/cover
+/{user_id}/vehicles/{vehicle_id}/condition/
 /{user_id}/vehicles/{vehicle_id}/records/{record_id}/{before|during|after|general}/
 ```
 

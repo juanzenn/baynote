@@ -6,6 +6,18 @@ export function vehicleCoverPath(userId: string, vehicleId: string) {
   return `${userId}/vehicles/${vehicleId}/cover`;
 }
 
+export function vehicleConditionPhotoPrefix(userId: string, vehicleId: string) {
+  return `${userId}/vehicles/${vehicleId}/condition/`;
+}
+
+export function vehicleConditionPhotoPath(
+  userId: string,
+  vehicleId: string,
+  fileName: string,
+) {
+  return `${vehicleConditionPhotoPrefix(userId, vehicleId)}${fileName}`;
+}
+
 export function recordPhotoPrefix(
   userId: string,
   vehicleId: string,
@@ -26,3 +38,4 @@ export function recordPhotoPath(
 }
 
 export const MAX_PHOTOS_PER_RECORD = 20;
+export const MAX_CONDITION_PHOTOS_PER_VEHICLE = 20;

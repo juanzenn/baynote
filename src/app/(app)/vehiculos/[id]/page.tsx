@@ -5,6 +5,8 @@ import type { ReactNode } from "react";
 import { BackLink } from "@/components/back-link";
 import { StatStrip } from "@/components/stat-strip";
 import { VehicleArchiveActions } from "@/components/vehicle-archive-actions";
+import { VehicleConditionGallery } from "@/components/vehicle-condition-gallery";
+import { VehicleConditionUploader } from "@/components/vehicle-condition-uploader";
 import {
   LastServiceCard,
   VehicleTimeline,
@@ -14,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
+  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -31,6 +34,7 @@ import {
   listVehicleTimeline,
 } from "@/lib/timeline";
 import { formatDateDisplay } from "@/lib/validations/maintenance";
+import { listVehicleConditionPhotos } from "@/lib/vehicle-photos";
 import { getVehicle, vehicleLabel } from "@/lib/vehicles";
 
 export const dynamic = "force-dynamic";
@@ -61,11 +65,13 @@ export default async function VehiculoDetailPage({
 
   const identity = `${vehicle.year} ${vehicle.make} ${vehicle.model}`;
   const addWorkHref = `${routes.addWork}?vehiculo=${vehicle.id}`;
-  const [coverUrl, totalCostCents, timeline] = await Promise.all([
-    getSignedMediaUrl(vehicle.coverImagePath),
-    getVehicleCompletedSpendCents(vehicle.id),
-    listVehicleTimeline(vehicle.id),
-  ]);
+  const [coverUrl, totalCostCents, timeline, conditionPhotos] =
+    await Promise.all([
+      getSignedMediaUrl(vehicle.coverImagePath),
+      getVehicleCompletedSpendCents(vehicle.id),
+      listVehicleTimeline(vehicle.id),
+      listVehicleConditionPhotos(vehicle.id),
+    ]);
   const lastService = latestCompletedService(timeline);
   const todayIso = new Date().toISOString().slice(0, 10);
   const upcoming = resolveUpcomingService({
@@ -73,6 +79,7 @@ export default async function VehiculoDetailPage({
     currentKm: vehicle.currentKm,
     source: pickUpcomingSource(timeline),
   });
+  const canEditPhotos = vehicle.status === "active";
 
   return (
     <div className="page-frame">
@@ -141,6 +148,30 @@ export default async function VehiculoDetailPage({
           />
         </Card>
       ) : null}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{copy.vehicles.conditionPhotos.section}</CardTitle>
+          <CardDescription>
+            {copy.vehicles.conditionPhotos.hint}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-6">
+          <p className="text-sm text-muted-foreground">
+            {copy.vehicles.conditionPhotos.count(conditionPhotos.length)}
+          </p>
+          <VehicleConditionGallery
+            photos={conditionPhotos}
+            editable={canEditPhotos}
+          />
+          {canEditPhotos ? (
+            <VehicleConditionUploader
+              vehicleId={vehicle.id}
+              currentCount={conditionPhotos.length}
+            />
+          ) : null}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

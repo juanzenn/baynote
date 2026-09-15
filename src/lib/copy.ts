@@ -182,6 +182,36 @@ export const copy = {
     addWork: "Agregar trabajo",
     coverPhoto: "Foto de portada",
     coverPhotoHint: "Opcional. Sirve para reconocer el vehículo.",
+    conditionPhotos: {
+      section: "Fotos de condición",
+      hint: "Documenta daños, desgaste o el estado de ingreso del vehículo.",
+      add: "Agregar fotos de condición",
+      caption: "Leyenda (opcional)",
+      captionPlaceholder: "Ej. Rayón en la puerta derecha",
+      confirm: "Subir fotos",
+      remove: "Quitar foto",
+      empty: "Todavía no hay fotos de condición.",
+      maxReached: "Este vehículo ya tiene el máximo de 20 fotos de condición.",
+      count: (n: number) => (n === 1 ? "1 foto" : `${n} fotos`),
+      uploadPartial: (ok: number, total: number) =>
+        `Se subieron ${ok} de ${total} fotos. Revisa las que fallaron.`,
+      uploadSuccess: (n: number) =>
+        n === 1 ? "Foto de condición subida." : `${n} fotos de condición subidas.`,
+      openLarger: "Ver foto grande",
+      removeConfirmTitle: "¿Quitar esta foto de condición?",
+      removeConfirmBody:
+        "Se eliminará del vehículo y del almacenamiento. La foto de portada no cambia.",
+      removeConfirmAction: "Quitar",
+      removed: "Foto de condición eliminada.",
+      errors: {
+        notImage:
+          "Ese archivo no es una imagen válida. Usa JPEG, PNG, WebP, HEIC o HEIF.",
+        upload: "No se pudo subir la foto de condición. Inténtalo de nuevo.",
+        maxPhotos:
+          "No se pueden agregar más de 20 fotos de condición por vehículo.",
+        remove: "No se pudo quitar la foto de condición.",
+      },
+    },
     lastService: "Último servicio",
     upcomingService: "Próximo servicio",
     upcomingDue: "Próximo a vencer",

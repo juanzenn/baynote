@@ -23,7 +23,8 @@ begin
     'maintenance_records',
     'parts',
     'labor_entries',
-    'photos'
+    'photos',
+    'vehicle_photos'
   ]
   loop
     execute format('drop trigger if exists set_updated_at on public.%I', t);
@@ -106,7 +107,8 @@ grant select, insert, update, delete on
   public.maintenance_records,
   public.parts,
   public.labor_entries,
-  public.photos
+  public.photos,
+  public.vehicle_photos
   to authenticated;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
