@@ -1,8 +1,8 @@
 import Link from "next/link";
 
+import { DashboardQuickActions } from "@/components/dashboard-quick-actions";
 import { EmptyState } from "@/components/empty-state";
 import { StatStrip } from "@/components/stat-strip";
-import { Button } from "@/components/ui/button";
 import { copy } from "@/lib/copy";
 import type { DashboardOverview } from "@/lib/dashboard";
 import { routes } from "@/lib/routes";
@@ -18,19 +18,11 @@ export function DashboardOverviewView({ data }: { data: DashboardOverview }) {
 
   return (
     <div className="page-frame">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-2xl uppercase tracking-[0.06em] md:text-3xl">
-          {copy.dashboard.title}
-        </h1>
-        <div className="flex flex-wrap gap-2">
-          <Button asChild variant="outline">
-            <Link href={routes.customerNew}>{copy.dashboard.addCustomer}</Link>
-          </Button>
-          <Button asChild>
-            <Link href={routes.addWork}>{copy.dashboard.addWork}</Link>
-          </Button>
-        </div>
-      </div>
+      <h1 className="font-display text-2xl uppercase tracking-[0.06em] md:text-3xl">
+        {copy.dashboard.title}
+      </h1>
+
+      <DashboardQuickActions />
 
       <StatStrip items={stats} />
 

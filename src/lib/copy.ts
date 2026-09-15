@@ -381,7 +381,10 @@ export const copy = {
     recentEmpty: "Todavía no hay trabajos completados.",
     recentEmptyHint:
       "Cuando completes un trabajo, aparecerá aquí con el total.",
+    quickActions: "Acciones rápidas",
     addCustomer: "Agregar cliente",
+    addVehicle: "Agregar vehículo",
+    addVehicleHint: "Elige un cliente primero",
     addWork: "Agregar trabajo",
   },
 
