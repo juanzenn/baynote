@@ -24,6 +24,7 @@ export const copy = {
     hasAccount: "¿Ya tienes cuenta?",
     submitSignIn: "Entrar",
     submitSignUp: "Crear mi cuenta",
+    workshopSection: "Tu taller",
     checkEmail:
       "Revisa tu correo para confirmar la cuenta. Después puedes iniciar sesión.",
     errors: {
@@ -38,9 +39,12 @@ export const copy = {
       unauthenticated: "Tienes que iniciar sesión.",
       missingConfig:
         "Baynote no está conectado a Supabase. Revisa las variables de entorno.",
+      profileSave:
+        "La cuenta se creó, pero no se pudo guardar el taller. Completa los datos en Ajustes.",
       generic: "No se pudo completar. Inténtalo de nuevo.",
     },
   },
+
 
   settings: {
     title: "Ajustes",

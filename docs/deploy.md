@@ -9,7 +9,7 @@ Baynote is a Next.js App Router app. Host on Vercel; keep Auth, Postgres, and St
 3. Build command: `npm run build` (default). Output: Next defaults.
 4. Deploy once env vars are set (next section). Production branch: `main`.
 
-You do not need `DATABASE_URL` or `SUPABASE_SERVICE_ROLE_KEY` on Vercel for the running app — those are for local migrations/seed/admin only. The production app uses the anon key + user JWT + RLS.
+You do not need `DATABASE_URL` or `SUPABASE_SERVICE_ROLE_KEY` on Vercel for the running app — those are for local schema push / seed / admin only. The production app uses the anon key + user JWT + RLS.
 
 ## 2. Environment variables (Production + Preview)
 
@@ -20,7 +20,7 @@ In Vercel → Project → **Settings → Environment Variables**, set:
 | `NEXT_PUBLIC_SUPABASE_URL` | **Yes** | Same as local |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | **Yes** | `anon` `public` key |
 | `SUPABASE_SERVICE_ROLE_KEY` | No | Omit unless you add admin scripts in CI |
-| `DATABASE_URL` | No | Migrations run from a machine with this set, not from the Vercel runtime |
+| `DATABASE_URL` | No | Schema push runs from a machine with this set, not from the Vercel runtime |
 
 Redeploy after changing env vars.
 
@@ -42,7 +42,7 @@ Bucket `workshop-media` is **private**. The app displays covers and job photos w
 
 After deploy:
 
-1. Confirm `npm run db:migrate` has been run against the production Supabase project (tables, RLS, auth triggers, and the private `workshop-media` bucket live in `db/migrations/`).
+1. Confirm `npm run db:push` has been run against the production Supabase project (tables + RLS from `db/schema.ts`; auth triggers, grants, and the private `workshop-media` bucket from `db/extras.sql`).
 2. Supabase → **Storage → Configuration / CORS**: allow your Vercel origins (`https://baynote.vercel.app`, preview `https://*-*.vercel.app`, and `http://localhost:3000`) for browser uploads from the client image pipeline.
 3. Smoke-test: upload a vehicle cover and open it on the vehicle detail page. Broken CORS or missing policies show as upload/display errors, not silent saves.
 

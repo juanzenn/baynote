@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { copy } from "@/lib/copy";
+import { workshopSettingsSchema } from "@/lib/validations/settings";
 
 const emailField = z
   .string()
@@ -13,13 +14,22 @@ const passwordField = z
   .min(1, copy.auth.errors.required)
   .min(8, copy.auth.errors.minPassword);
 
+/** Workshop fields at signup: same shape as Ajustes, but nombre del taller is required. */
+const signupWorkshopFields = workshopSettingsSchema.extend({
+  workshopName: z
+    .string()
+    .trim()
+    .min(1, copy.auth.errors.required)
+    .max(120, copy.settings.errors.workshopName),
+});
+
 export const signInSchema = z.object({
   email: emailField,
   password: z.string().min(1, copy.auth.errors.required),
 });
 
-export const signUpSchema = z
-  .object({
+export const signUpSchema = signupWorkshopFields
+  .extend({
     email: emailField,
     password: passwordField,
     confirmPassword: z.string().min(1, copy.auth.errors.required),

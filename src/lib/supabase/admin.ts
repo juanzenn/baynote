@@ -7,7 +7,7 @@ import { requireSupabasePublicEnv } from "@/lib/env";
 /**
  * Service-role client. Bypasses RLS.
  * Never import this from user-facing CRUD, server actions, or pages.
- * Reserved for migrations and admin tasks.
+ * Reserved for seed and admin tasks.
  */
 export function createAdminClient() {
   const { url } = requireSupabasePublicEnv();

@@ -3,16 +3,50 @@ import {
   boolean,
   check,
   date,
+  foreignKey,
   index,
   integer,
   numeric,
   pgEnum,
+  pgPolicy,
   pgTable,
   text,
   timestamp,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import {
+  authUid,
+  authUsers,
+  authenticatedRole,
+} from "drizzle-orm/supabase";
+
+/**
+ * Keys written to auth.users.raw_user_meta_data on sign-up.
+ * public.handle_new_user in db/extras.sql reads these to seed profiles when
+ * there is no session yet (email confirmation).
+ *
+ * Drizzle 0.45 has no pgFunction/pgTrigger API — keep that SQL in db/extras.sql
+ * (applied after every `npm run db:push`).
+ */
+export const signupProfileMetadataKeys = {
+  workshopName: "workshop_name",
+  partsMarkupBps: "parts_markup_bps",
+  defaultLaborRateCents: "default_labor_rate_cents",
+} as const;
+
+export function toSignupUserMetadata(columns: {
+  workshopName: string;
+  partsMarkupBps: number;
+  defaultLaborRateCents: number;
+}) {
+  return {
+    [signupProfileMetadataKeys.workshopName]: columns.workshopName,
+    [signupProfileMetadataKeys.partsMarkupBps]: columns.partsMarkupBps,
+    [signupProfileMetadataKeys.defaultLaborRateCents]:
+      columns.defaultLaborRateCents,
+  };
+}
 
 const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true })
@@ -71,11 +105,23 @@ export const profiles = pgTable(
     ...timestamps,
   },
   (table) => [
+    foreignKey({
+      columns: [table.id],
+      foreignColumns: [authUsers.id],
+      name: "profiles_id_fkey",
+    }).onDelete("cascade"),
     check("profiles_markup_non_negative", sql`${table.partsMarkupBps} >= 0`),
     check(
       "profiles_labor_non_negative",
       sql`${table.defaultLaborRateCents} >= 0`,
     ),
+    pgPolicy("profiles_own", {
+      as: "permissive",
+      for: "all",
+      to: authenticatedRole,
+      using: sql`${table.id} = ${authUid}`,
+      withCheck: sql`${table.id} = ${authUid}`,
+    }),
   ],
 ).enableRLS();
 
@@ -107,6 +153,13 @@ export const customers = pgTable(
       "customers_phone_or_email",
       sql`btrim(coalesce(${table.phone}, '')) <> '' or btrim(coalesce(${table.email}, '')) <> ''`,
     ),
+    pgPolicy("customers_own", {
+      as: "permissive",
+      for: "all",
+      to: authenticatedRole,
+      using: sql`${table.userId} = ${authUid}`,
+      withCheck: sql`${table.userId} = ${authUid}`,
+    }),
   ],
 ).enableRLS();
 
@@ -151,6 +204,13 @@ export const vehicles = pgTable(
     check("vehicles_km_non_negative", sql`${table.currentKm} >= 0`),
     check("vehicles_make_not_blank", sql`btrim(${table.make}) <> ''`),
     check("vehicles_model_not_blank", sql`btrim(${table.model}) <> ''`),
+    pgPolicy("vehicles_own", {
+      as: "permissive",
+      for: "all",
+      to: authenticatedRole,
+      using: sql`${table.userId} = ${authUid}`,
+      withCheck: sql`${table.userId} = ${authUid}`,
+    }),
   ],
 ).enableRLS();
 
@@ -188,6 +248,13 @@ export const maintenanceRecords = pgTable(
       "maintenance_next_service_km_non_negative",
       sql`${table.nextServiceKm} is null or ${table.nextServiceKm} >= 0`,
     ),
+    pgPolicy("maintenance_records_own", {
+      as: "permissive",
+      for: "all",
+      to: authenticatedRole,
+      using: sql`${table.userId} = ${authUid}`,
+      withCheck: sql`${table.userId} = ${authUid}`,
+    }),
   ],
 ).enableRLS();
 
@@ -216,6 +283,13 @@ export const parts = pgTable(
     check("parts_name_not_blank", sql`btrim(${table.name}) <> ''`),
     check("parts_quantity_positive", sql`${table.quantity} > 0`),
     check("parts_unit_cost_non_negative", sql`${table.unitCostCents} >= 0`),
+    pgPolicy("parts_own", {
+      as: "permissive",
+      for: "all",
+      to: authenticatedRole,
+      using: sql`${table.userId} = ${authUid}`,
+      withCheck: sql`${table.userId} = ${authUid}`,
+    }),
   ],
 ).enableRLS();
 
@@ -245,6 +319,13 @@ export const laborEntries = pgTable(
     ),
     check("labor_duration_positive", sql`${table.durationMinutes} > 0`),
     check("labor_rate_non_negative", sql`${table.hourlyRateCents} >= 0`),
+    pgPolicy("labor_entries_own", {
+      as: "permissive",
+      for: "all",
+      to: authenticatedRole,
+      using: sql`${table.userId} = ${authUid}`,
+      withCheck: sql`${table.userId} = ${authUid}`,
+    }),
   ],
 ).enableRLS();
 
@@ -267,6 +348,13 @@ export const photos = pgTable(
     index("photos_user_id_idx").on(table.userId),
     index("photos_record_id_idx").on(table.maintenanceRecordId),
     check("photos_storage_path_not_blank", sql`btrim(${table.storagePath}) <> ''`),
+    pgPolicy("photos_own", {
+      as: "permissive",
+      for: "all",
+      to: authenticatedRole,
+      using: sql`${table.userId} = ${authUid}`,
+      withCheck: sql`${table.userId} = ${authUid}`,
+    }),
   ],
 ).enableRLS();
 

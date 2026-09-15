@@ -11,16 +11,20 @@ if (!url) {
 }
 if (/:(6543)(\/|$|\?)/.test(url)) {
   throw new Error(
-    "DATABASE_URL is the Transaction pooler (port 6543). drizzle-kit migrate needs Session pooler (…pooler.supabase.com:5432) or a working direct connection.",
+    "DATABASE_URL is the Transaction pooler (port 6543). drizzle-kit push needs Session pooler (…pooler.supabase.com:5432) or a working direct connection.",
   );
 }
 
 export default defineConfig({
   schema: "./db/schema.ts",
-  out: "./db/migrations",
   dialect: "postgresql",
   dbCredentials: { url },
   schemaFilter: ["public"],
   strict: true,
   verbose: true,
+  entities: {
+    roles: {
+      provider: "supabase",
+    },
+  },
 });

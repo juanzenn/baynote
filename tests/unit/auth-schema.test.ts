@@ -3,6 +3,12 @@ import { describe, expect, it } from "vitest";
 import { copy } from "@/lib/copy";
 import { changePasswordSchema, signInSchema, signUpSchema } from "@/lib/validations/auth";
 
+const validWorkshop = {
+  workshopName: "Taller El Motor",
+  markupPercent: "15",
+  laborRateDollars: "24.50",
+};
+
 describe("sign-in schema", () => {
   it("accepts a valid email and password", () => {
     const result = signInSchema.safeParse({
@@ -33,11 +39,12 @@ describe("sign-in schema", () => {
 });
 
 describe("sign-up schema", () => {
-  it("requires matching passwords of at least 8 characters", () => {
+  it("requires matching passwords of at least 8 characters and workshop fields", () => {
     const result = signUpSchema.safeParse({
       email: "taller@example.com",
       password: "secreto1",
       confirmPassword: "secreto1",
+      ...validWorkshop,
     });
     expect(result.success).toBe(true);
   });
@@ -47,6 +54,7 @@ describe("sign-up schema", () => {
       email: "taller@example.com",
       password: "corto",
       confirmPassword: "corto",
+      ...validWorkshop,
     });
     expect(result.success).toBe(false);
     if (!result.success) {
@@ -61,10 +69,55 @@ describe("sign-up schema", () => {
       email: "taller@example.com",
       password: "secreto1",
       confirmPassword: "secreto2",
+      ...validWorkshop,
     });
     expect(result.success).toBe(false);
     if (!result.success) {
       expect(result.error.issues[0]?.message).toBe(copy.auth.errors.mismatch);
+    }
+  });
+
+  it("requires a workshop name", () => {
+    const result = signUpSchema.safeParse({
+      email: "taller@example.com",
+      password: "secreto1",
+      confirmPassword: "secreto1",
+      workshopName: "   ",
+      markupPercent: "0",
+      laborRateDollars: "0",
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.some((issue) => issue.message === copy.auth.errors.required)).toBe(
+        true,
+      );
+    }
+  });
+
+  it("allows zero markup and labor rate", () => {
+    const result = signUpSchema.safeParse({
+      email: "taller@example.com",
+      password: "secreto1",
+      confirmPassword: "secreto1",
+      workshopName: "Mi taller",
+      markupPercent: "0",
+      laborRateDollars: "0",
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("rejects an invalid markup percent", () => {
+    const result = signUpSchema.safeParse({
+      email: "taller@example.com",
+      password: "secreto1",
+      confirmPassword: "secreto1",
+      workshopName: "Mi taller",
+      markupPercent: "nope",
+      laborRateDollars: "0",
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0]?.message).toBe(copy.settings.errors.markup);
     }
   });
 });

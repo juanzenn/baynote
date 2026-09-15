@@ -34,6 +34,9 @@ async function signInOrUp(page: Page) {
     await page.locator("#email").fill(email);
     await page.locator("#password").fill(password);
     await page.locator("#confirmPassword").fill(password);
+    await page.locator("#workshopName").fill("Taller E2E");
+    await page.locator("#markupPercent").fill("15");
+    await page.locator("#laborRateDollars").fill("25.00");
     await page.getByRole("button", { name: "Crear mi cuenta" }).click();
 
     const checkEmailMessage = page.getByText(
