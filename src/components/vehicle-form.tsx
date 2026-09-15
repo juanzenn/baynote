@@ -44,6 +44,11 @@ import {
 
 const inputClass = "h-10 text-base";
 
+export type VehicleFormCustomerOption = {
+  id: string;
+  name: string;
+};
+
 function emptyValues(): VehicleFormValues {
   return {
     make: "",
@@ -77,12 +82,16 @@ function toFormValues(vehicle: VehicleRecord): VehicleFormValues {
 }
 
 export function VehicleForm({
-  customerId,
+  customerId: initialCustomerId,
+  customers,
   vehicle,
   backHref,
   existingCoverUrl,
 }: {
-  customerId: string;
+  /** Prefills / locks the client. Required when `customers` is omitted. */
+  customerId?: string;
+  /** When provided, shows a Cliente select (dashboard / vehículos/nuevo). */
+  customers?: VehicleFormCustomerOption[];
   vehicle?: VehicleRecord;
   backHref: string;
   existingCoverUrl?: string | null;
@@ -91,6 +100,10 @@ export function VehicleForm({
   const [pending, startTransition] = useTransition();
   const [cover, setCover] = useState<ProcessedWorkshopImage | null>(null);
   const [removeCover, setRemoveCover] = useState(false);
+  const [selectedCustomerId, setSelectedCustomerId] = useState(
+    initialCustomerId ?? "",
+  );
+  const [customerError, setCustomerError] = useState<string | undefined>();
   const form = useForm<VehicleFormValues>({
     resolver: zodResolver(vehicleFormSchema),
     defaultValues: vehicle ? toFormValues(vehicle) : emptyValues(),
@@ -99,6 +112,8 @@ export function VehicleForm({
   const title = vehicle ? copy.vehicles.edit : copy.vehicles.add;
   const hasExistingCover =
     Boolean(vehicle?.coverImagePath) && !removeCover && !cover;
+  // From the client's module (or edit): client is known — hide the field.
+  const showCustomerField = Boolean(customers) && !vehicle;
 
   return (
     <div className="mx-auto grid max-w-xl gap-6">
@@ -116,10 +131,20 @@ export function VehicleForm({
           <form
             className="grid gap-4"
             onSubmit={form.handleSubmit((values) => {
+              const resolvedCustomerId = showCustomerField
+                ? selectedCustomerId
+                : (initialCustomerId ?? "");
+
+              if (!vehicle && !resolvedCustomerId) {
+                setCustomerError(copy.vehicles.errors.customer);
+                return;
+              }
+              setCustomerError(undefined);
+
               startTransition(async () => {
                 const result = vehicle
                   ? await updateVehicle(vehicle.id, values)
-                  : await createVehicle(customerId, values);
+                  : await createVehicle(resolvedCustomerId, values);
 
                 if (!result || "error" in result) {
                   toast.error(result?.error ?? copy.vehicles.errors.save);
@@ -156,6 +181,35 @@ export function VehicleForm({
               });
             })}
           >
+            {showCustomerField ? (
+              <Field
+                id="customerId"
+                label={copy.vehicles.customer}
+                error={customerError}
+              >
+                <Select
+                  value={selectedCustomerId || undefined}
+                  onValueChange={(value) => {
+                    setSelectedCustomerId(value);
+                    setCustomerError(undefined);
+                  }}
+                  disabled={pending || (customers?.length ?? 0) === 0}
+                >
+                  <SelectTrigger id="customerId" className={inputClass}>
+                    <SelectValue
+                      placeholder={copy.vehicles.pickCustomerPlaceholder}
+                    />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(customers ?? []).map((customer) => (
+                      <SelectItem key={customer.id} value={customer.id}>
+                        {customer.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+            ) : null}
             <div className="grid gap-2">
               <ImagePicker
                 label={copy.vehicles.coverPhoto}

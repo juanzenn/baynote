@@ -65,7 +65,7 @@ export default async function VehiculosPage({
               action={
                 showArchived
                   ? undefined
-                  : { href: routes.customers, label: copy.empty.vehiclesCta }
+                  : { href: routes.vehicleNew, label: copy.empty.vehiclesCta }
               }
             />
           </div>
