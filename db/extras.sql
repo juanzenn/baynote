@@ -223,8 +223,9 @@ security definer
 set search_path = public, extensions
 as $$
 declare
-  token_hash text;
   invite_row public.workshop_invites%rowtype;
+  candidates text[];
+  candidate text;
 begin
   if p_user_id is null then
     raise exception 'not_authenticated';
@@ -234,11 +235,74 @@ begin
     raise exception 'invalid_invite';
   end if;
 
-  token_hash := public.hash_invite_token(p_token);
+  -- Try several digests so Node-created hashes still match under pgcrypto.
+  candidates := array[
+    public.hash_invite_token(p_token),
+    encode(digest(convert_to(btrim(p_token), 'UTF8'), 'sha256'), 'hex'),
+    encode(digest(btrim(p_token), 'sha256'), 'hex')
+  ];
+
+  foreach candidate in array candidates
+  loop
+    if candidate is null then
+      continue;
+    end if;
+    select * into invite_row
+    from public.workshop_invites wi
+    where wi.token_hash = candidate
+    for update;
+    exit when found;
+  end loop;
+
+  if invite_row.id is null then
+    raise exception 'invalid_invite';
+  end if;
+
+  if invite_row.revoked_at is not null then
+    raise exception 'invite_revoked';
+  end if;
+
+  if invite_row.expires_at <= now() then
+    raise exception 'invite_expired';
+  end if;
+
+  if exists (
+    select 1 from public.workshop_members wm where wm.user_id = p_user_id
+  ) then
+    raise exception 'already_membered';
+  end if;
+
+  insert into public.workshop_members (workshop_id, user_id, role)
+  values (invite_row.workshop_id, p_user_id, 'member');
+
+  return invite_row.workshop_id;
+end;
+$$;
+
+-- Prefer this from the app: same SHA-256 hex Node stores at invite create.
+create or replace function public.accept_workshop_invite_by_hash(
+  p_token_hash text
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  invite_row public.workshop_invites%rowtype;
+  uid uuid := auth.uid();
+begin
+  if uid is null then
+    raise exception 'not_authenticated';
+  end if;
+
+  if p_token_hash is null or btrim(p_token_hash) = '' then
+    raise exception 'invalid_invite';
+  end if;
 
   select * into invite_row
   from public.workshop_invites wi
-  where wi.token_hash = token_hash
+  where wi.token_hash = lower(btrim(p_token_hash))
   for update;
 
   if not found then
@@ -254,14 +318,13 @@ begin
   end if;
 
   if exists (
-    select 1 from public.workshop_members wm where wm.user_id = p_user_id
+    select 1 from public.workshop_members wm where wm.user_id = uid
   ) then
-    -- Idempotent: already in a shop (possibly this one via a prior attempt).
     raise exception 'already_membered';
   end if;
 
   insert into public.workshop_members (workshop_id, user_id, role)
-  values (invite_row.workshop_id, p_user_id, 'member');
+  values (invite_row.workshop_id, uid, 'member');
 
   return invite_row.workshop_id;
 end;
@@ -359,7 +422,9 @@ $$;
 revoke all on function public.hash_invite_token(text) from public;
 revoke all on function public.accept_workshop_invite_for_user(text, uuid) from public;
 revoke all on function public.accept_workshop_invite(text) from public;
+revoke all on function public.accept_workshop_invite_by_hash(text) from public;
 grant execute on function public.accept_workshop_invite(text) to authenticated;
+grant execute on function public.accept_workshop_invite_by_hash(text) to authenticated;
 
 grant usage on schema public to authenticated;
 

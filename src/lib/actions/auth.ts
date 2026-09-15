@@ -10,6 +10,7 @@ import {
 import { mapAuthError } from "@/lib/auth-errors";
 import { copy } from "@/lib/copy";
 import { getSupabasePublicEnv } from "@/lib/env";
+import { hashInviteToken } from "@/lib/invite-token";
 import { routes } from "@/lib/routes";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -47,19 +48,33 @@ async function acceptInviteRpc(
   opts?: { allowAlreadyMember?: boolean },
 ) {
   const supabase = await createClient();
-  const { error } = await supabase.rpc("accept_workshop_invite", {
-    p_token: token,
-  });
-  if (error) {
-    if (
-      opts?.allowAlreadyMember &&
-      error.message.includes("already_membered")
-    ) {
-      return null;
-    }
-    return mapInviteRpcError(error.message);
+  const raw = token.trim();
+  // Use the same Node SHA-256 hex stored at invite create — avoids pgcrypto mismatch.
+  const tokenHash = hashInviteToken(raw);
+  const { error: byHashError } = await supabase.rpc(
+    "accept_workshop_invite_by_hash",
+    { p_token_hash: tokenHash },
+  );
+  if (!byHashError) {
+    return null;
   }
-  return null;
+
+  // Fallback for DBs that only have the older RPC.
+  const { error } = await supabase.rpc("accept_workshop_invite", {
+    p_token: raw,
+  });
+  if (!error) {
+    return null;
+  }
+
+  const message = byHashError.message || error.message;
+  if (
+    opts?.allowAlreadyMember &&
+    message.includes("already_membered")
+  ) {
+    return null;
+  }
+  return mapInviteRpcError(message);
 }
 
 /** If signup stored invite_token in metadata but accept never ran, finish join. */
@@ -256,6 +271,16 @@ export async function signUpWithInvite(input: unknown) {
     return { error: inviteError };
   }
 
+  const { data: membership } = await supabase
+    .from("workshop_members")
+    .select("workshop_id")
+    .eq("user_id", data.user.id)
+    .maybeSingle();
+
+  if (!membership?.workshop_id) {
+    return { error: copy.invite.joinFailed };
+  }
+
   revalidatePath("/", "layout");
   redirect(routes.home);
 }
@@ -283,6 +308,20 @@ export async function signInWithInvite(input: unknown) {
   const inviteError = await acceptInviteRpc(parsed.data.inviteToken);
   if (inviteError) {
     return { error: inviteError };
+  }
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (user) {
+    const { data: membership } = await supabase
+      .from("workshop_members")
+      .select("workshop_id")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (!membership?.workshop_id) {
+      return { error: copy.invite.joinFailed };
+    }
   }
 
   revalidatePath("/", "layout");

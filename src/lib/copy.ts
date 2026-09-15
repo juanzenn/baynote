@@ -130,6 +130,8 @@ export const copy = {
     expired: "Este enlace ya caducó. Pide uno nuevo al propietario.",
     revoked: "Este enlace fue revocado. Pide uno nuevo al propietario.",
     alreadyMember: "Ya perteneces a un taller. No puedes unirte a otro.",
+    joinFailed:
+      "La cuenta se creó, pero no pudimos unirte al taller. Vuelve a abrir el enlace de invitación e inicia sesión.",
     success: "Te uniste al taller.",
     loading: "Cargando invitación…",
   },

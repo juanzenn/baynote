@@ -81,7 +81,10 @@ function InviteSignUpForm({
           setFormError(null);
           setInfo(null);
           startTransition(async () => {
-            const result = await signUpWithInvite(values);
+            const result = await signUpWithInvite({
+              ...values,
+              inviteToken: token,
+            });
             if (result?.error) {
               setFormError(result.error);
             }
@@ -91,7 +94,7 @@ function InviteSignUpForm({
           });
         })}
       >
-        <input type="hidden" {...form.register("inviteToken")} />
+        <input type="hidden" value={token} {...form.register("inviteToken")} />
         <Field
           id="displayName"
           label={copy.auth.displayName}
@@ -194,14 +197,17 @@ function InviteSignInForm({
         onSubmit={form.handleSubmit((values) => {
           setFormError(null);
           startTransition(async () => {
-            const result = await signInWithInvite(values);
+            const result = await signInWithInvite({
+              ...values,
+              inviteToken: token,
+            });
             if (result?.error) {
               setFormError(result.error);
             }
           });
         })}
       >
-        <input type="hidden" {...form.register("inviteToken")} />
+        <input type="hidden" value={token} {...form.register("inviteToken")} />
         <Field
           id="email"
           label={copy.auth.email}
