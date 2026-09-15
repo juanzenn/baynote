@@ -255,6 +255,9 @@ export const copy = {
   cost: {
     section: "Resumen de costos",
     parts: "Repuestos",
+    partsBase: "Costo base",
+    partsMarkup: "Recargo",
+    partsDelivery: "Envío",
     labor: "Mano de obra",
     total: "Total",
     historicalSpend: "Gasto histórico",
