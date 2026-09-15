@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { SettingsSection } from "@/components/settings-section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -58,40 +59,13 @@ function clearStoredInviteLink(workshopId: string) {
   window.localStorage.removeItem(inviteStorageKey(workshopId));
 }
 
-function Section({
-  index,
-  title,
-  hint,
-  children,
-}: {
-  index: string;
-  title: string;
-  hint?: string;
-  children: ReactNode;
-}) {
-  return (
-    <section className="border border-border">
-      <div className="flex items-baseline gap-3 bg-foreground px-4 py-3 text-background">
-        <span className="stat-value text-2xl">{index}</span>
-        <div className="grid gap-0.5">
-          <h2 className="heading-section">{title}</h2>
-          {hint ? (
-            <p className="text-[11px] text-background/70">{hint}</p>
-          ) : null}
-        </div>
-      </div>
-      <div className="p-4">{children}</div>
-    </section>
-  );
-}
-
 export function TeamSection({
-  index,
+  index = "01",
   workshopId,
   members,
   activeInviteExpiresAt,
 }: {
-  index: string;
+  index?: string;
   workshopId: string;
   members: TeamMember[];
   activeInviteExpiresAt: string | null;
@@ -122,7 +96,7 @@ export function TeamSection({
   }, [workshopId, activeInviteExpiresAt]);
 
   return (
-    <Section index={index} title={copy.team.title} hint={copy.team.hint}>
+    <SettingsSection index={index} title={copy.team.title} hint={copy.team.hint}>
       <div className="grid gap-5">
         <div className="grid gap-2">
           <p className="text-sm font-medium">{copy.team.members}</p>
@@ -256,6 +230,6 @@ export function TeamSection({
           </div>
         </div>
       </div>
-    </Section>
+    </SettingsSection>
   );
 }

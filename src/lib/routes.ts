@@ -24,6 +24,8 @@ export const routes = {
       ? (`/trabajos/${id}/editar?from=list` as const)
       : (`/trabajos/${id}/editar` as const),
   settings: "/ajustes",
+  /** Named Ajustes pane (`taller` | `equipo` | `cuenta`). */
+  settingsSection: (section: string) => `/ajustes/${section}` as const,
   /** Multi-use workshop invite accept (raw token in path). */
   invite: (token: string) => `/invitar/${token}` as const,
   /** Unauthenticated client job share view (`share_token`). */

@@ -804,7 +804,7 @@ export function DashboardInicioPageSkeleton({
 }
 
 /**
- * Numbered settings band matching {@link SettingsForms} Section chrome:
+ * Numbered settings band matching {@link SettingsSection} chrome:
  * dark index header + bordered body with form-field placeholders.
  */
 export function SkeletonSettingsSection({
@@ -840,8 +840,47 @@ export function SkeletonSettingsSection({
   );
 }
 
+/** Internal Ajustes nav strip (mobile tabs / desktop side list). */
+export function SkeletonSettingsNav({ className }: { className?: string }) {
+  return (
+    <nav
+      aria-hidden
+      className={cn("border border-border md:self-start", className)}
+    >
+      <ul className="flex md:flex-col">
+        {Array.from({ length: 3 }).map((_, index) => (
+          <li
+            key={index}
+            className="flex min-w-[7rem] items-baseline gap-2 border-border px-3 py-2.5 md:w-full md:border-b md:last:border-b-0"
+          >
+            <Skeleton className="h-5 w-6" />
+            <Skeleton className="h-3 w-16" />
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
 /**
- * `/ajustes`: title band + workshop / password / account form sections.
+ * Active Ajustes pane only (used while a section route loads under the layout).
+ */
+export function SettingsAjustesSectionSkeleton({
+  label = copy.common.loading,
+  className,
+}: {
+  label?: string;
+  className?: string;
+}) {
+  return (
+    <SkeletonBusy className={cn("grid gap-5", className)} label={label}>
+      <SkeletonSettingsSection fields={3} />
+    </SkeletonBusy>
+  );
+}
+
+/**
+ * Full `/ajustes` shell: title band, section nav, and one settings pane.
  */
 export function SettingsAjustesPageSkeleton({
   label = copy.common.loading,
@@ -852,26 +891,19 @@ export function SettingsAjustesPageSkeleton({
 }) {
   return (
     <SkeletonBusy
-      className={cn("mx-auto grid w-full max-w-3xl gap-5", className)}
+      className={cn("mx-auto grid w-full max-w-5xl gap-5", className)}
       label={label}
     >
       <div className="grid gap-2 border-b border-border pb-4">
         <SkeletonTitle wide className="h-8 md:h-9" />
         <Skeleton className="h-3 w-48" />
       </div>
-      <SkeletonSettingsSection fields={1} twoColumn={false} />
-      <SkeletonSettingsSection fields={3} />
-      <SkeletonSettingsSection fields={2} />
-      <SkeletonSettingsSection fields={3} />
-      <section className="border border-border">
-        <div className="flex items-baseline gap-3 bg-foreground px-4 py-3">
-          <Skeleton className="h-8 w-10 bg-background/25" />
-          <Skeleton className="h-4 w-28 bg-background/25" />
+      <div className="grid gap-5 md:grid-cols-[13rem_minmax(0,1fr)] md:items-start">
+        <SkeletonSettingsNav />
+        <div className="grid min-w-0 gap-5">
+          <SkeletonSettingsSection fields={3} />
         </div>
-        <div className="p-4">
-          <Skeleton className="h-9 w-28 border border-border" />
-        </div>
-      </section>
+      </div>
     </SkeletonBusy>
   );
 }
