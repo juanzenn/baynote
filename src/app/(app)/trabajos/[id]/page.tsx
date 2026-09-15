@@ -216,7 +216,7 @@ export default async function TrabajoDetailPage({
             assignments={assignments}
             roles={roles}
             members={assignmentMembers}
-            laborTotalCents={costSummary.labor}
+            laborTotalCents={costSummary.laborSubtotal}
           />
         </div>
       </div>
