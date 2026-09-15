@@ -116,6 +116,11 @@ export default async function TrabajoDetailPage({
           />
           <ShareJobLinkButton shareToken={record.shareToken} />
           <Button asChild variant="outline">
+            <Link href={routes.workQuote(record.id)}>
+              {copy.quotePdf.print}
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
             <Link href={routes.workEdit(record.id, editOpts)}>
               {copy.common.edit}
             </Link>

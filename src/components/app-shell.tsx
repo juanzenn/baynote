@@ -31,8 +31,8 @@ export function AppShell({
   children: ReactNode;
 }) {
   return (
-    <div className="flex h-dvh flex-col overflow-hidden border-border bg-background md:m-3 md:h-[calc(100dvh-1.5rem)] md:border">
-      <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-1.5 md:hidden">
+    <div className="flex h-dvh flex-col overflow-hidden border-border bg-background md:m-3 md:h-[calc(100dvh-1.5rem)] md:border print:m-0 print:h-auto print:overflow-visible print:border-0">
+      <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-1.5 print:hidden md:hidden">
         <ShellClock
           show="time"
           className="numeric text-[11px] text-muted-foreground"
@@ -43,7 +43,7 @@ export function AppShell({
         />
       </div>
 
-      <header className="shrink-0 border-b border-border">
+      <header className="shrink-0 border-b border-border print:hidden">
         <div className="flex items-center justify-between gap-4 px-4 py-3 md:px-5">
           <Brand workshopName={workshopName} />
           <DesktopNav />
@@ -65,11 +65,11 @@ export function AppShell({
         </div>
       </header>
 
-      <main className="min-h-0 flex-1 overflow-y-auto px-4 py-5 md:px-5 md:py-6">
+      <main className="min-h-0 flex-1 overflow-y-auto px-4 py-5 md:px-5 md:py-6 print:overflow-visible print:px-0 print:py-0">
         {children}
       </main>
 
-      <nav className="shrink-0 border-t border-border bg-background p-2 md:hidden">
+      <nav className="shrink-0 border-t border-border bg-background p-2 print:hidden md:hidden">
         <ul className="grid grid-cols-5 gap-1">
           {primaryNav.map((item) => (
             <li key={item.href}>
