@@ -195,7 +195,6 @@ function PartForm({
         <Field
           id="part-cost"
           label={copy.parts.unitCost}
-          hint={copy.parts.unitCostHint}
           error={form.formState.errors.unitCostDollars?.message}
         >
           <div className="relative">
