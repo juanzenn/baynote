@@ -293,6 +293,42 @@ export const copy = {
     historicalSpend: "Gasto histórico",
   },
 
+  /** Customer-facing quote (public share + PDF). Markup folded into item cost. */
+  clientQuote: {
+    parts: "Repuestos",
+    partsEmpty: "Sin repuestos en este trabajo.",
+    labor: "Mano de obra",
+    laborEmpty: "Sin mano de obra en este trabajo.",
+    quantity: "Cantidad",
+    itemCost: "Costo",
+    delivery: "Entrega",
+    duration: "Duración",
+    minutes: "min",
+    partsSubtotal: "Repuestos",
+    laborSubtotal: "Mano de obra",
+    total: "Total",
+  },
+
+  share: {
+    copyLink: "Copiar enlace para el cliente",
+    linkCopied: "Enlace copiado. El cliente puede abrirlo sin iniciar sesión.",
+    copyFailed: "No se pudo copiar el enlace.",
+    publicTitle: "Detalle del trabajo",
+    publicHint: "Vista para el cliente · sin opciones de edición",
+    notFound: "No encontramos este trabajo compartido.",
+    workshopFallback: "Taller",
+  },
+
+  quotePdf: {
+    print: "Imprimir cotización PDF",
+    documentTitle: "Cotización",
+    printHint: "Usa Imprimir → Guardar como PDF en el teléfono o la computadora.",
+    printHintAuto:
+      "Se abre el diálogo de impresión. Elige Guardar como PDF si lo necesitas. Si no apareció, usa el botón.",
+    backToJob: "Volver al trabajo",
+  },
+
+
   labor: {
     section: "Mano de obra",
     add: "Agregar mano de obra",

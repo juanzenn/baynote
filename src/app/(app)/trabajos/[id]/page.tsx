@@ -10,6 +10,7 @@ import { RecordPartsSection } from "@/components/record-parts-section";
 import { RecordPhotoGallery } from "@/components/record-photo-gallery";
 import { RecordPhotoUploader } from "@/components/record-photo-uploader";
 import { RecordStatusActions } from "@/components/record-status-actions";
+import { ShareJobLinkButton } from "@/components/share-job-link-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -113,6 +114,12 @@ export default async function TrabajoDetailPage({
             recordId={record.id}
             status={record.status}
           />
+          <ShareJobLinkButton shareToken={record.shareToken} />
+          <Button asChild variant="outline">
+            <Link href={routes.workQuote(record.id, { print: true })}>
+              {copy.quotePdf.print}
+            </Link>
+          </Button>
           <Button asChild variant="outline">
             <Link href={routes.workEdit(record.id, editOpts)}>
               {copy.common.edit}

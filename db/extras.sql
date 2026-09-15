@@ -149,3 +149,81 @@ from public.profiles pr
 where p.user_id = pr.id
   and p.markup_bps = 0
   and pr.parts_markup_bps > 0;
+
+-- Public client job share: look up one job by unguessable share_token.
+-- SECURITY DEFINER so anon callers never get a broad SELECT on workshop tables.
+-- Returns only the row matching p_share_token (or null). Markup stays in the
+-- payload for server-side folding; the Next.js page must not expose it in HTML.
+create or replace function public.get_shared_job(p_share_token uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  result jsonb;
+begin
+  if p_share_token is null then
+    return null;
+  end if;
+
+  select jsonb_build_object(
+    'id', mr.id,
+    'share_token', mr.share_token,
+    'title', mr.title,
+    'description', mr.description,
+    'date', mr.date,
+    'km', mr.km,
+    'status', mr.status,
+    'owner_notes', mr.owner_notes,
+    'workshop_name', pr.workshop_name,
+    'vehicle_label', case
+      when v.id is null then null
+      when v.nickname is not null and btrim(v.nickname) <> '' then
+        v.nickname || ' · ' || v.year::text || ' ' || v.make || ' ' || v.model
+      else
+        v.year::text || ' ' || v.make || ' ' || v.model
+    end,
+    'customer_name', c.name,
+    'parts', coalesce((
+      select jsonb_agg(
+        jsonb_build_object(
+          'name', p.name,
+          'brand', p.brand,
+          'part_number', p.part_number,
+          'quantity', p.quantity,
+          'unit_cost_cents', p.unit_cost_cents,
+          'markup_bps', p.markup_bps,
+          'delivery_cost_cents', p.delivery_cost_cents
+        )
+        order by p.sort_order, p.created_at
+      )
+      from public.parts p
+      where p.maintenance_record_id = mr.id
+    ), '[]'::jsonb),
+    'labor', coalesce((
+      select jsonb_agg(
+        jsonb_build_object(
+          'description', l.description,
+          'duration_minutes', l.duration_minutes,
+          'hourly_rate_cents', l.hourly_rate_cents
+        )
+        order by l.sort_order, l.created_at
+      )
+      from public.labor_entries l
+      where l.maintenance_record_id = mr.id
+    ), '[]'::jsonb)
+  )
+  into result
+  from public.maintenance_records mr
+  join public.profiles pr on pr.id = mr.user_id
+  left join public.vehicles v on v.id = mr.vehicle_id
+  left join public.customers c on c.id = v.customer_id
+  where mr.share_token = p_share_token;
+
+  return result;
+end;
+$$;
+
+revoke all on function public.get_shared_job(uuid) from public;
+grant execute on function public.get_shared_job(uuid) to anon, authenticated;

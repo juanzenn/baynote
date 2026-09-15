@@ -213,3 +213,15 @@
   box-shadow: none;
   border-radius: var(--radius);
 }
+
+/* Quote PDF / print: hide chrome chrome already uses print:hidden; keep page light. */
+@media print {
+  body {
+    background: white !important;
+    color: black !important;
+  }
+
+  .quote-print-root {
+    gap: 1rem !important;
+  }
+}

@@ -15,6 +15,16 @@ export type {
   LaborLineInput,
 } from "@/lib/calculations/summary";
 export {
+  buildClientQuote,
+} from "@/lib/calculations/client-quote";
+export type {
+  ClientQuote,
+  ClientPartLine,
+  ClientLaborLine,
+  ClientPartLineInput,
+  ClientLaborLineInput,
+} from "@/lib/calculations/client-quote";
+export {
   resolveUpcomingService,
   pickUpcomingSource,
   addDaysIso,
