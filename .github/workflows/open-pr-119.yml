@@ -10,19 +10,20 @@ jobs:
   open-pr:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - name: Create draft PR
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          # Idempotent: skip if PR already exists for the feature branch
           existing=$(gh pr list --head cursor/ajustes-settings-nav-dea7 --base main --json number -q '.[0].number' || true)
           if [ -n "${existing}" ]; then
             echo "PR already exists: #$existing"
             gh pr view "$existing" --json url,closingIssuesReferences
             exit 0
           fi
-          body=$(cat <<'EOF'
+          body_file=$(mktemp)
+          cat > "$body_file" <<'EOF'
           Fixes #119
 
           ## Summary
@@ -38,15 +39,15 @@ jobs:
           - [ ] ~390px: horizontal section tabs usable; forms still readable
           - [ ] Loading: full-page skeleton on first load; pane skeleton when switching sections
           EOF
-          )
-          # trim leading spaces from heredoc indentation
-          body=$(printf '%s\n' "$body" | sed 's/^          //')
+          # Drop the 10-space indent from the YAML-embedded heredoc
+          sed -i 's/^          //' "$body_file"
           url=$(gh pr create \
+            --repo juanzenn/baynote \
             --base main \
             --head cursor/ajustes-settings-nav-dea7 \
             --draft \
             --title "Ajustes — internal menu / tabs for growing settings" \
-            --body "$body")
+            --body-file "$body_file")
           echo "Created: $url"
           n=${url##*/}
           gh pr view "$n" --json number,url,closingIssuesReferences
