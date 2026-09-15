@@ -415,3 +415,126 @@ export function CustomerVehicleFormPageSkeleton({
     </SkeletonBusy>
   );
 }
+
+/** `/vehiculos` list: title band, filter toolbar, row placeholders. */
+export function VehiclesListPageSkeleton({
+  label = copy.common.loading,
+  className,
+}: {
+  label?: string;
+  className?: string;
+}) {
+  return (
+    <SkeletonPageFrame className={className} label={label}>
+      <div className="grid gap-1">
+        <SkeletonSectionLabel />
+        <SkeletonTitle wide />
+      </div>
+
+      <div className="grid gap-0">
+        <div className="flex flex-wrap items-center gap-1.5 border-y border-border py-2">
+          <Skeleton className="h-7 w-24 border border-border" />
+          <Skeleton className="h-7 w-28 border border-border" />
+        </div>
+        <SkeletonListRows rows={6} columns={4} />
+        <Skeleton className="mt-2 h-3 w-28" />
+      </div>
+    </SkeletonPageFrame>
+  );
+}
+
+/** `/vehiculos/[id]/editar` (and shared VehicleForm chrome). */
+export function VehicleFormPageSkeleton({
+  label = copy.common.loading,
+  className,
+}: {
+  label?: string;
+  className?: string;
+}) {
+  return (
+    <SkeletonBusy
+      className={cn("mx-auto grid max-w-xl gap-6", className)}
+      label={label}
+    >
+      <SkeletonFormPageChrome />
+      <SkeletonFormCard fields={8} />
+    </SkeletonBusy>
+  );
+}
+
+/**
+ * `/vehiculos/[id]` detail: header, stats, cover, condition, identity,
+ * and timeline / upcoming placeholders.
+ */
+export function VehicleDetailPageSkeleton({
+  label = copy.common.loading,
+  className,
+}: {
+  label?: string;
+  className?: string;
+}) {
+  return (
+    <SkeletonPageFrame className={className} label={label}>
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
+        <div className="grid gap-2">
+          <Skeleton className="h-4 w-32" />
+          <Skeleton className="h-7 w-28" />
+          <div className="flex flex-wrap items-center gap-3">
+            <SkeletonTitle wide />
+            <Skeleton className="h-6 w-20" />
+          </div>
+          <Skeleton className="h-4 w-44" />
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <SkeletonAction />
+          <SkeletonAction />
+          <SkeletonAction />
+        </div>
+      </div>
+
+      <SkeletonStatStrip count={3} className="sm:grid-cols-3" />
+
+      <Skeleton className="h-48 w-full border border-border md:h-72" />
+
+      <section className="tick-frame grid gap-4 border border-border bg-card px-4 py-4">
+        <div className="grid gap-2">
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-3 w-56" />
+        </div>
+        <Skeleton className="h-3 w-24" />
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {Array.from({ length: 3 }).map((_, index) => (
+            <Skeleton key={index} className="aspect-[4/3] w-full" />
+          ))}
+        </div>
+      </section>
+
+      <SkeletonDetailSection rows={6} />
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <section className="tick-frame grid gap-3 border border-border bg-card px-4 py-4">
+          <Skeleton className="h-4 w-32" />
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-3 w-28" />
+        </section>
+        <section className="tick-frame grid gap-3 border border-border bg-card px-4 py-4">
+          <Skeleton className="h-4 w-36" />
+          <Skeleton className="h-6 w-24" />
+          <Skeleton className="h-4 w-28" />
+        </section>
+        <section className="tick-frame grid gap-3 border border-border bg-card px-4 py-4 sm:col-span-2">
+          <Skeleton className="h-4 w-28" />
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div
+              key={index}
+              className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-2 last:border-b-0"
+            >
+              <Skeleton className="h-4 w-48" />
+              <Skeleton className="h-4 w-20" />
+            </div>
+          ))}
+        </section>
+      </div>
+    </SkeletonPageFrame>
+  );
+}

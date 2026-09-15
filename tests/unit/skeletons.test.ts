@@ -14,6 +14,9 @@ import {
   SkeletonListRows,
   SkeletonStatStrip,
   SkeletonTitle,
+  VehicleDetailPageSkeleton,
+  VehicleFormPageSkeleton,
+  VehiclesListPageSkeleton,
 } from "@/components/skeletons";
 import { Skeleton } from "@/components/ui/skeleton";
 import { copy } from "@/lib/copy";
@@ -98,6 +101,35 @@ describe("customers module skeletons", () => {
     );
     expect(html).toContain("page-frame");
     expect(html).toContain("sm:grid-cols-2");
+    expect(html).toContain("tick-frame");
+    expect(html).toContain('data-slot="skeleton"');
+  });
+});
+
+describe("vehicles module skeletons", () => {
+  it("list skeleton approximates toolbar + rows", () => {
+    const html = renderToStaticMarkup(createElement(VehiclesListPageSkeleton));
+    expect(html).toContain('role="status"');
+    expect(html).toContain(`aria-label="${copy.common.loading}"`);
+    expect(html).toContain("page-frame");
+    expect(html).toContain("border-y");
+    expect(html).toContain("border-b");
+  });
+
+  it("form skeleton uses narrow form chrome and field blocks", () => {
+    const html = renderToStaticMarkup(createElement(VehicleFormPageSkeleton));
+    expect(html).toContain("max-w-xl");
+    expect(html).toContain("bg-field");
+    expect(html).toContain('role="status"');
+  });
+
+  it("detail skeleton shows stats, cover, and timeline regions", () => {
+    const html = renderToStaticMarkup(
+      createElement(VehicleDetailPageSkeleton),
+    );
+    expect(html).toContain("page-frame");
+    expect(html).toContain("sm:grid-cols-3");
+    expect(html).toContain("sm:col-span-2");
     expect(html).toContain("tick-frame");
     expect(html).toContain('data-slot="skeleton"');
   });
