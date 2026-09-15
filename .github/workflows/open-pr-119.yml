@@ -1,0 +1,52 @@
+name: Open PR for issue 119
+on:
+  push:
+    branches: [cursor/open-pr-119-dea7]
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+jobs:
+  open-pr:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create draft PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # Idempotent: skip if PR already exists for the feature branch
+          existing=$(gh pr list --head cursor/ajustes-settings-nav-dea7 --base main --json number -q '.[0].number' || true)
+          if [ -n "${existing}" ]; then
+            echo "PR already exists: #$existing"
+            gh pr view "$existing" --json url,closingIssuesReferences
+            exit 0
+          fi
+          body=$(cat <<'EOF'
+          Fixes #119
+
+          ## Summary
+          - Restructures **Ajustes** into deep-linkable sections under `/ajustes/[section]` (`taller`, `equipo`, `cuenta`) instead of one long form stack.
+          - Adds internal navigation: numbered side list on desktop, horizontal scroll tabs on ~390px, matching the existing NavBox / industrial chrome.
+          - Owners see Taller + Equipo + Cuenta; members only Cuenta. `/ajustes` redirects to the default section for the role.
+          - Updates settings skeletons for the nav + single-pane layout; section switches use a pane skeleton (`#77` / `#72`).
+
+          ## Test plan
+          - [ ] Open `/ajustes` as owner → lands on `/ajustes/taller`; switch Equipo / Cuenta; active nav is obvious
+          - [ ] Deep-link `/ajustes/equipo` and `/ajustes/cuenta` load the right pane
+          - [ ] Member account only sees Cuenta; `/ajustes/taller` redirects away
+          - [ ] ~390px: horizontal section tabs usable; forms still readable
+          - [ ] Loading: full-page skeleton on first load; pane skeleton when switching sections
+          EOF
+          )
+          # trim leading spaces from heredoc indentation
+          body=$(printf '%s\n' "$body" | sed 's/^          //')
+          url=$(gh pr create \
+            --base main \
+            --head cursor/ajustes-settings-nav-dea7 \
+            --draft \
+            --title "Ajustes — internal menu / tabs for growing settings" \
+            --body "$body")
+          echo "Created: $url"
+          n=${url##*/}
+          gh pr view "$n" --json number,url,closingIssuesReferences
