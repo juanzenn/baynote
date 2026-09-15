@@ -680,3 +680,89 @@ export function WorkDetailPageSkeleton({
     </SkeletonPageFrame>
   );
 }
+
+/** Quick-action tile strip approximating {@link DashboardQuickActions}. */
+export function SkeletonQuickActions({
+  className,
+}: {
+  className?: string;
+}) {
+  return (
+    <section
+      className={cn(
+        "tick-frame grid grid-cols-1 gap-px border border-border bg-border sm:grid-cols-3",
+        className,
+      )}
+    >
+      {Array.from({ length: 3 }).map((_, index) => (
+        <div
+          key={index}
+          className="grid min-h-28 content-between gap-3 bg-background px-4 py-5"
+        >
+          <Skeleton className="h-3 w-8" />
+          <Skeleton className="h-4 w-36" />
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** Recent-activity rows approximating the Inicio completed-jobs list. */
+export function SkeletonRecentActivityRows({
+  rows = 5,
+  className,
+}: {
+  rows?: number;
+  className?: string;
+}) {
+  return (
+    <ul
+      className={cn(
+        "divide-y divide-border border-b border-border",
+        className,
+      )}
+    >
+      {Array.from({ length: rows }).map((_, index) => (
+        <li
+          key={index}
+          className="flex flex-wrap items-baseline justify-between gap-2 px-1 py-2.5"
+        >
+          <div className="grid min-w-0 gap-1">
+            <Skeleton className="h-4 w-44" />
+            <Skeleton className="h-3 w-56 max-w-full" />
+          </div>
+          <div className="flex shrink-0 items-baseline gap-4">
+            <Skeleton className="h-3 w-20" />
+            <Skeleton className="h-3 w-16" />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * `/inicio` dashboard: title, quick-action tiles, stat strip, and
+ * recent-activity list placeholders.
+ */
+export function DashboardInicioPageSkeleton({
+  label = copy.common.loading,
+  className,
+}: {
+  label?: string;
+  className?: string;
+}) {
+  return (
+    <SkeletonPageFrame className={className} label={label}>
+      <SkeletonTitle wide className="h-8 md:h-9" />
+      <SkeletonQuickActions />
+      <SkeletonStatStrip count={4} />
+      <section className="grid gap-0">
+        <div className="border-b border-border pb-2">
+          <Skeleton className="h-4 w-40" />
+        </div>
+        <SkeletonRecentActivityRows />
+      </section>
+    </SkeletonPageFrame>
+  );
+}

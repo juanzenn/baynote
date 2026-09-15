@@ -7,6 +7,7 @@ import {
   CustomerFormPageSkeleton,
   CustomersListPageSkeleton,
   CustomerVehicleFormPageSkeleton,
+  DashboardInicioPageSkeleton,
   PageSkeleton,
   SkeletonBusy,
   SkeletonDetailSection,
@@ -156,5 +157,22 @@ describe("maintenance / work module skeletons", () => {
     expect(html).toContain("tick-frame");
     expect(html).toContain('data-slot="skeleton"');
     expect(html).toContain('role="status"');
+  });
+});
+
+describe("dashboard (Inicio) skeletons", () => {
+  it("approximates quick actions, stats, and recent activity", () => {
+    const html = renderToStaticMarkup(
+      createElement(DashboardInicioPageSkeleton),
+    );
+    expect(html).toContain('role="status"');
+    expect(html).toContain(`aria-label="${copy.common.loading}"`);
+    expect(html).toContain("page-frame");
+    expect(html).toContain("sm:grid-cols-3");
+    expect(html).toContain("sm:grid-cols-4");
+    expect(html).toContain("min-h-28");
+    expect(html).toContain("divide-y");
+    expect(html).toContain("tick-frame");
+    expect(html).toContain('data-slot="skeleton"');
   });
 });
