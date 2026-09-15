@@ -14,9 +14,11 @@ import {
   SkeletonListRows,
   SkeletonStatStrip,
   SkeletonTitle,
+  MaintenanceFormPageSkeleton,
   VehicleDetailPageSkeleton,
   VehicleFormPageSkeleton,
   VehiclesListPageSkeleton,
+  WorkDetailPageSkeleton,
 } from "@/components/skeletons";
 import { Skeleton } from "@/components/ui/skeleton";
 import { copy } from "@/lib/copy";
@@ -132,5 +134,27 @@ describe("vehicles module skeletons", () => {
     expect(html).toContain("sm:col-span-2");
     expect(html).toContain("tick-frame");
     expect(html).toContain('data-slot="skeleton"');
+  });
+});
+
+describe("maintenance / work module skeletons", () => {
+  it("form skeleton uses narrow form chrome and field blocks", () => {
+    const html = renderToStaticMarkup(
+      createElement(MaintenanceFormPageSkeleton),
+    );
+    expect(html).toContain("max-w-xl");
+    expect(html).toContain("bg-field");
+    expect(html).toContain('role="status"');
+    expect(html).toContain(`aria-label="${copy.common.loading}"`);
+  });
+
+  it("detail skeleton shows summary, lines, cost, and photo regions", () => {
+    const html = renderToStaticMarkup(createElement(WorkDetailPageSkeleton));
+    expect(html).toContain("page-frame");
+    expect(html).toContain("lg:grid-cols-2");
+    expect(html).toContain("aspect-[4/3]");
+    expect(html).toContain("tick-frame");
+    expect(html).toContain('data-slot="skeleton"');
+    expect(html).toContain('role="status"');
   });
 });

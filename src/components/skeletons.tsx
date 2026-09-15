@@ -538,3 +538,145 @@ export function VehicleDetailPageSkeleton({
     </SkeletonPageFrame>
   );
 }
+
+/** Line-item list region for parts / labor on job detail. */
+export function SkeletonLineItemsSection({
+  className,
+}: {
+  className?: string;
+}) {
+  return (
+    <section
+      className={cn(
+        "tick-frame grid gap-4 border border-border bg-card px-4 py-4",
+        className,
+      )}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Skeleton className="h-4 w-28" />
+        <SkeletonAction />
+      </div>
+      <div className="grid gap-3">
+        {Array.from({ length: 3 }).map((_, index) => (
+          <div
+            key={index}
+            className="grid gap-2 border border-border px-3 py-3"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <Skeleton className="h-4 w-40" />
+              <Skeleton className="h-4 w-16" />
+            </div>
+            <Skeleton className="h-3 w-32" />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** Photo gallery + uploader placeholder on job detail. */
+export function SkeletonPhotosSection({
+  className,
+}: {
+  className?: string;
+}) {
+  return (
+    <section
+      className={cn(
+        "tick-frame grid gap-6 border border-border bg-card px-4 py-4",
+        className,
+      )}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Skeleton className="h-4 w-28" />
+        <Skeleton className="h-3 w-16" />
+      </div>
+      <div className="grid gap-3">
+        <Skeleton className="h-3 w-20" />
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {Array.from({ length: 3 }).map((_, index) => (
+            <Skeleton key={index} className="aspect-[4/3] w-full" />
+          ))}
+        </div>
+      </div>
+      <div className="grid gap-3">
+        <Skeleton className="h-3 w-28" />
+        <Skeleton className="h-10 w-full border border-border" />
+        <Skeleton className="h-10 w-40" />
+      </div>
+    </section>
+  );
+}
+
+/** `/agregar-trabajo` and `/trabajos/[id]/editar`. */
+export function MaintenanceFormPageSkeleton({
+  label = copy.common.loading,
+  className,
+}: {
+  label?: string;
+  className?: string;
+}) {
+  return (
+    <SkeletonBusy
+      className={cn("mx-auto grid max-w-xl gap-6", className)}
+      label={label}
+    >
+      <SkeletonFormPageChrome />
+      <SkeletonFormCard fields={10} />
+    </SkeletonBusy>
+  );
+}
+
+/**
+ * `/trabajos/[id]` detail: header, summary, parts/labor columns, cost,
+ * and photo-area placeholders.
+ */
+export function WorkDetailPageSkeleton({
+  label = copy.common.loading,
+  className,
+}: {
+  label?: string;
+  className?: string;
+}) {
+  return (
+    <SkeletonPageFrame className={className} label={label}>
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
+        <div className="grid gap-2">
+          <Skeleton className="h-4 w-32" />
+          <div className="flex flex-wrap items-center gap-3">
+            <SkeletonTitle wide />
+            <Skeleton className="h-6 w-24" />
+          </div>
+          <Skeleton className="h-4 w-44" />
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <SkeletonAction />
+          <SkeletonAction />
+          <SkeletonAction />
+        </div>
+      </div>
+
+      <SkeletonDetailSection rows={5} />
+
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <SkeletonLineItemsSection />
+        <SkeletonLineItemsSection />
+      </div>
+
+      <section className="tick-frame grid gap-3 border border-border bg-card px-4 py-4">
+        <Skeleton className="h-4 w-36" />
+        {Array.from({ length: 4 }).map((_, index) => (
+          <div
+            key={index}
+            className="flex flex-wrap items-center justify-between gap-2"
+          >
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="h-4 w-20" />
+          </div>
+        ))}
+      </section>
+
+      <SkeletonPhotosSection />
+    </SkeletonPageFrame>
+  );
+}
