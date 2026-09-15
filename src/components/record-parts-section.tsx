@@ -27,14 +27,6 @@ import {
 import { InlineError } from "@/components/ui/inline-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { createPart, deletePart, updatePart } from "@/lib/actions/parts";
 import { partLineCents } from "@/lib/calculations/parts";
@@ -106,15 +98,48 @@ function Field({
   );
 }
 
-function PartFormFields({
-  form,
-  pending,
+function PartForm({
+  recordId,
+  part,
+  defaultMarkupBps,
+  onDone,
 }: {
-  form: ReturnType<typeof useForm<PartFormValues>>;
-  pending: boolean;
+  recordId: string;
+  part?: PartRow;
+  defaultMarkupBps: number;
+  onDone: () => void;
 }) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const form = useForm<PartFormValues>({
+    resolver: zodResolver(partFormSchema),
+    defaultValues: part ? toFormValues(part) : emptyValues(defaultMarkupBps),
+  });
+
   return (
-    <div className="grid gap-3 px-4">
+    <form
+      className="grid gap-3 rounded-lg border border-border p-4"
+      onSubmit={form.handleSubmit((values) => {
+        startTransition(async () => {
+          const result = part
+            ? await updatePart(part.id, values)
+            : await createPart(recordId, values);
+          if (result.error) {
+            toast.error(result.error);
+            return;
+          }
+          toast.success(result.success);
+          onDone();
+          router.refresh();
+        });
+      })}
+    >
+      <div className="grid gap-1">
+        <p className="text-sm font-medium">
+          {part ? copy.parts.edit : copy.parts.add}
+        </p>
+        <p className="text-xs text-muted-foreground">{copy.parts.economics}</p>
+      </div>
       <Field
         id="part-name"
         label={copy.parts.name}
@@ -239,81 +264,21 @@ function PartFormFields({
           {...form.register("notes")}
         />
       </Field>
-    </div>
-  );
-}
-
-function PartSheet({
-  open,
-  onOpenChange,
-  recordId,
-  part,
-  defaultMarkupBps,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  recordId: string;
-  part?: PartRow;
-  defaultMarkupBps: number;
-}) {
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const form = useForm<PartFormValues>({
-    resolver: zodResolver(partFormSchema),
-    values: part ? toFormValues(part) : emptyValues(defaultMarkupBps),
-  });
-
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        side="right"
-        className="w-full gap-0 overflow-y-auto p-0 sm:max-w-md"
-        onOpenAutoFocus={(event) => {
-          event.preventDefault();
-          document.getElementById("part-name")?.focus();
-        }}
-      >
-        <form
-          className="flex min-h-0 flex-1 flex-col"
-          onSubmit={form.handleSubmit((values) => {
-            startTransition(async () => {
-              const result = part
-                ? await updatePart(part.id, values)
-                : await createPart(recordId, values);
-              if (result.error) {
-                toast.error(result.error);
-                return;
-              }
-              toast.success(result.success);
-              onOpenChange(false);
-              router.refresh();
-            });
-          })}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" className="h-10" disabled={pending}>
+          {copy.parts.save}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-10"
+          disabled={pending}
+          onClick={onDone}
         >
-          <SheetHeader className="border-b border-border">
-            <SheetTitle>{part ? copy.parts.edit : copy.parts.add}</SheetTitle>
-            <SheetDescription>{copy.parts.economics}</SheetDescription>
-          </SheetHeader>
-          <div className="flex-1 overflow-y-auto py-4">
-            <PartFormFields form={form} pending={pending} />
-          </div>
-          <SheetFooter className="border-t border-border sm:flex-row">
-            <Button type="submit" className="h-10" disabled={pending}>
-              {copy.parts.save}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className="h-10"
-              disabled={pending}
-              onClick={() => onOpenChange(false)}
-            >
-              {copy.common.cancel}
-            </Button>
-          </SheetFooter>
-        </form>
-      </SheetContent>
-    </Sheet>
+          {copy.common.cancel}
+        </Button>
+      </div>
+    </form>
   );
 }
 
@@ -373,28 +338,33 @@ export function RecordPartsSection({
   parts: PartRow[];
   defaultMarkupBps: number;
 }) {
-  const [sheet, setSheet] = useState<"closed" | "add" | string>("closed");
-
-  const openPart =
-    sheet !== "closed" && sheet !== "add"
-      ? parts.find((part) => part.id === sheet)
-      : undefined;
+  const [mode, setMode] = useState<"list" | "add" | string>("list");
 
   return (
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle>{copy.parts.section}</CardTitle>
-        <Button
-          type="button"
-          variant="outline"
-          className="h-9"
-          onClick={() => setSheet("add")}
-        >
-          {copy.parts.add}
-        </Button>
+        {mode === "list" ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="h-9"
+            onClick={() => setMode("add")}
+          >
+            {copy.parts.add}
+          </Button>
+        ) : null}
       </CardHeader>
       <CardContent className="grid gap-4">
-        {parts.length === 0 ? (
+        {mode === "add" ? (
+          <PartForm
+            recordId={recordId}
+            defaultMarkupBps={defaultMarkupBps}
+            onDone={() => setMode("list")}
+          />
+        ) : null}
+
+        {parts.length === 0 && mode === "list" ? (
           <p className="text-sm text-muted-foreground">{copy.parts.empty}</p>
         ) : null}
 
@@ -406,10 +376,22 @@ export function RecordPartsSection({
               part.markupBps,
               part.deliveryCostCents,
             );
+            if (mode === part.id) {
+              return (
+                <li key={part.id}>
+                  <PartForm
+                    recordId={recordId}
+                    part={part}
+                    defaultMarkupBps={defaultMarkupBps}
+                    onDone={() => setMode("list")}
+                  />
+                </li>
+              );
+            }
             return (
               <li
                 key={part.id}
-                className="grid gap-2 border border-border p-3 text-sm"
+                className="grid gap-2 rounded-lg border border-border p-3 text-sm"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="grid gap-1">
@@ -458,32 +440,24 @@ export function RecordPartsSection({
                     {part.notes}
                   </p>
                 ) : null}
-                <div className="flex flex-wrap gap-1">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-9"
-                    onClick={() => setSheet(part.id)}
-                  >
-                    {copy.common.edit}
-                  </Button>
-                  <RemovePartButton partId={part.id} />
-                </div>
+                {mode === "list" ? (
+                  <div className="flex flex-wrap gap-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-9"
+                      onClick={() => setMode(part.id)}
+                    >
+                      {copy.common.edit}
+                    </Button>
+                    <RemovePartButton partId={part.id} />
+                  </div>
+                ) : null}
               </li>
             );
           })}
         </ul>
       </CardContent>
-
-      <PartSheet
-        open={sheet !== "closed"}
-        onOpenChange={(open) => {
-          if (!open) setSheet("closed");
-        }}
-        recordId={recordId}
-        part={openPart}
-        defaultMarkupBps={defaultMarkupBps}
-      />
     </Card>
   );
 }
