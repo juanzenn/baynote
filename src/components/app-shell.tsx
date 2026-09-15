@@ -15,6 +15,7 @@ const primaryNav = [
   { href: routes.home, label: copy.nav.home },
   { href: routes.customers, label: copy.nav.customers },
   { href: routes.vehicles, label: copy.nav.vehicles },
+  { href: routes.works, label: copy.nav.jobs },
   { href: routes.settings, label: copy.nav.settings },
 ] as const;
 
@@ -69,10 +70,13 @@ export function AppShell({
       </main>
 
       <nav className="shrink-0 border-t border-border bg-background p-2 md:hidden">
-        <ul className="grid grid-cols-4 gap-1.5">
+        <ul className="grid grid-cols-5 gap-1">
           {primaryNav.map((item) => (
             <li key={item.href}>
-              <NavBox {...item} className="w-full justify-center py-2" />
+              <NavBox
+                {...item}
+                className="w-full justify-center px-1.5 py-2 tracking-[0.08em]"
+              />
             </li>
           ))}
         </ul>

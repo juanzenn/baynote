@@ -12,6 +12,7 @@ export const routes = {
   vehicles: "/vehiculos",
   vehicle: (id: string) => `/vehiculos/${id}` as const,
   vehicleEdit: (id: string) => `/vehiculos/${id}/editar` as const,
+  works: "/trabajos",
   addWork: "/agregar-trabajo",
   work: (id: string) => `/trabajos/${id}` as const,
   workEdit: (id: string) => `/trabajos/${id}/editar` as const,
@@ -24,6 +25,7 @@ export const appRoutes = [
   routes.home,
   routes.customers,
   routes.vehicles,
+  routes.works,
   routes.addWork,
   routes.settings,
 ] as const;

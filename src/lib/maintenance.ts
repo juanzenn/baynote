@@ -149,3 +149,34 @@ export async function listVehicleMaintenanceRecords(vehicleId: string) {
 
   return (data as DbRow[]).map(mapRecord);
 }
+
+/** Workshop-wide jobs list for the signed-in mechanic (RLS + user_id). */
+export async function listMaintenanceRecords() {
+  if (!getSupabasePublicEnv()) {
+    return [] as MaintenanceRecordRow[];
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return [];
+  }
+
+  const { data, error } = await supabase
+    .from("maintenance_records")
+    .select(
+      `${recordSelect}, vehicles(make, model, year, nickname, customers(name))`,
+    )
+    .eq("user_id", user.id)
+    .order("date", { ascending: false })
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    throw new Error(error.message || copy.maintenance.errors.load);
+  }
+
+  return (data as DbRow[]).map(mapRecord);
+}
