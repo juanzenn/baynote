@@ -607,6 +607,139 @@ export const laborEntries = pgTable(
   ],
 ).enableRLS();
 
+/**
+ * Workshop-scoped labor roles (e.g. “Trabajador principal” → 35%).
+ * Default share is stored in basis points (3500 = 35.00%).
+ */
+export const laborRoles = pgTable(
+  "labor_roles",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workshopId: uuid("workshop_id")
+      .notNull()
+      .references(() => workshops.id, { onDelete: "cascade" }),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "restrict" }),
+    name: text("name").notNull(),
+    defaultShareBps: integer("default_share_bps").notNull(),
+    status: entityStatus("status").notNull().default("active"),
+    ...timestamps,
+  },
+  (table) => [
+    index("labor_roles_workshop_id_idx").on(table.workshopId),
+    index("labor_roles_created_by_idx").on(table.createdBy),
+    check("labor_roles_name_not_blank", sql`btrim(${table.name}) <> ''`),
+    check(
+      "labor_roles_share_range",
+      sql`${table.defaultShareBps} > 0 and ${table.defaultShareBps} <= 10000`,
+    ),
+    pgPolicy("labor_roles_workshop_select", {
+      as: "permissive",
+      for: "select",
+      to: authenticatedRole,
+      using: memberOfWorkshop(table.workshopId),
+    }),
+    pgPolicy("labor_roles_workshop_insert", {
+      as: "permissive",
+      for: "insert",
+      to: authenticatedRole,
+      withCheck: memberInsertAsSelf(table.workshopId, table.createdBy),
+    }),
+    pgPolicy("labor_roles_workshop_update", {
+      as: "permissive",
+      for: "update",
+      to: authenticatedRole,
+      using: memberOfWorkshop(table.workshopId),
+      withCheck: memberOfWorkshop(table.workshopId),
+    }),
+    pgPolicy("labor_roles_workshop_delete", {
+      as: "permissive",
+      for: "delete",
+      to: authenticatedRole,
+      using: memberOfWorkshop(table.workshopId),
+    }),
+  ],
+).enableRLS();
+
+/**
+ * Per-job labor share assignments. Share is explicit (bps) so history stays
+ * auditable even if the role default changes later.
+ */
+export const laborAssignments = pgTable(
+  "labor_assignments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workshopId: uuid("workshop_id")
+      .notNull()
+      .references(() => workshops.id, { onDelete: "cascade" }),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "restrict" }),
+    maintenanceRecordId: uuid("maintenance_record_id")
+      .notNull()
+      .references(() => maintenanceRecords.id, { onDelete: "cascade" }),
+    laborRoleId: uuid("labor_role_id").references(() => laborRoles.id, {
+      onDelete: "set null",
+    }),
+    /** Workshop member when assigning an account; null for named workers. */
+    memberUserId: uuid("member_user_id").references(() => profiles.id, {
+      onDelete: "set null",
+    }),
+    /** Free-text name when the worker has no workshop account. */
+    workerName: text("worker_name"),
+    shareBps: integer("share_bps").notNull(),
+    sortOrder: integer("sort_order").notNull().default(0),
+    ...timestamps,
+  },
+  (table) => [
+    index("labor_assignments_workshop_id_idx").on(table.workshopId),
+    index("labor_assignments_created_by_idx").on(table.createdBy),
+    index("labor_assignments_record_id_idx").on(table.maintenanceRecordId),
+    index("labor_assignments_role_id_idx").on(table.laborRoleId),
+    check(
+      "labor_assignments_share_range",
+      sql`${table.shareBps} > 0 and ${table.shareBps} <= 10000`,
+    ),
+    check(
+      "labor_assignments_worker_present",
+      sql`(
+        ${table.memberUserId} is not null
+        and ( ${table.workerName} is null or btrim(${table.workerName}) = '' )
+      ) or (
+        ${table.memberUserId} is null
+        and ${table.workerName} is not null
+        and btrim(${table.workerName}) <> ''
+      )`,
+    ),
+    pgPolicy("labor_assignments_workshop_select", {
+      as: "permissive",
+      for: "select",
+      to: authenticatedRole,
+      using: memberOfWorkshop(table.workshopId),
+    }),
+    pgPolicy("labor_assignments_workshop_insert", {
+      as: "permissive",
+      for: "insert",
+      to: authenticatedRole,
+      withCheck: memberInsertAsSelf(table.workshopId, table.createdBy),
+    }),
+    pgPolicy("labor_assignments_workshop_update", {
+      as: "permissive",
+      for: "update",
+      to: authenticatedRole,
+      using: memberOfWorkshop(table.workshopId),
+      withCheck: memberOfWorkshop(table.workshopId),
+    }),
+    pgPolicy("labor_assignments_workshop_delete", {
+      as: "permissive",
+      for: "delete",
+      to: authenticatedRole,
+      using: memberOfWorkshop(table.workshopId),
+    }),
+  ],
+).enableRLS();
+
 export const photos = pgTable(
   "photos",
   {
@@ -722,5 +855,7 @@ export type Vehicle = typeof vehicles.$inferSelect;
 export type MaintenanceRecord = typeof maintenanceRecords.$inferSelect;
 export type Part = typeof parts.$inferSelect;
 export type LaborEntry = typeof laborEntries.$inferSelect;
+export type LaborRole = typeof laborRoles.$inferSelect;
+export type LaborAssignment = typeof laborAssignments.$inferSelect;
 export type Photo = typeof photos.$inferSelect;
 export type VehiclePhoto = typeof vehiclePhotos.$inferSelect;

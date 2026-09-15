@@ -696,7 +696,10 @@ export function WorkDetailPageSkeleton({
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <SkeletonLineItemsSection />
-        <SkeletonLineItemsSection />
+        <div className="grid gap-6">
+          <SkeletonLineItemsSection />
+          <SkeletonLineItemsSection />
+        </div>
       </div>
 
       <section className="tick-frame grid gap-3 border border-border bg-card px-4 py-4">
@@ -862,6 +865,7 @@ export function SettingsAjustesPageSkeleton({
       <SkeletonSettingsSection fields={1} twoColumn={false} />
       <SkeletonSettingsSection fields={3} />
       <SkeletonSettingsSection fields={2} />
+      <SkeletonSettingsSection fields={2} twoColumn={false} />
       <SkeletonSettingsSection fields={3} />
       <section className="border border-border">
         <div className="flex items-baseline gap-3 bg-foreground px-4 py-3">

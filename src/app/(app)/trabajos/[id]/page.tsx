@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { BackLink } from "@/components/back-link";
 import { DiscardDraftButton } from "@/components/discard-draft-button";
 import { RecordCostSummaryCard } from "@/components/record-cost-summary";
+import { RecordLaborAssignmentsSection } from "@/components/record-labor-assignments";
 import { RecordLaborSection } from "@/components/record-labor-section";
 import { RecordPartsSection } from "@/components/record-parts-section";
 import { RecordPhotoGallery } from "@/components/record-photo-gallery";
@@ -19,9 +20,12 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { listAssignmentMembers } from "@/lib/actions/labor-assignments";
 import { recordCostSummary } from "@/lib/calculations/summary";
 import { copy } from "@/lib/copy";
 import { listRecordLabor } from "@/lib/labor";
+import { listRecordLaborAssignments } from "@/lib/labor-assignments";
+import { listLaborRoles } from "@/lib/labor-roles";
 import { getMaintenanceRecord } from "@/lib/maintenance";
 import { listRecordParts } from "@/lib/parts";
 import { listRecordPhotos } from "@/lib/photos";
@@ -59,16 +63,22 @@ export default async function TrabajoDetailPage({
     notFound();
   }
 
-  const [photos, parts, labor, profile] = await Promise.all([
-    listRecordPhotos(record.id),
-    listRecordParts(record.id),
-    listRecordLabor(record.id),
-    getWorkshopProfile(),
-  ]);
+  const [photos, parts, labor, profile, assignments, roles, membersResult] =
+    await Promise.all([
+      listRecordPhotos(record.id),
+      listRecordParts(record.id),
+      listRecordLabor(record.id),
+      getWorkshopProfile(),
+      listRecordLaborAssignments(record.id),
+      listLaborRoles(),
+      listAssignmentMembers(),
+    ]);
   const canAddPhotos =
     record.status === "draft" || record.status === "in_progress";
   const markupBps = profile?.partsMarkupBps ?? 0;
   const defaultLaborRateCents = profile?.defaultLaborRateCents ?? 0;
+  const assignmentMembers =
+    membersResult && "members" in membersResult ? membersResult.members : [];
   const costSummary = recordCostSummary(
     parts.map((p) => ({
       quantity: p.quantity,
@@ -195,11 +205,20 @@ export default async function TrabajoDetailPage({
           defaultMarkupBps={markupBps}
         />
 
-        <RecordLaborSection
-          recordId={record.id}
-          entries={labor}
-          defaultRateCents={defaultLaborRateCents}
-        />
+        <div className="grid gap-6">
+          <RecordLaborSection
+            recordId={record.id}
+            entries={labor}
+            defaultRateCents={defaultLaborRateCents}
+          />
+          <RecordLaborAssignmentsSection
+            recordId={record.id}
+            assignments={assignments}
+            roles={roles}
+            members={assignmentMembers}
+            laborTotalCents={costSummary.labor}
+          />
+        </div>
       </div>
 
       <RecordCostSummaryCard summary={costSummary} />

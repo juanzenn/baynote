@@ -28,6 +28,8 @@ begin
     'maintenance_records',
     'parts',
     'labor_entries',
+    'labor_roles',
+    'labor_assignments',
     'photos',
     'vehicle_photos'
   ]
@@ -159,6 +161,8 @@ declare
     'maintenance_records',
     'parts',
     'labor_entries',
+    'labor_roles',
+    'labor_assignments',
     'photos',
     'vehicle_photos'
   ];
@@ -438,6 +442,8 @@ grant select, insert, update, delete on
   public.maintenance_records,
   public.parts,
   public.labor_entries,
+  public.labor_roles,
+  public.labor_assignments,
   public.photos,
   public.vehicle_photos
   to authenticated;

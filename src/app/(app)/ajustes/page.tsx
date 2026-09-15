@@ -1,15 +1,17 @@
 import { SettingsForms } from "@/components/settings-forms";
 import { getActiveInvite, listTeamMembers } from "@/lib/actions/team";
 import { copy } from "@/lib/copy";
+import { listLaborRoles } from "@/lib/labor-roles";
 import { getSessionUser, getWorkshopProfile } from "@/lib/profile";
 
 export const metadata = { title: copy.settings.title };
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
-  const [profile, user] = await Promise.all([
+  const [profile, user, laborRoles] = await Promise.all([
     getWorkshopProfile(),
     getSessionUser(),
+    listLaborRoles({ includeArchived: true }),
   ]);
 
   const isOwner = profile?.role === "owner";
@@ -41,6 +43,7 @@ export default async function SettingsPage() {
       email={user?.email ?? null}
       members={members}
       activeInviteExpiresAt={activeInviteExpiresAt}
+      laborRoles={laborRoles}
     />
   );
 }

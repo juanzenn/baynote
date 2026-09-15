@@ -5,6 +5,7 @@ import { useState, useTransition, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
+import { LaborRolesSection } from "@/components/labor-roles-settings";
 import { TeamSection } from "@/components/team-settings";
 import { Button } from "@/components/ui/button";
 import { InlineError } from "@/components/ui/inline-error";
@@ -18,6 +19,7 @@ import {
 import { updateWorkshopSettings } from "@/lib/actions/settings";
 import type { TeamMember } from "@/lib/actions/team";
 import { copy } from "@/lib/copy";
+import type { LaborRoleRow } from "@/lib/labor-roles";
 import { bpsToPercentString, centsToDollarString } from "@/lib/money";
 import type { WorkshopProfile } from "@/lib/profile";
 import { cn } from "@/lib/utils";
@@ -39,11 +41,13 @@ export function SettingsForms({
   email,
   members,
   activeInviteExpiresAt,
+  laborRoles,
 }: {
   profile: WorkshopProfile;
   email: string | null;
   members: TeamMember[];
   activeInviteExpiresAt: string | null;
+  laborRoles: LaborRoleRow[];
 }) {
   const isOwner = profile.role === "owner";
   let section = 1;
@@ -85,6 +89,8 @@ export function SettingsForms({
           activeInviteExpiresAt={activeInviteExpiresAt}
         />
       ) : null}
+
+      <LaborRolesSection index={nextIndex()} roles={laborRoles} />
 
       <PasswordForm index={nextIndex()} />
 
