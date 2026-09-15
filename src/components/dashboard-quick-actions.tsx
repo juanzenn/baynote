@@ -11,9 +11,8 @@ const actions = [
     index: "01",
   },
   {
-    href: routes.customers,
+    href: routes.vehicleNew,
     label: copy.dashboard.addVehicle,
-    hint: copy.dashboard.addVehicleHint,
     index: "02",
   },
   {
@@ -44,15 +43,8 @@ export function DashboardQuickActions({ className }: { className?: string }) {
           className="grid min-h-28 content-between gap-3 bg-background px-4 py-5 transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
           <span className="section-label numeric">{action.index}</span>
-          <span className="grid gap-1">
-            <span className="heading-section text-base leading-snug">
-              {action.label}
-            </span>
-            {"hint" in action && action.hint ? (
-              <span className="text-xs leading-snug text-muted-foreground">
-                {action.hint}
-              </span>
-            ) : null}
+          <span className="heading-section text-base leading-snug">
+            {action.label}
           </span>
         </Link>
       ))}

@@ -10,6 +10,7 @@ export const routes = {
   customerVehicleNew: (customerId: string) =>
     `/clientes/${customerId}/vehiculos/nuevo` as const,
   vehicles: "/vehiculos",
+  vehicleNew: "/vehiculos/nuevo",
   vehicle: (id: string) => `/vehiculos/${id}` as const,
   vehicleEdit: (id: string) => `/vehiculos/${id}/editar` as const,
   addWork: "/agregar-trabajo",
