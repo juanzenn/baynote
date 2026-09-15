@@ -17,6 +17,7 @@ export type MaintenanceRecordRow = {
   internalNotes: string | null;
   nextServiceDate: string | null;
   nextServiceKm: number | null;
+  shareToken: string;
   createdAt: string;
   updatedAt: string;
   vehicleLabel?: string | null;
@@ -35,6 +36,7 @@ type DbRow = {
   internal_notes: string | null;
   next_service_date: string | null;
   next_service_km: number | null;
+  share_token: string;
   created_at: string;
   updated_at: string;
   vehicles?:
@@ -81,6 +83,7 @@ function mapRecord(row: DbRow): MaintenanceRecordRow {
     internalNotes: row.internal_notes,
     nextServiceDate: row.next_service_date,
     nextServiceKm: row.next_service_km,
+    shareToken: row.share_token,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     vehicleLabel,
@@ -89,7 +92,7 @@ function mapRecord(row: DbRow): MaintenanceRecordRow {
 }
 
 const recordSelect =
-  "id, vehicle_id, title, description, date, km, status, owner_notes, internal_notes, next_service_date, next_service_km, created_at, updated_at";
+  "id, vehicle_id, title, description, date, km, status, owner_notes, internal_notes, next_service_date, next_service_km, share_token, created_at, updated_at";
 
 export async function getMaintenanceRecord(id: string) {
   if (!getSupabasePublicEnv()) {

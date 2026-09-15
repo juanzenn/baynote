@@ -233,11 +233,18 @@ export const maintenanceRecords = pgTable(
     internalNotes: text("internal_notes"),
     nextServiceDate: date("next_service_date"),
     nextServiceKm: integer("next_service_km"),
+    /**
+     * Opaque public share token. Knowing the UUID is the access gate for the
+     * unprivileged client job view (`/t/[token]`); never treat as secret beyond
+     * link unguessability.
+     */
+    shareToken: uuid("share_token").notNull().defaultRandom(),
     ...timestamps,
   },
   (table) => [
     index("maintenance_records_user_id_idx").on(table.userId),
     index("maintenance_records_vehicle_id_idx").on(table.vehicleId),
+    uniqueIndex("maintenance_records_share_token_uidx").on(table.shareToken),
     check("maintenance_title_not_blank", sql`btrim(${table.title}) <> ''`),
     check(
       "maintenance_description_not_blank",

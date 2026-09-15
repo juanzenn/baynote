@@ -4,6 +4,11 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getSupabasePublicEnv } from "@/lib/env";
 import { authRoutes, defaultSignedInRoute, routes } from "@/lib/routes";
 
+/** Public client share links (`/t/<share_token>`) skip auth redirects. */
+function isPublicSharePath(pathname: string) {
+  return /^\/t\/[^/]+$/.test(pathname);
+}
+
 export async function updateSession(request: NextRequest) {
   const env = getSupabasePublicEnv();
   if (!env) {
@@ -35,6 +40,7 @@ export async function updateSession(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
   const isAuthRoute = authRoutes.some((route) => pathname === route);
+  const isPublicShare = isPublicSharePath(pathname);
 
   if (pathname === routes.root) {
     const url = request.nextUrl.clone();
@@ -42,7 +48,7 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  if (!user && !isAuthRoute) {
+  if (!user && !isAuthRoute && !isPublicShare) {
     const url = request.nextUrl.clone();
     url.pathname = routes.signIn;
     return NextResponse.redirect(url);

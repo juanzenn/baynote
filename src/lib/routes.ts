@@ -24,6 +24,10 @@ export const routes = {
       ? (`/trabajos/${id}/editar?from=list` as const)
       : (`/trabajos/${id}/editar` as const),
   settings: "/ajustes",
+  /** Unauthenticated client job share view (`share_token`). */
+  publicJob: (shareToken: string) => `/t/${shareToken}` as const,
+  /** Mechanic print/PDF quote surface for a job. */
+  workQuote: (id: string) => `/trabajos/${id}/cotizacion` as const,
 } as const;
 
 /** Query value used when navigating list → job detail (back-to-list affordance). */
