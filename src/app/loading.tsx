@@ -1,9 +1,9 @@
-import { copy } from "@/lib/copy";
+import { PageSkeleton } from "@/components/skeletons";
 
 export default function Loading() {
   return (
-    <main className="flex flex-1 items-center justify-center px-6 py-16 text-muted-foreground">
-      {copy.common.loading}
+    <main className="flex flex-1 flex-col px-4 py-6 sm:px-6">
+      <PageSkeleton />
     </main>
   );
 }

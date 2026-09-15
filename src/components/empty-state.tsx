@@ -30,12 +30,15 @@ export function EmptyState({
   );
 }
 
+/** Text-only loading fallback. Route loaders should prefer `PageSkeleton`. */
 export function PageLoading({ label }: { label: string }) {
   return (
     <div
       className="page-frame place-items-center py-16 text-muted-foreground"
       role="status"
       aria-live="polite"
+      aria-busy="true"
+      aria-label={label}
     >
       {label}
     </div>
