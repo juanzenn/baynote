@@ -5,16 +5,17 @@ import { copy } from "@/lib/copy";
 export default function InviteLoading() {
   return (
     <SkeletonBusy
-      className="mx-auto flex min-h-dvh max-w-md items-center px-4 py-10"
+      className="flex min-h-dvh flex-1 items-center justify-center px-4 py-10"
       label={copy.invite.loading}
     >
-      <div className="grid w-full gap-6">
+      <div className="grid w-full max-w-lg gap-6">
         <div className="flex justify-center">
           <Skeleton className="h-8 w-36" />
         </div>
         <div className="grid gap-4 border border-border p-6">
           <SkeletonTitle wide className="h-8" />
           <Skeleton className="h-4 w-48" />
+          <SkeletonFormField />
           <SkeletonFormField />
           <SkeletonFormField />
           <SkeletonFormField />

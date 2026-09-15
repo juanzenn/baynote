@@ -254,15 +254,15 @@ function InviteCard({
   children: ReactNode;
 }) {
   return (
-    <div className="grid gap-6">
+    <div className="grid w-full gap-6">
       <div className="text-center">
-        <p className="font-display text-3xl uppercase tracking-[0.16em] text-primary">
+        <p className="font-display text-3xl uppercase tracking-[0.16em] text-primary md:text-4xl">
           {copy.appName}
         </p>
       </div>
-      <Card>
+      <Card className="w-full">
         <CardHeader>
-          <h1 className="font-display text-2xl leading-snug tracking-[0.04em]">
+          <h1 className="font-display text-2xl leading-snug tracking-[0.04em] md:text-3xl">
             {title}
           </h1>
           <CardDescription>{description}</CardDescription>
