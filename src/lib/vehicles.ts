@@ -3,6 +3,7 @@ import "server-only";
 import { copy } from "@/lib/copy";
 import { getSupabasePublicEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
+import { lookupWorkshopId } from "@/lib/workshop";
 
 export type VehicleRecord = {
   id: string;
@@ -97,10 +98,15 @@ export async function listVehicles(status: "active" | "archived" = "active") {
     return [];
   }
 
+  const workshopId = await lookupWorkshopId(supabase, user.id);
+  if (!workshopId) {
+    return [];
+  }
+
   const { data, error } = await supabase
     .from("vehicles")
     .select(`${vehicleSelect}, customers(name)`)
-    .eq("user_id", user.id)
+    .eq("workshop_id", workshopId)
     .eq("status", status)
     .order("created_at", { ascending: false });
 
@@ -128,10 +134,15 @@ export async function listCustomerVehicles(
     return [];
   }
 
+  const workshopId = await lookupWorkshopId(supabase, user.id);
+  if (!workshopId) {
+    return [];
+  }
+
   let query = supabase
     .from("vehicles")
     .select(vehicleSelect)
-    .eq("user_id", user.id)
+    .eq("workshop_id", workshopId)
     .eq("customer_id", customerId)
     .order("created_at", { ascending: false });
 
@@ -162,10 +173,15 @@ export async function getVehicle(id: string) {
     return null;
   }
 
+  const workshopId = await lookupWorkshopId(supabase, user.id);
+  if (!workshopId) {
+    return null;
+  }
+
   const { data, error } = await supabase
     .from("vehicles")
     .select(`${vehicleSelect}, customers(name)`)
-    .eq("user_id", user.id)
+    .eq("workshop_id", workshopId)
     .eq("id", id)
     .maybeSingle();
 

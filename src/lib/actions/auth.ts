@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { toSignupUserMetadata } from "../../../db/schema";
+import { acceptPendingInviteFromMetadata } from "@/lib/actions/invite";
 import { mapAuthError } from "@/lib/auth-errors";
 import { copy } from "@/lib/copy";
 import { getSupabasePublicEnv } from "@/lib/env";
@@ -13,27 +14,56 @@ import {
   changePasswordSchema,
   signInSchema,
   signUpSchema,
+  updateDisplayNameSchema,
 } from "@/lib/validations/auth";
 import { settingsToColumns } from "@/lib/validations/settings";
+import { requireUser } from "@/lib/workshop";
 
-async function writeWorkshopProfile(
+async function writeSoloSignup(
   userId: string,
+  displayName: string,
+  email: string | undefined,
   columns: ReturnType<typeof settingsToColumns>,
 ) {
   const supabase = await createClient();
-  const meta = toSignupUserMetadata(columns);
-  const { error } = await supabase.from("profiles").upsert(
+  const meta = toSignupUserMetadata({
+    displayName,
+    ...columns,
+  });
+
+  const { error: profileError } = await supabase.from("profiles").upsert(
     {
       id: userId,
-      workshop_name: meta.workshop_name || null,
-      parts_markup_bps: meta.parts_markup_bps,
-      default_labor_rate_cents: meta.default_labor_rate_cents,
+      display_name: meta.display_name,
+      email: email ?? null,
     },
     { onConflict: "id" },
   );
 
-  if (error && error.code !== "23505") {
-    return error.message;
+  if (profileError && profileError.code !== "23505") {
+    return profileError.message;
+  }
+
+  // Trigger may have created workshop already; update economics/name from form.
+  const { data: membership } = await supabase
+    .from("workshop_members")
+    .select("workshop_id")
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (membership?.workshop_id) {
+    const { error: workshopError } = await supabase
+      .from("workshops")
+      .update({
+        name: meta.workshop_name || null,
+        parts_markup_bps: meta.parts_markup_bps,
+        default_labor_rate_cents: meta.default_labor_rate_cents,
+      })
+      .eq("id", membership.workshop_id);
+
+    if (workshopError) {
+      return workshopError.message;
+    }
   }
 
   return null;
@@ -58,6 +88,8 @@ export async function signIn(input: unknown) {
   if (error) {
     return { error: mapAuthError(error.message) };
   }
+
+  await acceptPendingInviteFromMetadata();
 
   revalidatePath("/", "layout");
   redirect(routes.home);
@@ -84,7 +116,10 @@ export async function signUp(input: unknown) {
     email: parsed.data.email,
     password: parsed.data.password,
     options: {
-      data: toSignupUserMetadata(columns),
+      data: toSignupUserMetadata({
+        displayName: parsed.data.displayName,
+        ...columns,
+      }),
     },
   });
 
@@ -92,10 +127,13 @@ export async function signUp(input: unknown) {
     return { error: mapAuthError(error.message) };
   }
 
-  // With a session, UPDATE the trigger-created row (do not insert-ignore).
-  // Without a session (email confirm), handle_new_user reads raw_user_meta_data.
   if (data.session && data.user) {
-    const profileError = await writeWorkshopProfile(data.user.id, columns);
+    const profileError = await writeSoloSignup(
+      data.user.id,
+      parsed.data.displayName,
+      data.user.email ?? parsed.data.email,
+      columns,
+    );
     if (profileError) {
       return { error: copy.auth.errors.profileSave };
     }
@@ -107,6 +145,33 @@ export async function signUp(input: unknown) {
 
   revalidatePath("/", "layout");
   redirect(routes.home);
+}
+
+export async function updateDisplayName(input: unknown) {
+  const auth = await requireUser();
+  if ("error" in auth) {
+    return { error: auth.error };
+  }
+
+  const parsed = updateDisplayNameSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      error: parsed.error.issues[0]?.message ?? copy.settings.errors.save,
+    };
+  }
+
+  const { error } = await auth.supabase
+    .from("profiles")
+    .update({ display_name: parsed.data.displayName })
+    .eq("id", auth.user.id);
+
+  if (error) {
+    return { error: copy.settings.errors.save };
+  }
+
+  revalidatePath(routes.settings);
+  revalidatePath("/", "layout");
+  return { success: copy.settings.displayNameSaved };
 }
 
 export async function signOut() {

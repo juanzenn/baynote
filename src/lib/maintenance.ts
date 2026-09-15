@@ -4,6 +4,7 @@ import { copy } from "@/lib/copy";
 import { getSupabasePublicEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import type { recordStatusValues } from "@/lib/validations/maintenance";
+import { lookupWorkshopId } from "@/lib/workshop";
 
 export type MaintenanceRecordRow = {
   id: string;
@@ -108,12 +109,17 @@ export async function getMaintenanceRecord(id: string) {
     return null;
   }
 
+  const workshopId = await lookupWorkshopId(supabase, user.id);
+  if (!workshopId) {
+    return null;
+  }
+
   const { data, error } = await supabase
     .from("maintenance_records")
     .select(
       `${recordSelect}, vehicles(make, model, year, nickname, customers(name))`,
     )
-    .eq("user_id", user.id)
+    .eq("workshop_id", workshopId)
     .eq("id", id)
     .maybeSingle();
 
@@ -138,10 +144,15 @@ export async function listVehicleMaintenanceRecords(vehicleId: string) {
     return [];
   }
 
+  const workshopId = await lookupWorkshopId(supabase, user.id);
+  if (!workshopId) {
+    return [];
+  }
+
   const { data, error } = await supabase
     .from("maintenance_records")
     .select(recordSelect)
-    .eq("user_id", user.id)
+    .eq("workshop_id", workshopId)
     .eq("vehicle_id", vehicleId)
     .order("date", { ascending: false })
     .order("created_at", { ascending: false });
@@ -153,7 +164,7 @@ export async function listVehicleMaintenanceRecords(vehicleId: string) {
   return (data as DbRow[]).map(mapRecord);
 }
 
-/** Workshop-wide jobs list for the signed-in mechanic (RLS + user_id). */
+/** Workshop-wide jobs list for the signed-in mechanic (RLS + workshop_id). */
 export async function listMaintenanceRecords() {
   if (!getSupabasePublicEnv()) {
     return [] as MaintenanceRecordRow[];
@@ -168,12 +179,17 @@ export async function listMaintenanceRecords() {
     return [];
   }
 
+  const workshopId = await lookupWorkshopId(supabase, user.id);
+  if (!workshopId) {
+    return [];
+  }
+
   const { data, error } = await supabase
     .from("maintenance_records")
     .select(
       `${recordSelect}, vehicles(make, model, year, nickname, customers(name))`,
     )
-    .eq("user_id", user.id)
+    .eq("workshop_id", workshopId)
     .order("date", { ascending: false })
     .order("created_at", { ascending: false });
 

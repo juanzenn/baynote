@@ -5,32 +5,14 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 
 import { copy } from "@/lib/copy";
-import { getSupabasePublicEnv } from "@/lib/env";
 import { routes } from "@/lib/routes";
 import {
   MAX_PHOTOS_PER_RECORD,
   WORKSHOP_MEDIA_BUCKET,
   recordPhotoPath,
 } from "@/lib/supabase/storage";
-import { createClient } from "@/lib/supabase/server";
 import { photoTypeValues, type PhotoType } from "@/lib/photo-shared";
-
-async function requireUser() {
-  if (!getSupabasePublicEnv()) {
-    return { error: copy.auth.errors.missingConfig as string };
-  }
-
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return { error: copy.auth.errors.unauthenticated as string };
-  }
-
-  return { supabase, user };
-}
+import { requireWorkshop } from "@/lib/workshop";
 
 function isPhotoType(value: string): value is PhotoType {
   return (photoTypeValues as readonly string[]).includes(value);
@@ -40,7 +22,7 @@ export async function uploadRecordPhotos(
   recordId: string,
   formData: FormData,
 ) {
-  const auth = await requireUser();
+  const auth = await requireWorkshop();
   if ("error" in auth) {
     return { error: auth.error };
   }
@@ -49,7 +31,7 @@ export async function uploadRecordPhotos(
     .from("maintenance_records")
     .select("id, vehicle_id, status")
     .eq("id", recordId)
-    .eq("user_id", auth.user.id)
+    .eq("workshop_id", auth.workshopId)
     .maybeSingle();
 
   if (recordError || !record) {
@@ -83,7 +65,7 @@ export async function uploadRecordPhotos(
   const { count, error: countError } = await auth.supabase
     .from("photos")
     .select("id", { count: "exact", head: true })
-    .eq("user_id", auth.user.id)
+    .eq("workshop_id", auth.workshopId)
     .eq("maintenance_record_id", recordId);
 
   if (countError) {
@@ -103,7 +85,7 @@ export async function uploadRecordPhotos(
   for (const file of toUpload) {
     const fileName = `${randomUUID()}.jpg`;
     const path = recordPhotoPath(
-      auth.user.id,
+      auth.workshopId,
       record.vehicle_id,
       recordId,
       photoType,
@@ -124,7 +106,8 @@ export async function uploadRecordPhotos(
     }
 
     const { error: insertError } = await auth.supabase.from("photos").insert({
-      user_id: auth.user.id,
+      workshop_id: auth.workshopId,
+      created_by: auth.user.id,
       maintenance_record_id: recordId,
       storage_path: path,
       photo_type: photoType,
@@ -164,7 +147,7 @@ export async function uploadRecordPhotos(
 }
 
 export async function deleteRecordPhoto(photoId: string) {
-  const auth = await requireUser();
+  const auth = await requireWorkshop();
   if ("error" in auth) {
     return { error: auth.error };
   }
@@ -175,7 +158,7 @@ export async function deleteRecordPhoto(photoId: string) {
       "id, storage_path, maintenance_record_id, maintenance_records(status, vehicle_id)",
     )
     .eq("id", photoId)
-    .eq("user_id", auth.user.id)
+    .eq("workshop_id", auth.workshopId)
     .maybeSingle();
 
   if (photoError || !photo) {
@@ -200,7 +183,7 @@ export async function deleteRecordPhoto(photoId: string) {
     .from("photos")
     .delete()
     .eq("id", photoId)
-    .eq("user_id", auth.user.id);
+    .eq("workshop_id", auth.workshopId);
 
   if (deleteRowError) {
     return { error: copy.photos.errors.remove };

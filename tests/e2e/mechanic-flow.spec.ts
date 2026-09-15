@@ -32,6 +32,7 @@ async function signInOrUp(page: Page) {
     await page.goto("/crear-cuenta");
     await expect(page.getByRole("heading", { name: "Crear cuenta" })).toBeVisible();
     await page.locator("#email").fill(email);
+    await page.locator("#displayName").fill("E2E Mecánico");
     await page.locator("#password").fill(password);
     await page.locator("#confirmPassword").fill(password);
     await page.locator("#workshopName").fill("Taller E2E");

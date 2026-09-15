@@ -3,17 +3,17 @@
 import { revalidatePath } from "next/cache";
 
 import { copy } from "@/lib/copy";
-import { getSupabasePublicEnv } from "@/lib/env";
 import { routes } from "@/lib/routes";
-import { createClient } from "@/lib/supabase/server";
 import {
   settingsToColumns,
   workshopSettingsSchema,
 } from "@/lib/validations/settings";
+import { requireWorkshopOwner } from "@/lib/workshop";
 
 export async function updateWorkshopSettings(input: unknown) {
-  if (!getSupabasePublicEnv()) {
-    return { error: copy.auth.errors.missingConfig };
+  const auth = await requireWorkshopOwner();
+  if ("error" in auth) {
+    return { error: auth.error };
   }
 
   const parsed = workshopSettingsSchema.safeParse(input);
@@ -23,24 +23,15 @@ export async function updateWorkshopSettings(input: unknown) {
     };
   }
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return { error: copy.auth.errors.unauthenticated };
-  }
-
   const columns = settingsToColumns(parsed.data);
-  const { error } = await supabase
-    .from("profiles")
+  const { error } = await auth.supabase
+    .from("workshops")
     .update({
-      workshop_name: columns.workshopName || null,
+      name: columns.workshopName || null,
       parts_markup_bps: columns.partsMarkupBps,
       default_labor_rate_cents: columns.defaultLaborRateCents,
     })
-    .eq("id", user.id);
+    .eq("id", auth.workshopId);
 
   if (error) {
     return { error: copy.settings.errors.save };

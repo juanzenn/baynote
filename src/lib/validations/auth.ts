@@ -14,6 +14,12 @@ const passwordField = z
   .min(1, copy.auth.errors.required)
   .min(8, copy.auth.errors.minPassword);
 
+export const displayNameSchema = z
+  .string()
+  .trim()
+  .min(1, copy.settings.errors.displayName)
+  .max(80, copy.auth.errors.displayName);
+
 /** Workshop fields at signup: same shape as Ajustes, but nombre del taller is required. */
 const signupWorkshopFields = workshopSettingsSchema.extend({
   workshopName: z
@@ -30,6 +36,7 @@ export const signInSchema = z.object({
 
 export const signUpSchema = signupWorkshopFields
   .extend({
+    displayName: displayNameSchema,
     email: emailField,
     password: passwordField,
     confirmPassword: z.string().min(1, copy.auth.errors.required),
@@ -38,6 +45,25 @@ export const signUpSchema = signupWorkshopFields
     message: copy.auth.errors.mismatch,
     path: ["confirmPassword"],
   });
+
+export const inviteSignUpSchema = z
+  .object({
+    displayName: displayNameSchema,
+    email: emailField,
+    password: passwordField,
+    confirmPassword: z.string().min(1, copy.auth.errors.required),
+    inviteToken: z.string().trim().min(1, copy.invite.invalid),
+  })
+  .refine((value) => value.password === value.confirmPassword, {
+    message: copy.auth.errors.mismatch,
+    path: ["confirmPassword"],
+  });
+
+export const inviteSignInSchema = z.object({
+  email: emailField,
+  password: z.string().min(1, copy.auth.errors.required),
+  inviteToken: z.string().trim().min(1, copy.invite.invalid),
+});
 
 export const changePasswordSchema = z
   .object({
@@ -54,6 +80,13 @@ export const changePasswordSchema = z
     path: ["newPassword"],
   });
 
+export const updateDisplayNameSchema = z.object({
+  displayName: displayNameSchema,
+});
+
 export type SignInValues = z.infer<typeof signInSchema>;
 export type SignUpValues = z.infer<typeof signUpSchema>;
+export type InviteSignUpValues = z.infer<typeof inviteSignUpSchema>;
+export type InviteSignInValues = z.infer<typeof inviteSignInSchema>;
 export type ChangePasswordValues = z.infer<typeof changePasswordSchema>;
+export type UpdateDisplayNameValues = z.infer<typeof updateDisplayNameSchema>;

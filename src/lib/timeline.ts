@@ -11,6 +11,7 @@ import {
 } from "@/lib/maintenance";
 import { centsToDollarString } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
+import { lookupWorkshopId } from "@/lib/workshop";
 
 export type TimelineItem = MaintenanceRecordRow & {
   photoCount: number;
@@ -39,6 +40,11 @@ export async function listVehicleTimeline(
     return [];
   }
 
+  const workshopId = await lookupWorkshopId(supabase, user.id);
+  if (!workshopId) {
+    return [];
+  }
+
   const ids = records.map((r) => r.id);
 
   const [{ data: photoRows }, { data: partRows }, { data: laborRows }] =
@@ -46,19 +52,19 @@ export async function listVehicleTimeline(
       supabase
         .from("photos")
         .select("maintenance_record_id")
-        .eq("user_id", user.id)
+        .eq("workshop_id", workshopId)
         .in("maintenance_record_id", ids),
       supabase
         .from("parts")
         .select(
           "quantity, unit_cost_cents, markup_bps, delivery_cost_cents, maintenance_record_id",
         )
-        .eq("user_id", user.id)
+        .eq("workshop_id", workshopId)
         .in("maintenance_record_id", ids),
       supabase
         .from("labor_entries")
         .select("duration_minutes, hourly_rate_cents, maintenance_record_id")
-        .eq("user_id", user.id)
+        .eq("workshop_id", workshopId)
         .in("maintenance_record_id", ids),
     ]);
 

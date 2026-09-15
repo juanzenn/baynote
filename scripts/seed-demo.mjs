@@ -76,35 +76,73 @@ async function findUserIdByEmail(target) {
   }
 }
 
-async function upsertProfile(userId) {
-  const { error } = await admin.from("profiles").upsert(
+async function ensureWorkshop(userId) {
+  const { error: profileError } = await admin.from("profiles").upsert(
     {
       id: userId,
-      workshop_name: "Taller El Motor",
-      parts_markup_bps: 2500,
-      default_labor_rate_cents: 2500,
+      display_name: "Demo",
+      email,
     },
     { onConflict: "id" },
   );
-  if (error) fail(`profile: ${error.message}`);
+  if (profileError) fail(`profile: ${profileError.message}`);
+
+  const { data: membership, error: memberErr } = await admin
+    .from("workshop_members")
+    .select("workshop_id")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (memberErr) fail(memberErr.message);
+
+  if (membership?.workshop_id) {
+    const { error } = await admin
+      .from("workshops")
+      .update({
+        name: "Taller El Motor",
+        parts_markup_bps: 2500,
+        default_labor_rate_cents: 2500,
+      })
+      .eq("id", membership.workshop_id);
+    if (error) fail(`workshop update: ${error.message}`);
+    return membership.workshop_id;
+  }
+
+  const workshopId = randomUUID();
+  const { error: wErr } = await admin.from("workshops").insert({
+    id: workshopId,
+    name: "Taller El Motor",
+    parts_markup_bps: 2500,
+    default_labor_rate_cents: 2500,
+  });
+  if (wErr) fail(`workshop: ${wErr.message}`);
+
+  const { error: mErr } = await admin.from("workshop_members").insert({
+    workshop_id: workshopId,
+    user_id: userId,
+    role: "owner",
+  });
+  if (mErr) fail(`membership: ${mErr.message}`);
+  return workshopId;
 }
 
-async function insertCustomer(userId, row) {
+async function insertCustomer(workshopId, userId, row) {
   const id = randomUUID();
   const { error } = await admin.from("customers").insert({
     id,
-    user_id: userId,
+    workshop_id: workshopId,
+    created_by: userId,
     ...row,
   });
   if (error) fail(`customer: ${error.message}`);
   return id;
 }
 
-async function insertVehicle(userId, customerId, row) {
+async function insertVehicle(workshopId, userId, customerId, row) {
   const id = randomUUID();
   const { error } = await admin.from("vehicles").insert({
     id,
-    user_id: userId,
+    workshop_id: workshopId,
+    created_by: userId,
     customer_id: customerId,
     ...row,
   });
@@ -112,11 +150,12 @@ async function insertVehicle(userId, customerId, row) {
   return id;
 }
 
-async function insertRecord(userId, vehicleId, row) {
+async function insertRecord(workshopId, userId, vehicleId, row) {
   const id = randomUUID();
   const { error } = await admin.from("maintenance_records").insert({
     id,
-    user_id: userId,
+    workshop_id: workshopId,
+    created_by: userId,
     vehicle_id: vehicleId,
     ...row,
   });
@@ -124,29 +163,31 @@ async function insertRecord(userId, vehicleId, row) {
   return id;
 }
 
-async function insertPart(userId, recordId, row) {
+async function insertPart(workshopId, userId, recordId, row) {
   const { error } = await admin.from("parts").insert({
     id: randomUUID(),
-    user_id: userId,
+    workshop_id: workshopId,
+    created_by: userId,
     maintenance_record_id: recordId,
     ...row,
   });
   if (error) fail(`part: ${error.message}`);
 }
 
-async function insertLabor(userId, recordId, row) {
+async function insertLabor(workshopId, userId, recordId, row) {
   const { error } = await admin.from("labor_entries").insert({
     id: randomUUID(),
-    user_id: userId,
+    workshop_id: workshopId,
+    created_by: userId,
     maintenance_record_id: recordId,
     ...row,
   });
   if (error) fail(`labor: ${error.message}`);
 }
 
-async function uploadDemoPhoto(userId, vehicleId, recordId, type, caption) {
+async function uploadDemoPhoto(workshopId, userId, vehicleId, recordId, type, caption) {
   const fileName = `${randomUUID()}.jpg`;
-  const path = `${userId}/vehicles/${vehicleId}/records/${recordId}/${type}/${fileName}`;
+  const path = `${workshopId}/vehicles/${vehicleId}/records/${recordId}/${type}/${fileName}`;
   const { error: upErr } = await admin.storage
     .from("workshop-media")
     .upload(path, TINY_JPEG, {
@@ -157,7 +198,8 @@ async function uploadDemoPhoto(userId, vehicleId, recordId, type, caption) {
 
   const { error } = await admin.from("photos").insert({
     id: randomUUID(),
-    user_id: userId,
+    workshop_id: workshopId,
+    created_by: userId,
     maintenance_record_id: recordId,
     storage_path: path,
     photo_type: type,
@@ -174,10 +216,18 @@ async function main() {
     );
   }
 
-  const { count, error: countErr } = await admin
-    .from("customers")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", userId);
+  const { data: existingMembership } = await admin
+    .from("workshop_members")
+    .select("workshop_id")
+    .eq("user_id", userId)
+    .maybeSingle();
+  const workshopIdForCount = existingMembership?.workshop_id;
+  const { count, error: countErr } = workshopIdForCount
+    ? await admin
+        .from("customers")
+        .select("id", { count: "exact", head: true })
+        .eq("workshop_id", workshopIdForCount)
+    : { count: 0, error: null };
   if (countErr) fail(countErr.message);
   if ((count ?? 0) > 0 && !force) {
     fail(
@@ -186,9 +236,9 @@ async function main() {
   }
 
   console.log(`Seeding demo workshop for ${email} (${userId})…`);
-  await upsertProfile(userId);
+  const workshopId = await ensureWorkshop(userId);
 
-  const maria = await insertCustomer(userId, {
+  const maria = await insertCustomer(workshopId, userId, {
     name: "María González",
     phone: "+58 412 555 0101",
     email: "maria.gonzalez@example.com",
@@ -198,7 +248,7 @@ async function main() {
     status: "active",
   });
 
-  const pedro = await insertCustomer(userId, {
+  const pedro = await insertCustomer(workshopId, userId, {
     name: "Pedro Ramírez",
     phone: null,
     email: "pedro.ramirez@example.com",
@@ -208,7 +258,7 @@ async function main() {
     status: "active",
   });
 
-  const corolla = await insertVehicle(userId, maria, {
+  const corolla = await insertVehicle(workshopId, userId, maria, {
     make: "Toyota",
     model: "Corolla",
     year: 2015,
@@ -224,7 +274,7 @@ async function main() {
     archived_via_customer: false,
   });
 
-  const aveo = await insertVehicle(userId, maria, {
+  const aveo = await insertVehicle(workshopId, userId, maria, {
     make: "Chevrolet",
     model: "Aveo",
     year: 2012,
@@ -239,7 +289,7 @@ async function main() {
     archived_via_customer: false,
   });
 
-  const ranger = await insertVehicle(userId, pedro, {
+  const ranger = await insertVehicle(workshopId, userId, pedro, {
     make: "Ford",
     model: "Ranger",
     year: 2018,
@@ -254,7 +304,7 @@ async function main() {
     archived_via_customer: false,
   });
 
-  const oilChange = await insertRecord(userId, corolla, {
+  const oilChange = await insertRecord(workshopId, userId, corolla, {
     title: "Cambio de aceite y filtro",
     description:
       "Aceite sintético 5W-30, filtro de aceite y revisión de niveles.",
@@ -267,7 +317,7 @@ async function main() {
     next_service_km: 133_000,
   });
 
-  await insertPart(userId, oilChange, {
+  await insertPart(workshopId, userId, oilChange, {
     name: "Filtro de aceite",
     part_number: "W712/95",
     brand: "Mann",
@@ -278,7 +328,7 @@ async function main() {
     notes: null,
     sort_order: 0,
   });
-  await insertPart(userId, oilChange, {
+  await insertPart(workshopId, userId, oilChange, {
     name: "Aceite 5W-30 (4L)",
     brand: "Mobil",
     quantity: "1",
@@ -288,7 +338,7 @@ async function main() {
     notes: null,
     sort_order: 1,
   });
-  await insertLabor(userId, oilChange, {
+  await insertLabor(workshopId, userId, oilChange, {
     description: "Cambio de aceite y filtro",
     duration_minutes: 45,
     hourly_rate_cents: 2500,
@@ -296,6 +346,7 @@ async function main() {
     sort_order: 0,
   });
   await uploadDemoPhoto(
+    workshopId,
     userId,
     corolla,
     oilChange,
@@ -303,6 +354,7 @@ async function main() {
     "Nivel antes del cambio",
   );
   await uploadDemoPhoto(
+    workshopId,
     userId,
     corolla,
     oilChange,
@@ -310,7 +362,7 @@ async function main() {
     "Tapón y filtro nuevos",
   );
 
-  await insertRecord(userId, aveo, {
+  await insertRecord(workshopId, userId, aveo, {
     title: "Revisión de frenos",
     description: "Pastillas delanteras gastadas; pendiente cotizar discos.",
     date: "2026-09-01",
@@ -322,7 +374,7 @@ async function main() {
     next_service_km: null,
   });
 
-  await insertRecord(userId, ranger, {
+  await insertRecord(workshopId, userId, ranger, {
     title: "Diagnóstico de ruido en suspensión",
     description: "Cliente reporta golpeteo en pavimento irregular.",
     date: "2026-09-05",
@@ -334,7 +386,7 @@ async function main() {
     next_service_km: null,
   });
 
-  await insertRecord(userId, ranger, {
+  await insertRecord(workshopId, userId, ranger, {
     title: "Alineación cancelada",
     description: "Cliente no trajo el vehículo el día acordado.",
     date: "2026-07-20",
@@ -352,6 +404,7 @@ async function main() {
       {
         email,
         userId,
+        workshopId,
         customerCount: 2,
         vehicleCount: 3,
         recordMix: "completed + in_progress + draft + cancelled",

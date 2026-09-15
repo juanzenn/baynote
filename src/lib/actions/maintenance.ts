@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 
 import { copy } from "@/lib/copy";
 import { decideVehicleKmUpdate } from "@/lib/km";
-import { getSupabasePublicEnv } from "@/lib/env";
 import { routes } from "@/lib/routes";
 import { WORKSHOP_MEDIA_BUCKET } from "@/lib/supabase/storage";
 import { createClient } from "@/lib/supabase/server";
@@ -13,34 +12,18 @@ import {
   maintenanceToColumns,
   recordStatusValues,
 } from "@/lib/validations/maintenance";
-
-async function requireUser() {
-  if (!getSupabasePublicEnv()) {
-    return { error: copy.auth.errors.missingConfig as string };
-  }
-
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return { error: copy.auth.errors.unauthenticated as string };
-  }
-
-  return { supabase, user };
-}
+import { requireWorkshop } from "@/lib/workshop";
 
 async function loadActiveVehicle(
   supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string,
+  workshopId: string,
   vehicleId: string,
 ) {
   const { data, error } = await supabase
     .from("vehicles")
     .select("id, current_km, status, customer_id")
     .eq("id", vehicleId)
-    .eq("user_id", userId)
+    .eq("workshop_id", workshopId)
     .maybeSingle();
 
   if (error || !data) {
@@ -57,7 +40,7 @@ async function loadActiveVehicle(
 
 async function maybeBumpVehicleKm(opts: {
   supabase: Awaited<ReturnType<typeof createClient>>;
-  userId: string;
+  workshopId: string;
   vehicleId: string;
   vehicleKm: number;
   recordKm: number;
@@ -84,7 +67,7 @@ async function maybeBumpVehicleKm(opts: {
       updated_at: new Date().toISOString(),
     })
     .eq("id", opts.vehicleId)
-    .eq("user_id", opts.userId);
+    .eq("workshop_id", opts.workshopId);
 
   return {};
 }
@@ -105,7 +88,7 @@ function revalidateWorkPaths(
 }
 
 export async function createMaintenanceRecord(input: unknown) {
-  const auth = await requireUser();
+  const auth = await requireWorkshop();
   if ("error" in auth) {
     return { error: auth.error };
   }
@@ -119,7 +102,7 @@ export async function createMaintenanceRecord(input: unknown) {
 
   const vehicle = await loadActiveVehicle(
     auth.supabase,
-    auth.user.id,
+    auth.workshopId,
     parsed.data.vehicleId,
   );
 
@@ -131,7 +114,8 @@ export async function createMaintenanceRecord(input: unknown) {
   const { data, error } = await auth.supabase
     .from("maintenance_records")
     .insert({
-      user_id: auth.user.id,
+      workshop_id: auth.workshopId,
+      created_by: auth.user.id,
       ...columns,
     })
     .select("id")
@@ -143,7 +127,7 @@ export async function createMaintenanceRecord(input: unknown) {
 
   const kmResult = await maybeBumpVehicleKm({
     supabase: auth.supabase,
-    userId: auth.user.id,
+    workshopId: auth.workshopId,
     vehicleId: vehicle.id,
     vehicleKm: vehicle.current_km,
     recordKm: parsed.data.km,
@@ -159,7 +143,7 @@ export async function createMaintenanceRecord(input: unknown) {
 }
 
 export async function updateMaintenanceRecord(id: string, input: unknown) {
-  const auth = await requireUser();
+  const auth = await requireWorkshop();
   if ("error" in auth) {
     return { error: auth.error };
   }
@@ -175,7 +159,7 @@ export async function updateMaintenanceRecord(id: string, input: unknown) {
     .from("maintenance_records")
     .select("id, vehicle_id")
     .eq("id", id)
-    .eq("user_id", auth.user.id)
+    .eq("workshop_id", auth.workshopId)
     .maybeSingle();
 
   if (existingError || !existing) {
@@ -188,7 +172,7 @@ export async function updateMaintenanceRecord(id: string, input: unknown) {
 
   const vehicle = await loadActiveVehicle(
     auth.supabase,
-    auth.user.id,
+    auth.workshopId,
     parsed.data.vehicleId,
   );
 
@@ -204,7 +188,7 @@ export async function updateMaintenanceRecord(id: string, input: unknown) {
       updated_at: new Date().toISOString(),
     })
     .eq("id", id)
-    .eq("user_id", auth.user.id);
+    .eq("workshop_id", auth.workshopId);
 
   if (error) {
     return { error: copy.maintenance.errors.save };
@@ -212,7 +196,7 @@ export async function updateMaintenanceRecord(id: string, input: unknown) {
 
   const kmResult = await maybeBumpVehicleKm({
     supabase: auth.supabase,
-    userId: auth.user.id,
+    workshopId: auth.workshopId,
     vehicleId: vehicle.id,
     vehicleKm: vehicle.current_km,
     recordKm: parsed.data.km,
@@ -228,7 +212,7 @@ export async function updateMaintenanceRecordStatus(
   id: string,
   status: unknown,
 ) {
-  const auth = await requireUser();
+  const auth = await requireWorkshop();
   if ("error" in auth) {
     return { error: auth.error };
   }
@@ -247,7 +231,7 @@ export async function updateMaintenanceRecordStatus(
     .from("maintenance_records")
     .select("id, vehicle_id, km, status")
     .eq("id", id)
-    .eq("user_id", auth.user.id)
+    .eq("workshop_id", auth.workshopId)
     .maybeSingle();
 
   if (existingError || !existing) {
@@ -260,7 +244,7 @@ export async function updateMaintenanceRecordStatus(
 
   const vehicle = await loadActiveVehicle(
     auth.supabase,
-    auth.user.id,
+    auth.workshopId,
     existing.vehicle_id,
   );
 
@@ -275,7 +259,7 @@ export async function updateMaintenanceRecordStatus(
       updated_at: new Date().toISOString(),
     })
     .eq("id", id)
-    .eq("user_id", auth.user.id);
+    .eq("workshop_id", auth.workshopId);
 
   if (error) {
     return { error: copy.maintenance.errors.status };
@@ -283,7 +267,7 @@ export async function updateMaintenanceRecordStatus(
 
   const kmResult = await maybeBumpVehicleKm({
     supabase: auth.supabase,
-    userId: auth.user.id,
+    workshopId: auth.workshopId,
     vehicleId: vehicle.id,
     vehicleKm: vehicle.current_km,
     recordKm: existing.km as number,
@@ -300,7 +284,7 @@ export async function updateMaintenanceRecordStatus(
 }
 
 export async function discardDraftMaintenanceRecord(id: string) {
-  const auth = await requireUser();
+  const auth = await requireWorkshop();
   if ("error" in auth) {
     return { error: auth.error };
   }
@@ -309,7 +293,7 @@ export async function discardDraftMaintenanceRecord(id: string) {
     .from("maintenance_records")
     .select("id, vehicle_id, status, vehicles(customer_id)")
     .eq("id", id)
-    .eq("user_id", auth.user.id)
+    .eq("workshop_id", auth.workshopId)
     .maybeSingle();
 
   if (existingError || !existing) {
@@ -323,7 +307,7 @@ export async function discardDraftMaintenanceRecord(id: string) {
   const { data: photoRows } = await auth.supabase
     .from("photos")
     .select("storage_path")
-    .eq("user_id", auth.user.id)
+    .eq("workshop_id", auth.workshopId)
     .eq("maintenance_record_id", id);
 
   const paths = (photoRows ?? [])
@@ -338,7 +322,7 @@ export async function discardDraftMaintenanceRecord(id: string) {
     .from("maintenance_records")
     .delete()
     .eq("id", id)
-    .eq("user_id", auth.user.id)
+    .eq("workshop_id", auth.workshopId)
     .eq("status", "draft");
 
   if (error) {

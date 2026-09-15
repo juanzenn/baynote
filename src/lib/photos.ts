@@ -8,6 +8,7 @@ import {
   type PhotoType,
 } from "@/lib/photo-shared";
 import { createClient } from "@/lib/supabase/server";
+import { lookupWorkshopId } from "@/lib/workshop";
 
 export type { PhotoRecord, PhotoType } from "@/lib/photo-shared";
 export { groupPhotosByType, photoTypeValues } from "@/lib/photo-shared";
@@ -46,12 +47,17 @@ export async function listRecordPhotos(recordId: string) {
     return [];
   }
 
+  const workshopId = await lookupWorkshopId(supabase, user.id);
+  if (!workshopId) {
+    return [];
+  }
+
   const { data, error } = await supabase
     .from("photos")
     .select(
       "id, maintenance_record_id, storage_path, photo_type, caption, created_at",
     )
-    .eq("user_id", user.id)
+    .eq("workshop_id", workshopId)
     .eq("maintenance_record_id", recordId)
     .order("created_at", { ascending: true });
 

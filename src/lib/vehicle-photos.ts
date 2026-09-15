@@ -4,6 +4,7 @@ import { copy } from "@/lib/copy";
 import { getSupabasePublicEnv } from "@/lib/env";
 import { getSignedMediaUrl } from "@/lib/media";
 import { createClient } from "@/lib/supabase/server";
+import { lookupWorkshopId } from "@/lib/workshop";
 
 export type VehicleConditionPhoto = {
   id: string;
@@ -46,10 +47,15 @@ export async function listVehicleConditionPhotos(vehicleId: string) {
     return [];
   }
 
+  const workshopId = await lookupWorkshopId(supabase, user.id);
+  if (!workshopId) {
+    return [];
+  }
+
   const { data, error } = await supabase
     .from("vehicle_photos")
     .select("id, vehicle_id, storage_path, caption, created_at")
-    .eq("user_id", user.id)
+    .eq("workshop_id", workshopId)
     .eq("vehicle_id", vehicleId)
     .order("created_at", { ascending: true });
 

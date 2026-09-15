@@ -79,12 +79,13 @@ Schema changes: edit [`db/schema.ts`](./db/schema.ts), then run `npm run db:push
 ### 3. Storage paths
 
 ```text
-/{user_id}/vehicles/{vehicle_id}/cover
-/{user_id}/vehicles/{vehicle_id}/condition/
-/{user_id}/vehicles/{vehicle_id}/records/{record_id}/{before|during|after|general}/
+/{workshop_id}/vehicles/{vehicle_id}/cover
+/{workshop_id}/vehicles/{vehicle_id}/condition/
+/{workshop_id}/vehicles/{vehicle_id}/records/{record_id}/{before|during|after|general}/
 ```
 
-Bucket id: `workshop-media`. Policies allow an authenticated user to read/write only under their own `{user_id}` prefix.
+Bucket id: `workshop-media`. Policies allow authenticated workshop members to read/write under their `{workshop_id}` prefix.
+
 
 ## Demo seed (optional)
 

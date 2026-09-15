@@ -8,18 +8,18 @@ import {
 } from "@/lib/supabase/storage";
 
 describe("vehicle condition photo storage paths", () => {
-  const userId = "user-abc";
+  const workshopId = "ws-abc";
   const vehicleId = "veh-123";
 
   it("keeps cover and condition under the vehicle prefix but separate folders", () => {
-    expect(vehicleCoverPath(userId, vehicleId)).toBe(
-      "user-abc/vehicles/veh-123/cover",
+    expect(vehicleCoverPath(workshopId, vehicleId)).toBe(
+      "ws-abc/vehicles/veh-123/cover",
     );
-    expect(vehicleConditionPhotoPrefix(userId, vehicleId)).toBe(
-      "user-abc/vehicles/veh-123/condition/",
+    expect(vehicleConditionPhotoPrefix(workshopId, vehicleId)).toBe(
+      "ws-abc/vehicles/veh-123/condition/",
     );
-    expect(vehicleConditionPhotoPath(userId, vehicleId, "shot.jpg")).toBe(
-      "user-abc/vehicles/veh-123/condition/shot.jpg",
+    expect(vehicleConditionPhotoPath(workshopId, vehicleId, "shot.jpg")).toBe(
+      "ws-abc/vehicles/veh-123/condition/shot.jpg",
     );
   });
 
