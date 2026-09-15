@@ -86,7 +86,6 @@ Schema changes: edit [`db/schema.ts`](./db/schema.ts), then run `npm run db:push
 
 Bucket id: `workshop-media`. Policies allow authenticated workshop members to read/write under their `{workshop_id}` prefix.
 
-Tenancy migrate (legacy single-user → workshops) runs as part of `npm run db:push`. After migrating an existing shop, move storage objects with `npm run db:migrate-media`.
 
 ## Demo seed (optional)
 
