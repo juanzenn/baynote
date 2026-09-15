@@ -1,0 +1,66 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+
+import {
+  PageSkeleton,
+  SkeletonBusy,
+  SkeletonDetailSection,
+  SkeletonFormField,
+  SkeletonListRows,
+  SkeletonStatStrip,
+  SkeletonTitle,
+} from "@/components/skeletons";
+import { Skeleton } from "@/components/ui/skeleton";
+import { copy } from "@/lib/copy";
+
+describe("skeleton primitives", () => {
+  it("renders a muted pulse block without rounded chrome", () => {
+    const html = renderToStaticMarkup(
+      createElement(Skeleton, { className: "h-4 w-20" }),
+    );
+    expect(html).toContain('data-slot="skeleton"');
+    expect(html).toContain("animate-pulse");
+    expect(html).toContain("bg-muted");
+    expect(html).not.toContain("rounded-md");
+    expect(html).not.toContain("rounded-xl");
+  });
+
+  it("announces Spanish loading via role=status", () => {
+    const html = renderToStaticMarkup(
+      createElement(SkeletonBusy, null, createElement(SkeletonTitle)),
+    );
+    expect(html).toContain('role="status"');
+    expect(html).toContain('aria-busy="true"');
+    expect(html).toContain(`aria-label="${copy.common.loading}"`);
+  });
+
+  it("exposes layout blocks for list, form, detail, and stats", () => {
+    const list = renderToStaticMarkup(
+      createElement(SkeletonListRows, { rows: 2, columns: 2 }),
+    );
+    const form = renderToStaticMarkup(
+      createElement(SkeletonFormField, { multiline: true }),
+    );
+    const detail = renderToStaticMarkup(
+      createElement(SkeletonDetailSection, { rows: 2 }),
+    );
+    const stats = renderToStaticMarkup(
+      createElement(SkeletonStatStrip, { count: 4 }),
+    );
+
+    expect(list).toContain("border-b");
+    expect(form).toContain("bg-field");
+    expect(detail).toContain("tick-frame");
+    expect(stats).toContain("tick-frame");
+    expect(stats).toContain("sm:grid-cols-4");
+  });
+
+  it("PageSkeleton proves the page-level loading pattern", () => {
+    const html = renderToStaticMarkup(createElement(PageSkeleton));
+    expect(html).toContain('role="status"');
+    expect(html).toContain(`aria-label="${copy.common.loading}"`);
+    expect(html).toContain("page-frame");
+    expect(html).toContain('data-slot="skeleton"');
+  });
+});

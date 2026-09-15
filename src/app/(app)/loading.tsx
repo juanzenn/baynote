@@ -1,6 +1,5 @@
-import { PageLoading } from "@/components/empty-state";
-import { copy } from "@/lib/copy";
+import { PageSkeleton } from "@/components/skeletons";
 
 export default function AppLoading() {
-  return <PageLoading label={copy.common.loading} />;
+  return <PageSkeleton />;
 }
