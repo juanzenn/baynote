@@ -255,3 +255,163 @@ export function PageSkeleton({
     </SkeletonPageFrame>
   );
 }
+
+/** Narrow form column matching CustomerForm / VehicleForm chrome. */
+export function SkeletonFormPageChrome({
+  className,
+}: {
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex flex-wrap items-center justify-between gap-3",
+        className,
+      )}
+    >
+      <SkeletonTitle wide />
+      <SkeletonAction />
+    </div>
+  );
+}
+
+export function SkeletonFormCard({
+  fields = 5,
+  className,
+}: {
+  fields?: number;
+  className?: string;
+}) {
+  return (
+    <section
+      className={cn(
+        "tick-frame grid gap-4 border border-border bg-card px-4 py-4",
+        className,
+      )}
+    >
+      <Skeleton className="h-4 w-36" />
+      <SkeletonFormFields fields={fields} />
+      <Skeleton className="h-10 w-32" />
+    </section>
+  );
+}
+
+/** `/clientes` list: title band, filter toolbar, row placeholders. */
+export function CustomersListPageSkeleton({
+  label = copy.common.loading,
+  className,
+}: {
+  label?: string;
+  className?: string;
+}) {
+  return (
+    <SkeletonPageFrame className={className} label={label}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="grid gap-1">
+          <SkeletonSectionLabel />
+          <SkeletonTitle wide />
+        </div>
+        <SkeletonAction />
+      </div>
+
+      <div className="grid gap-0">
+        <div className="flex flex-wrap items-center gap-1.5 border-y border-border py-2">
+          <Skeleton className="h-7 w-24 border border-border" />
+          <Skeleton className="h-7 w-28 border border-border" />
+        </div>
+        <SkeletonListRows rows={6} columns={4} />
+        <Skeleton className="mt-2 h-3 w-28" />
+      </div>
+    </SkeletonPageFrame>
+  );
+}
+
+/** `/clientes/nuevo` and `/clientes/[id]/editar`. */
+export function CustomerFormPageSkeleton({
+  label = copy.common.loading,
+  className,
+}: {
+  label?: string;
+  className?: string;
+}) {
+  return (
+    <SkeletonBusy
+      className={cn("mx-auto grid max-w-xl gap-6", className)}
+      label={label}
+    >
+      <SkeletonFormPageChrome />
+      <SkeletonFormCard fields={6} />
+    </SkeletonBusy>
+  );
+}
+
+/** `/clientes/[id]` detail: header, stats, contact + vehicles sections. */
+export function CustomerDetailPageSkeleton({
+  label = copy.common.loading,
+  className,
+}: {
+  label?: string;
+  className?: string;
+}) {
+  return (
+    <SkeletonPageFrame className={className} label={label}>
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
+        <div className="grid gap-2">
+          <Skeleton className="h-4 w-32" />
+          <SkeletonSectionLabel />
+          <div className="flex flex-wrap items-center gap-3">
+            <SkeletonTitle wide />
+            <Skeleton className="h-6 w-20" />
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <SkeletonAction />
+          <SkeletonAction />
+        </div>
+      </div>
+
+      <SkeletonStatStrip count={2} className="sm:grid-cols-2" />
+      <SkeletonDetailSection rows={4} />
+
+      <section className="tick-frame grid gap-4 border border-border bg-card px-4 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="grid gap-2">
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="h-3 w-24" />
+          </div>
+          <SkeletonAction />
+        </div>
+        <div className="grid gap-3">
+          {Array.from({ length: 3 }).map((_, index) => (
+            <div
+              key={index}
+              className="flex flex-wrap items-center justify-between gap-2 border border-border px-3 py-2.5"
+            >
+              <Skeleton className="h-4 w-44" />
+              <Skeleton className="h-4 w-24" />
+            </div>
+          ))}
+        </div>
+      </section>
+    </SkeletonPageFrame>
+  );
+}
+
+/** `/clientes/[id]/vehiculos/nuevo` form skeleton. */
+export function CustomerVehicleFormPageSkeleton({
+  label = copy.common.loading,
+  className,
+}: {
+  label?: string;
+  className?: string;
+}) {
+  return (
+    <SkeletonBusy
+      className={cn("mx-auto grid max-w-xl gap-6", className)}
+      label={label}
+    >
+      <SkeletonFormPageChrome />
+      <SkeletonFormCard fields={8} />
+    </SkeletonBusy>
+  );
+}
