@@ -1,0 +1,32 @@
+name: Open PR for issue 95
+on:
+  push:
+    branches: [cursor/labor-roles-assignment-dea7]
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+jobs:
+  open-pr:
+    name: open-pr
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create draft PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BODY_B64: Rml4ZXMgIzk1CgojIyBTdW1tYXJ5Ci0gV29ya3Nob3Atc2NvcGVkICoqbGFib3Igcm9sZXMqKiBpbiBBanVzdGVzIChuYW1lICsgZGVmYXVsdCBsYWJvciBzaGFyZSAlKQotIFBlci1qb2IgKip3b3JrZXIgYXNzaWdubWVudCoqIHVuZGVyIG1hbm8gZGUgb2JyYSAobWVtYmVycyBvciBuYW1lZCB3b3JrZXJzLCBleHBsaWNpdCAlKQotIFNoYXJlIGFtb3VudHMgZGVyaXZlZCBmcm9tIGxhYm9yIHN1YnRvdGFsOyBTcGFuaXNoIHZhbGlkYXRpb247IHNrZWxldG9uIHNsb3RzIGZvciByb2xlcy9hc3NpZ25tZW50CgojIyBUZXN0IHBsYW4KLSBbIF0gYG5wbSBydW4gZGI6cHVzaGAgYXBwbGllcyBgbGFib3Jfcm9sZXNgIC8gYGxhYm9yX2Fzc2lnbm1lbnRzYAotIFsgXSBBanVzdGVzOiBjcmVhdGUvZWRpdC9hcmNoaXZlIGEgcm9sZSAoZS5nLiBUcmFiYWphZG9yIHByaW5jaXBhbCAzNSUpCi0gWyBdIFRyYWJham8gZGV0YWlsOiBhc3NpZ24gYSBtZW1iZXIgYW5kIGEgbmFtZWQgd29ya2VyOyBhbW91bnRzIHRyYWNrIGxhYm9yIHRvdGFsIMOXICUKLSBbIF0gT3ZlcnJpZGUgc2hhcmUgcGVyIGpvYjsgYXJjaGl2ZWQgcm9sZXMgc3RheSBvbiBleGlzdGluZyBhc3NpZ25tZW50cyBidXQgbm90IGluIG5ldyBwaWNrZXJzCi0gWyBdIH4zOTBweCBsYXlvdXQgdXNhYmxlOyBsb2FkaW5nIHNrZWxldG9ucyBhcHByb3hpbWF0ZSBuZXcgc2VjdGlvbnM=
+        run: |
+          set -euo pipefail
+          HEAD="cursor/labor-roles-assignment-dea7"
+          if gh pr view --repo "$GITHUB_REPOSITORY" --head "$GITHUB_REPOSITORY_OWNER:$HEAD" >/dev/null 2>&1; then
+            echo "PR already exists"
+            gh pr view --repo "$GITHUB_REPOSITORY" --head "$GITHUB_REPOSITORY_OWNER:$HEAD" --json url,number,isDraft,body
+            exit 0
+          fi
+          BODY=$(printf '%s' "$BODY_B64" | base64 -d)
+          gh pr create --repo "$GITHUB_REPOSITORY" \
+            --base main \
+            --head "$HEAD" \
+            --draft \
+            --title "Tenant — job roles & labor worker assignment (%)" \
+            --body "$BODY"
