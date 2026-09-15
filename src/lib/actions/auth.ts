@@ -3,7 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { toSignupUserMetadata } from "../../../db/schema";
+import {
+  toInviteSignupUserMetadata,
+  toSignupUserMetadata,
+} from "../../../db/schema";
 import { mapAuthError } from "@/lib/auth-errors";
 import { copy } from "@/lib/copy";
 import { getSupabasePublicEnv } from "@/lib/env";
@@ -11,29 +14,90 @@ import { routes } from "@/lib/routes";
 import { createClient } from "@/lib/supabase/server";
 import {
   changePasswordSchema,
+  inviteSignInSchema,
+  inviteSignUpSchema,
   signInSchema,
   signUpSchema,
+  updateDisplayNameSchema,
 } from "@/lib/validations/auth";
 import { settingsToColumns } from "@/lib/validations/settings";
+import { requireUser } from "@/lib/workshop";
 
-async function writeWorkshopProfile(
+function mapInviteRpcError(message: string) {
+  if (message.includes("already_membered")) {
+    return copy.invite.alreadyMember;
+  }
+  if (message.includes("invite_expired")) {
+    return copy.invite.expired;
+  }
+  if (message.includes("invite_revoked")) {
+    return copy.invite.revoked;
+  }
+  if (message.includes("invalid_invite")) {
+    return copy.invite.invalid;
+  }
+  if (message.includes("not_authenticated")) {
+    return copy.auth.errors.unauthenticated;
+  }
+  return copy.auth.errors.generic;
+}
+
+async function acceptInviteRpc(token: string) {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("accept_workshop_invite", {
+    p_token: token,
+  });
+  if (error) {
+    return mapInviteRpcError(error.message);
+  }
+  return null;
+}
+
+async function writeSoloSignup(
   userId: string,
+  displayName: string,
+  email: string | undefined,
   columns: ReturnType<typeof settingsToColumns>,
 ) {
   const supabase = await createClient();
-  const meta = toSignupUserMetadata(columns);
-  const { error } = await supabase.from("profiles").upsert(
+  const meta = toSignupUserMetadata({
+    displayName,
+    ...columns,
+  });
+
+  const { error: profileError } = await supabase.from("profiles").upsert(
     {
       id: userId,
-      workshop_name: meta.workshop_name || null,
-      parts_markup_bps: meta.parts_markup_bps,
-      default_labor_rate_cents: meta.default_labor_rate_cents,
+      display_name: meta.display_name,
+      email: email ?? null,
     },
     { onConflict: "id" },
   );
 
-  if (error && error.code !== "23505") {
-    return error.message;
+  if (profileError && profileError.code !== "23505") {
+    return profileError.message;
+  }
+
+  // Trigger may have created workshop already; update economics/name from form.
+  const { data: membership } = await supabase
+    .from("workshop_members")
+    .select("workshop_id")
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (membership?.workshop_id) {
+    const { error: workshopError } = await supabase
+      .from("workshops")
+      .update({
+        name: meta.workshop_name || null,
+        parts_markup_bps: meta.parts_markup_bps,
+        default_labor_rate_cents: meta.default_labor_rate_cents,
+      })
+      .eq("id", membership.workshop_id);
+
+    if (workshopError) {
+      return workshopError.message;
+    }
   }
 
   return null;
@@ -84,7 +148,10 @@ export async function signUp(input: unknown) {
     email: parsed.data.email,
     password: parsed.data.password,
     options: {
-      data: toSignupUserMetadata(columns),
+      data: toSignupUserMetadata({
+        displayName: parsed.data.displayName,
+        ...columns,
+      }),
     },
   });
 
@@ -92,10 +159,13 @@ export async function signUp(input: unknown) {
     return { error: mapAuthError(error.message) };
   }
 
-  // With a session, UPDATE the trigger-created row (do not insert-ignore).
-  // Without a session (email confirm), handle_new_user reads raw_user_meta_data.
   if (data.session && data.user) {
-    const profileError = await writeWorkshopProfile(data.user.id, columns);
+    const profileError = await writeSoloSignup(
+      data.user.id,
+      parsed.data.displayName,
+      data.user.email ?? parsed.data.email,
+      columns,
+    );
     if (profileError) {
       return { error: copy.auth.errors.profileSave };
     }
@@ -107,6 +177,114 @@ export async function signUp(input: unknown) {
 
   revalidatePath("/", "layout");
   redirect(routes.home);
+}
+
+export async function signUpWithInvite(input: unknown) {
+  if (!getSupabasePublicEnv()) {
+    return { error: copy.auth.errors.missingConfig };
+  }
+
+  const parsed = inviteSignUpSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? copy.auth.errors.generic };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signUp({
+    email: parsed.data.email,
+    password: parsed.data.password,
+    options: {
+      data: toInviteSignupUserMetadata({
+        displayName: parsed.data.displayName,
+        inviteToken: parsed.data.inviteToken,
+      }),
+    },
+  });
+
+  if (error) {
+    return { error: mapAuthError(error.message) };
+  }
+
+  if (!data.session || !data.user) {
+    return { info: copy.auth.checkEmail };
+  }
+
+  const { error: profileError } = await supabase.from("profiles").upsert(
+    {
+      id: data.user.id,
+      display_name: parsed.data.displayName,
+      email: data.user.email ?? parsed.data.email,
+    },
+    { onConflict: "id" },
+  );
+
+  if (profileError && profileError.code !== "23505") {
+    return { error: copy.auth.errors.profileSave };
+  }
+
+  const inviteError = await acceptInviteRpc(parsed.data.inviteToken);
+  if (inviteError) {
+    return { error: inviteError };
+  }
+
+  revalidatePath("/", "layout");
+  redirect(routes.home);
+}
+
+export async function signInWithInvite(input: unknown) {
+  if (!getSupabasePublicEnv()) {
+    return { error: copy.auth.errors.missingConfig };
+  }
+
+  const parsed = inviteSignInSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? copy.auth.errors.generic };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithPassword({
+    email: parsed.data.email,
+    password: parsed.data.password,
+  });
+
+  if (error) {
+    return { error: mapAuthError(error.message) };
+  }
+
+  const inviteError = await acceptInviteRpc(parsed.data.inviteToken);
+  if (inviteError) {
+    return { error: inviteError };
+  }
+
+  revalidatePath("/", "layout");
+  redirect(routes.home);
+}
+
+export async function updateDisplayName(input: unknown) {
+  const auth = await requireUser();
+  if ("error" in auth) {
+    return { error: auth.error };
+  }
+
+  const parsed = updateDisplayNameSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      error: parsed.error.issues[0]?.message ?? copy.settings.errors.save,
+    };
+  }
+
+  const { error } = await auth.supabase
+    .from("profiles")
+    .update({ display_name: parsed.data.displayName })
+    .eq("id", auth.user.id);
+
+  if (error) {
+    return { error: copy.settings.errors.save };
+  }
+
+  revalidatePath(routes.settings);
+  revalidatePath("/", "layout");
+  return { success: copy.settings.displayNameSaved };
 }
 
 export async function signOut() {

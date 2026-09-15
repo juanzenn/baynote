@@ -9,6 +9,11 @@ function isPublicSharePath(pathname: string) {
   return /^\/t\/[^/]+$/.test(pathname);
 }
 
+/** Workshop invite accept (`/invitar/<token>`) is reachable logged out. */
+function isInvitePath(pathname: string) {
+  return /^\/invitar\/[^/]+$/.test(pathname);
+}
+
 export async function updateSession(request: NextRequest) {
   const env = getSupabasePublicEnv();
   if (!env) {
@@ -41,6 +46,8 @@ export async function updateSession(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const isAuthRoute = authRoutes.some((route) => pathname === route);
   const isPublicShare = isPublicSharePath(pathname);
+  const isInvite = isInvitePath(pathname);
+  const isPublicUnauthed = isPublicShare || isInvite;
 
   if (pathname === routes.root) {
     const url = request.nextUrl.clone();
@@ -48,7 +55,7 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  if (!user && !isAuthRoute && !isPublicShare) {
+  if (!user && !isAuthRoute && !isPublicUnauthed) {
     const url = request.nextUrl.clone();
     url.pathname = routes.signIn;
     return NextResponse.redirect(url);

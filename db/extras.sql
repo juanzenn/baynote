@@ -18,6 +18,9 @@ declare
 begin
   foreach t in array array[
     'profiles',
+    'workshops',
+    'workshop_members',
+    'workshop_invites',
     'customers',
     'vehicles',
     'maintenance_records',
@@ -27,6 +30,9 @@ begin
     'vehicle_photos'
   ]
   loop
+    if to_regclass(format('public.%I', t)) is null then
+      continue;
+    end if;
     execute format('drop trigger if exists set_updated_at on public.%I', t);
     execute format(
       'create trigger set_updated_at before update on public.%I for each row execute function public.set_updated_at()',
@@ -36,8 +42,45 @@ begin
 end;
 $$;
 
--- Seed workshop columns from auth.users.raw_user_meta_data on sign-up
--- (keys must stay in sync with signupProfileMetadataKeys in db/schema.ts).
+-- Membership helpers (storage RLS + invite accept)
+create or replace function public.is_workshop_member(p_workshop_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.workshop_members wm
+    where wm.workshop_id = p_workshop_id
+      and wm.user_id = auth.uid()
+  );
+$$;
+
+create or replace function public.is_workshop_owner(p_workshop_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.workshop_members wm
+    where wm.workshop_id = p_workshop_id
+      and wm.user_id = auth.uid()
+      and wm.role = 'owner'
+  );
+$$;
+
+revoke all on function public.is_workshop_member(uuid) from public;
+revoke all on function public.is_workshop_owner(uuid) from public;
+grant execute on function public.is_workshop_member(uuid) to authenticated;
+grant execute on function public.is_workshop_owner(uuid) to authenticated;
+
+-- Seed profile (+ workshop/owner for non-invite signup) from auth metadata.
+-- Keys must stay in sync with signupProfileMetadataKeys in db/schema.ts.
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
@@ -46,9 +89,12 @@ set search_path = public
 as $$
 declare
   meta jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb);
+  display_name text := nullif(btrim(meta->>'display_name'), '');
   workshop_name text := nullif(btrim(meta->>'workshop_name'), '');
+  invite_token text := nullif(btrim(meta->>'invite_token'), '');
   parts_markup_bps integer := 0;
   default_labor_rate_cents integer := 0;
+  new_workshop_id uuid;
 begin
   begin
     parts_markup_bps := (meta->>'parts_markup_bps')::integer;
@@ -74,19 +120,26 @@ begin
     default_labor_rate_cents := 0;
   end if;
 
-  insert into public.profiles (
-    id,
-    workshop_name,
-    parts_markup_bps,
-    default_labor_rate_cents
-  )
-  values (
-    new.id,
-    workshop_name,
-    parts_markup_bps,
-    default_labor_rate_cents
-  )
+  insert into public.profiles (id, display_name, email)
+  values (new.id, display_name, new.email)
   on conflict (id) do nothing;
+
+  -- Invite signup: membership is created by accept_workshop_invite after auth.
+  if invite_token is not null then
+    return new;
+  end if;
+
+  -- Solo signup: create workshop + owner membership.
+  if not exists (
+    select 1 from public.workshop_members wm where wm.user_id = new.id
+  ) then
+    insert into public.workshops (name, parts_markup_bps, default_labor_rate_cents)
+    values (workshop_name, parts_markup_bps, default_labor_rate_cents)
+    returning id into new_workshop_id;
+
+    insert into public.workshop_members (workshop_id, user_id, role)
+    values (new_workshop_id, new.id, 'owner');
+  end if;
 
   return new;
 end;
@@ -98,10 +151,68 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
 
+-- Accept a multi-use invite (hashed token). Returns workshop_id or raises.
+create or replace function public.accept_workshop_invite(p_token text)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  token_hash text;
+  invite_row public.workshop_invites%rowtype;
+  uid uuid := auth.uid();
+begin
+  if uid is null then
+    raise exception 'not_authenticated';
+  end if;
+
+  if p_token is null or btrim(p_token) = '' then
+    raise exception 'invalid_invite';
+  end if;
+
+  token_hash := encode(digest(convert_to(btrim(p_token), 'UTF8'), 'sha256'), 'hex');
+
+  select * into invite_row
+  from public.workshop_invites wi
+  where wi.token_hash = token_hash
+  for update;
+
+  if not found then
+    raise exception 'invalid_invite';
+  end if;
+
+  if invite_row.revoked_at is not null then
+    raise exception 'invite_revoked';
+  end if;
+
+  if invite_row.expires_at <= now() then
+    raise exception 'invite_expired';
+  end if;
+
+  if exists (
+    select 1 from public.workshop_members wm where wm.user_id = uid
+  ) then
+    raise exception 'already_membered';
+  end if;
+
+  insert into public.workshop_members (workshop_id, user_id, role)
+  values (invite_row.workshop_id, uid, 'member');
+
+  return invite_row.workshop_id;
+end;
+$$;
+
+revoke all on function public.accept_workshop_invite(text) from public;
+grant execute on function public.accept_workshop_invite(text) to authenticated;
+
 grant usage on schema public to authenticated;
 
 grant select, insert, update, delete on
   public.profiles,
+  public.workshops,
+  public.workshop_members,
+  public.workshop_invites,
   public.customers,
   public.vehicles,
   public.maintenance_records,
@@ -133,27 +244,14 @@ create policy "workshop_media_own"
   to authenticated
   using (
     bucket_id = 'workshop-media'
-    and split_part(name, '/', 1) = auth.uid()::text
+    and public.is_workshop_member(nullif(split_part(name, '/', 1), '')::uuid)
   )
   with check (
     bucket_id = 'workshop-media'
-    and split_part(name, '/', 1) = auth.uid()::text
+    and public.is_workshop_member(nullif(split_part(name, '/', 1), '')::uuid)
   );
 
--- After parts.markup_bps / delivery_cost_cents land (drizzle push defaults both to 0),
--- copy the workshop profile markup onto rows that still have the column default so
--- historical job totals keep the markup they previously derived live from the profile.
-update public.parts p
-set markup_bps = pr.parts_markup_bps
-from public.profiles pr
-where p.user_id = pr.id
-  and p.markup_bps = 0
-  and pr.parts_markup_bps > 0;
-
 -- Public client job share: look up one job by unguessable share_token.
--- SECURITY DEFINER so anon callers never get a broad SELECT on workshop tables.
--- Returns only the row matching p_share_token (or null). Markup stays in the
--- payload for server-side folding; the Next.js page must not expose it in HTML.
 create or replace function public.get_shared_job(p_share_token uuid)
 returns jsonb
 language plpgsql
@@ -176,7 +274,7 @@ begin
     'km', mr.km,
     'status', mr.status,
     'owner_notes', mr.owner_notes,
-    'workshop_name', pr.workshop_name,
+    'workshop_name', w.name,
     'vehicle_label', case
       when v.id is null then null
       when v.nickname is not null and btrim(v.nickname) <> '' then
@@ -216,7 +314,7 @@ begin
   )
   into result
   from public.maintenance_records mr
-  join public.profiles pr on pr.id = mr.user_id
+  join public.workshops w on w.id = mr.workshop_id
   left join public.vehicles v on v.id = mr.vehicle_id
   left join public.customers c on c.id = v.customer_id
   where mr.share_token = p_share_token;

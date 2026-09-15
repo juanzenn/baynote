@@ -4,6 +4,7 @@ import { copy } from "@/lib/copy";
 import { changePasswordSchema, signInSchema, signUpSchema } from "@/lib/validations/auth";
 
 const validWorkshop = {
+  displayName: "Ana",
   workshopName: "Taller El Motor",
   markupPercent: "15",
   laborRateDollars: "24.50",
@@ -82,6 +83,7 @@ describe("sign-up schema", () => {
       email: "taller@example.com",
       password: "secreto1",
       confirmPassword: "secreto1",
+      displayName: "Ana",
       workshopName: "   ",
       markupPercent: "0",
       laborRateDollars: "0",
@@ -94,11 +96,25 @@ describe("sign-up schema", () => {
     }
   });
 
+  it("requires a display name", () => {
+    const result = signUpSchema.safeParse({
+      email: "taller@example.com",
+      password: "secreto1",
+      confirmPassword: "secreto1",
+      displayName: "   ",
+      workshopName: "Mi taller",
+      markupPercent: "0",
+      laborRateDollars: "0",
+    });
+    expect(result.success).toBe(false);
+  });
+
   it("allows zero markup and labor rate", () => {
     const result = signUpSchema.safeParse({
       email: "taller@example.com",
       password: "secreto1",
       confirmPassword: "secreto1",
+      displayName: "Ana",
       workshopName: "Mi taller",
       markupPercent: "0",
       laborRateDollars: "0",
@@ -111,6 +127,7 @@ describe("sign-up schema", () => {
       email: "taller@example.com",
       password: "secreto1",
       confirmPassword: "secreto1",
+      displayName: "Ana",
       workshopName: "Mi taller",
       markupPercent: "nope",
       laborRateDollars: "0",

@@ -23,28 +23,43 @@ import {
 
 /**
  * Keys written to auth.users.raw_user_meta_data on sign-up.
- * public.handle_new_user in db/extras.sql reads these to seed profiles when
- * there is no session yet (email confirmation).
+ * public.handle_new_user in db/extras.sql reads these to seed profiles / workshops
+ * when there is no session yet (email confirmation).
  *
  * Drizzle 0.45 has no pgFunction/pgTrigger API — keep that SQL in db/extras.sql
  * (applied after every `npm run db:push`).
  */
 export const signupProfileMetadataKeys = {
+  displayName: "display_name",
   workshopName: "workshop_name",
   partsMarkupBps: "parts_markup_bps",
   defaultLaborRateCents: "default_labor_rate_cents",
+  /** Present on invite signup; skip creating a solo workshop. */
+  inviteToken: "invite_token",
 } as const;
 
 export function toSignupUserMetadata(columns: {
+  displayName: string;
   workshopName: string;
   partsMarkupBps: number;
   defaultLaborRateCents: number;
 }) {
   return {
+    [signupProfileMetadataKeys.displayName]: columns.displayName,
     [signupProfileMetadataKeys.workshopName]: columns.workshopName,
     [signupProfileMetadataKeys.partsMarkupBps]: columns.partsMarkupBps,
     [signupProfileMetadataKeys.defaultLaborRateCents]:
       columns.defaultLaborRateCents,
+  };
+}
+
+export function toInviteSignupUserMetadata(columns: {
+  displayName: string;
+  inviteToken: string;
+}) {
+  return {
+    [signupProfileMetadataKeys.displayName]: columns.displayName,
+    [signupProfileMetadataKeys.inviteToken]: columns.inviteToken,
   };
 }
 
@@ -93,15 +108,44 @@ export const transmission = pgEnum("transmission", [
   "other",
 ]);
 
+export const workshopMemberRole = pgEnum("workshop_member_role", [
+  "owner",
+  "member",
+]);
+
+/** RLS: caller belongs to the row's workshop. */
+function memberOfWorkshop(workshopIdColumn: unknown) {
+  return sql`${workshopIdColumn} in (
+    select wm.workshop_id from public.workshop_members wm
+    where wm.user_id = ${authUid}
+  )`;
+}
+
+function ownerOfWorkshop(workshopIdColumn: unknown) {
+  return sql`exists (
+    select 1 from public.workshop_members wm
+    where wm.workshop_id = ${workshopIdColumn}
+      and wm.user_id = ${authUid}
+      and wm.role = 'owner'
+  )`;
+}
+
+/** INSERT: member of workshop and row attributes the current user as creator. */
+function memberInsertAsSelf(workshopIdColumn: unknown, createdByColumn: unknown) {
+  return sql`${workshopIdColumn} in (
+    select wm.workshop_id from public.workshop_members wm
+    where wm.user_id = ${authUid}
+  ) and ${createdByColumn} = ${authUid}`;
+}
+
 export const profiles = pgTable(
   "profiles",
   {
     id: uuid("id").primaryKey(),
-    workshopName: text("workshop_name"),
-    partsMarkupBps: integer("parts_markup_bps").notNull().default(0),
-    defaultLaborRateCents: integer("default_labor_rate_cents")
-      .notNull()
-      .default(0),
+    /** Person name (UI: Nombre). Nullable only for legacy backfill until prompted. */
+    displayName: text("display_name"),
+    /** Auth email mirror for teammate roster (not for login). */
+    email: text("email"),
     ...timestamps,
   },
   (table) => [
@@ -110,10 +154,9 @@ export const profiles = pgTable(
       foreignColumns: [authUsers.id],
       name: "profiles_id_fkey",
     }).onDelete("cascade"),
-    check("profiles_markup_non_negative", sql`${table.partsMarkupBps} >= 0`),
     check(
-      "profiles_labor_non_negative",
-      sql`${table.defaultLaborRateCents} >= 0`,
+      "profiles_display_name_not_blank",
+      sql`${table.displayName} is null or btrim(${table.displayName}) <> ''`,
     ),
     pgPolicy("profiles_own", {
       as: "permissive",
@@ -122,6 +165,124 @@ export const profiles = pgTable(
       using: sql`${table.id} = ${authUid}`,
       withCheck: sql`${table.id} = ${authUid}`,
     }),
+    /** Teammates can read display names for the member roster. */
+    pgPolicy("profiles_workshop_peers_select", {
+      as: "permissive",
+      for: "select",
+      to: authenticatedRole,
+      using: sql`${table.id} in (
+        select wm.user_id from public.workshop_members wm
+        where wm.workshop_id in (
+          select my.workshop_id from public.workshop_members my
+          where my.user_id = ${authUid}
+        )
+      )`,
+    }),
+  ],
+).enableRLS();
+
+export const workshops = pgTable(
+  "workshops",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name"),
+    partsMarkupBps: integer("parts_markup_bps").notNull().default(0),
+    defaultLaborRateCents: integer("default_labor_rate_cents")
+      .notNull()
+      .default(0),
+    ...timestamps,
+  },
+  (table) => [
+    check("workshops_markup_non_negative", sql`${table.partsMarkupBps} >= 0`),
+    check(
+      "workshops_labor_non_negative",
+      sql`${table.defaultLaborRateCents} >= 0`,
+    ),
+    pgPolicy("workshops_member_select", {
+      as: "permissive",
+      for: "select",
+      to: authenticatedRole,
+      using: memberOfWorkshop(table.id),
+    }),
+    pgPolicy("workshops_owner_update", {
+      as: "permissive",
+      for: "update",
+      to: authenticatedRole,
+      using: ownerOfWorkshop(table.id),
+      withCheck: ownerOfWorkshop(table.id),
+    }),
+    /** Inserts happen via SECURITY DEFINER trigger / invite accept. */
+    pgPolicy("workshops_no_direct_insert", {
+      as: "permissive",
+      for: "insert",
+      to: authenticatedRole,
+      withCheck: sql`false`,
+    }),
+  ],
+).enableRLS();
+
+export const workshopMembers = pgTable(
+  "workshop_members",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workshopId: uuid("workshop_id")
+      .notNull()
+      .references(() => workshops.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    role: workshopMemberRole("role").notNull().default("member"),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex("workshop_members_user_id_uidx").on(table.userId),
+    uniqueIndex("workshop_members_workshop_user_uidx").on(
+      table.workshopId,
+      table.userId,
+    ),
+    index("workshop_members_workshop_id_idx").on(table.workshopId),
+    pgPolicy("workshop_members_select", {
+      as: "permissive",
+      for: "select",
+      to: authenticatedRole,
+      using: memberOfWorkshop(table.workshopId),
+    }),
+    /** Direct inserts blocked; SECURITY DEFINER paths create memberships. */
+    pgPolicy("workshop_members_no_direct_write", {
+      as: "permissive",
+      for: "insert",
+      to: authenticatedRole,
+      withCheck: sql`false`,
+    }),
+  ],
+).enableRLS();
+
+export const workshopInvites = pgTable(
+  "workshop_invites",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workshopId: uuid("workshop_id")
+      .notNull()
+      .references(() => workshops.id, { onDelete: "cascade" }),
+    /** SHA-256 hex of the raw invite token (raw token never stored). */
+    tokenHash: text("token_hash").notNull(),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex("workshop_invites_token_hash_uidx").on(table.tokenHash),
+    index("workshop_invites_workshop_id_idx").on(table.workshopId),
+    pgPolicy("workshop_invites_owner_all", {
+      as: "permissive",
+      for: "all",
+      to: authenticatedRole,
+      using: ownerOfWorkshop(table.workshopId),
+      withCheck: ownerOfWorkshop(table.workshopId),
+    }),
   ],
 ).enableRLS();
 
@@ -129,9 +290,12 @@ export const customers = pgTable(
   "customers",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    userId: uuid("user_id")
+    workshopId: uuid("workshop_id")
       .notNull()
-      .references(() => profiles.id, { onDelete: "cascade" }),
+      .references(() => workshops.id, { onDelete: "cascade" }),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "restrict" }),
     name: text("name").notNull(),
     phone: text("phone"),
     email: text("email"),
@@ -144,7 +308,8 @@ export const customers = pgTable(
     ...timestamps,
   },
   (table) => [
-    index("customers_user_id_idx").on(table.userId),
+    index("customers_workshop_id_idx").on(table.workshopId),
+    index("customers_created_by_idx").on(table.createdBy),
     check(
       "customers_name_not_blank",
       sql`btrim(${table.name}) <> ''`,
@@ -153,12 +318,30 @@ export const customers = pgTable(
       "customers_phone_or_email",
       sql`btrim(coalesce(${table.phone}, '')) <> '' or btrim(coalesce(${table.email}, '')) <> ''`,
     ),
-    pgPolicy("customers_own", {
+    pgPolicy("customers_workshop_select", {
       as: "permissive",
-      for: "all",
+      for: "select",
       to: authenticatedRole,
-      using: sql`${table.userId} = ${authUid}`,
-      withCheck: sql`${table.userId} = ${authUid}`,
+      using: memberOfWorkshop(table.workshopId),
+    }),
+    pgPolicy("customers_workshop_insert", {
+      as: "permissive",
+      for: "insert",
+      to: authenticatedRole,
+      withCheck: memberInsertAsSelf(table.workshopId, table.createdBy),
+    }),
+    pgPolicy("customers_workshop_update", {
+      as: "permissive",
+      for: "update",
+      to: authenticatedRole,
+      using: memberOfWorkshop(table.workshopId),
+      withCheck: memberOfWorkshop(table.workshopId),
+    }),
+    pgPolicy("customers_workshop_delete", {
+      as: "permissive",
+      for: "delete",
+      to: authenticatedRole,
+      using: memberOfWorkshop(table.workshopId),
     }),
   ],
 ).enableRLS();
@@ -167,9 +350,12 @@ export const vehicles = pgTable(
   "vehicles",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    userId: uuid("user_id")
+    workshopId: uuid("workshop_id")
       .notNull()
-      .references(() => profiles.id, { onDelete: "cascade" }),
+      .references(() => workshops.id, { onDelete: "cascade" }),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "restrict" }),
     customerId: uuid("customer_id")
       .notNull()
       .references(() => customers.id, { onDelete: "restrict" }),
@@ -192,24 +378,43 @@ export const vehicles = pgTable(
     ...timestamps,
   },
   (table) => [
-    index("vehicles_user_id_idx").on(table.userId),
+    index("vehicles_workshop_id_idx").on(table.workshopId),
+    index("vehicles_created_by_idx").on(table.createdBy),
     index("vehicles_customer_id_idx").on(table.customerId),
-    uniqueIndex("vehicles_registration_per_user")
-      .on(table.userId, table.registration)
+    uniqueIndex("vehicles_registration_per_workshop")
+      .on(table.workshopId, table.registration)
       .where(sql`${table.registration} is not null and btrim(${table.registration}) <> ''`),
-    uniqueIndex("vehicles_vin_per_user")
-      .on(table.userId, table.vin)
+    uniqueIndex("vehicles_vin_per_workshop")
+      .on(table.workshopId, table.vin)
       .where(sql`${table.vin} is not null and btrim(${table.vin}) <> ''`),
     check("vehicles_year_range", sql`${table.year} >= 1950 and ${table.year} <= 2100`),
     check("vehicles_km_non_negative", sql`${table.currentKm} >= 0`),
     check("vehicles_make_not_blank", sql`btrim(${table.make}) <> ''`),
     check("vehicles_model_not_blank", sql`btrim(${table.model}) <> ''`),
-    pgPolicy("vehicles_own", {
+    pgPolicy("vehicles_workshop_select", {
       as: "permissive",
-      for: "all",
+      for: "select",
       to: authenticatedRole,
-      using: sql`${table.userId} = ${authUid}`,
-      withCheck: sql`${table.userId} = ${authUid}`,
+      using: memberOfWorkshop(table.workshopId),
+    }),
+    pgPolicy("vehicles_workshop_insert", {
+      as: "permissive",
+      for: "insert",
+      to: authenticatedRole,
+      withCheck: memberInsertAsSelf(table.workshopId, table.createdBy),
+    }),
+    pgPolicy("vehicles_workshop_update", {
+      as: "permissive",
+      for: "update",
+      to: authenticatedRole,
+      using: memberOfWorkshop(table.workshopId),
+      withCheck: memberOfWorkshop(table.workshopId),
+    }),
+    pgPolicy("vehicles_workshop_delete", {
+      as: "permissive",
+      for: "delete",
+      to: authenticatedRole,
+      using: memberOfWorkshop(table.workshopId),
     }),
   ],
 ).enableRLS();
@@ -218,9 +423,12 @@ export const maintenanceRecords = pgTable(
   "maintenance_records",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    userId: uuid("user_id")
+    workshopId: uuid("workshop_id")
       .notNull()
-      .references(() => profiles.id, { onDelete: "cascade" }),
+      .references(() => workshops.id, { onDelete: "cascade" }),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "restrict" }),
     vehicleId: uuid("vehicle_id")
       .notNull()
       .references(() => vehicles.id, { onDelete: "restrict" }),
@@ -242,7 +450,8 @@ export const maintenanceRecords = pgTable(
     ...timestamps,
   },
   (table) => [
-    index("maintenance_records_user_id_idx").on(table.userId),
+    index("maintenance_records_workshop_id_idx").on(table.workshopId),
+    index("maintenance_records_created_by_idx").on(table.createdBy),
     index("maintenance_records_vehicle_id_idx").on(table.vehicleId),
     uniqueIndex("maintenance_records_share_token_uidx").on(table.shareToken),
     check("maintenance_title_not_blank", sql`btrim(${table.title}) <> ''`),
@@ -255,12 +464,30 @@ export const maintenanceRecords = pgTable(
       "maintenance_next_service_km_non_negative",
       sql`${table.nextServiceKm} is null or ${table.nextServiceKm} >= 0`,
     ),
-    pgPolicy("maintenance_records_own", {
+    pgPolicy("maintenance_records_workshop_select", {
       as: "permissive",
-      for: "all",
+      for: "select",
       to: authenticatedRole,
-      using: sql`${table.userId} = ${authUid}`,
-      withCheck: sql`${table.userId} = ${authUid}`,
+      using: memberOfWorkshop(table.workshopId),
+    }),
+    pgPolicy("maintenance_records_workshop_insert", {
+      as: "permissive",
+      for: "insert",
+      to: authenticatedRole,
+      withCheck: memberInsertAsSelf(table.workshopId, table.createdBy),
+    }),
+    pgPolicy("maintenance_records_workshop_update", {
+      as: "permissive",
+      for: "update",
+      to: authenticatedRole,
+      using: memberOfWorkshop(table.workshopId),
+      withCheck: memberOfWorkshop(table.workshopId),
+    }),
+    pgPolicy("maintenance_records_workshop_delete", {
+      as: "permissive",
+      for: "delete",
+      to: authenticatedRole,
+      using: memberOfWorkshop(table.workshopId),
     }),
   ],
 ).enableRLS();
@@ -269,9 +496,12 @@ export const parts = pgTable(
   "parts",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    userId: uuid("user_id")
+    workshopId: uuid("workshop_id")
       .notNull()
-      .references(() => profiles.id, { onDelete: "cascade" }),
+      .references(() => workshops.id, { onDelete: "cascade" }),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "restrict" }),
     maintenanceRecordId: uuid("maintenance_record_id")
       .notNull()
       .references(() => maintenanceRecords.id, { onDelete: "cascade" }),
@@ -280,7 +510,7 @@ export const parts = pgTable(
     brand: text("brand"),
     quantity: numeric("quantity", { precision: 12, scale: 3 }).notNull(),
     unitCostCents: integer("unit_cost_cents").notNull(),
-    /** Per-line workshop markup in basis points; seeded from profile on create. */
+    /** Per-line workshop markup in basis points; seeded from workshop on create. */
     markupBps: integer("markup_bps").notNull().default(0),
     /** Flat delivery cost for the line in USD cents (not per unit). */
     deliveryCostCents: integer("delivery_cost_cents").notNull().default(0),
@@ -289,7 +519,8 @@ export const parts = pgTable(
     ...timestamps,
   },
   (table) => [
-    index("parts_user_id_idx").on(table.userId),
+    index("parts_workshop_id_idx").on(table.workshopId),
+    index("parts_created_by_idx").on(table.createdBy),
     index("parts_record_id_idx").on(table.maintenanceRecordId),
     check("parts_name_not_blank", sql`btrim(${table.name}) <> ''`),
     check("parts_quantity_positive", sql`${table.quantity} > 0`),
@@ -299,12 +530,30 @@ export const parts = pgTable(
       "parts_delivery_cost_non_negative",
       sql`${table.deliveryCostCents} >= 0`,
     ),
-    pgPolicy("parts_own", {
+    pgPolicy("parts_workshop_select", {
       as: "permissive",
-      for: "all",
+      for: "select",
       to: authenticatedRole,
-      using: sql`${table.userId} = ${authUid}`,
-      withCheck: sql`${table.userId} = ${authUid}`,
+      using: memberOfWorkshop(table.workshopId),
+    }),
+    pgPolicy("parts_workshop_insert", {
+      as: "permissive",
+      for: "insert",
+      to: authenticatedRole,
+      withCheck: memberInsertAsSelf(table.workshopId, table.createdBy),
+    }),
+    pgPolicy("parts_workshop_update", {
+      as: "permissive",
+      for: "update",
+      to: authenticatedRole,
+      using: memberOfWorkshop(table.workshopId),
+      withCheck: memberOfWorkshop(table.workshopId),
+    }),
+    pgPolicy("parts_workshop_delete", {
+      as: "permissive",
+      for: "delete",
+      to: authenticatedRole,
+      using: memberOfWorkshop(table.workshopId),
     }),
   ],
 ).enableRLS();
@@ -313,9 +562,12 @@ export const laborEntries = pgTable(
   "labor_entries",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    userId: uuid("user_id")
+    workshopId: uuid("workshop_id")
       .notNull()
-      .references(() => profiles.id, { onDelete: "cascade" }),
+      .references(() => workshops.id, { onDelete: "cascade" }),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "restrict" }),
     maintenanceRecordId: uuid("maintenance_record_id")
       .notNull()
       .references(() => maintenanceRecords.id, { onDelete: "cascade" }),
@@ -327,7 +579,8 @@ export const laborEntries = pgTable(
     ...timestamps,
   },
   (table) => [
-    index("labor_entries_user_id_idx").on(table.userId),
+    index("labor_entries_workshop_id_idx").on(table.workshopId),
+    index("labor_entries_created_by_idx").on(table.createdBy),
     index("labor_entries_record_id_idx").on(table.maintenanceRecordId),
     check(
       "labor_description_not_blank",
@@ -335,12 +588,30 @@ export const laborEntries = pgTable(
     ),
     check("labor_duration_positive", sql`${table.durationMinutes} > 0`),
     check("labor_rate_non_negative", sql`${table.hourlyRateCents} >= 0`),
-    pgPolicy("labor_entries_own", {
+    pgPolicy("labor_entries_workshop_select", {
       as: "permissive",
-      for: "all",
+      for: "select",
       to: authenticatedRole,
-      using: sql`${table.userId} = ${authUid}`,
-      withCheck: sql`${table.userId} = ${authUid}`,
+      using: memberOfWorkshop(table.workshopId),
+    }),
+    pgPolicy("labor_entries_workshop_insert", {
+      as: "permissive",
+      for: "insert",
+      to: authenticatedRole,
+      withCheck: memberInsertAsSelf(table.workshopId, table.createdBy),
+    }),
+    pgPolicy("labor_entries_workshop_update", {
+      as: "permissive",
+      for: "update",
+      to: authenticatedRole,
+      using: memberOfWorkshop(table.workshopId),
+      withCheck: memberOfWorkshop(table.workshopId),
+    }),
+    pgPolicy("labor_entries_workshop_delete", {
+      as: "permissive",
+      for: "delete",
+      to: authenticatedRole,
+      using: memberOfWorkshop(table.workshopId),
     }),
   ],
 ).enableRLS();
@@ -349,9 +620,12 @@ export const photos = pgTable(
   "photos",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    userId: uuid("user_id")
+    workshopId: uuid("workshop_id")
       .notNull()
-      .references(() => profiles.id, { onDelete: "cascade" }),
+      .references(() => workshops.id, { onDelete: "cascade" }),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "restrict" }),
     maintenanceRecordId: uuid("maintenance_record_id")
       .notNull()
       .references(() => maintenanceRecords.id, { onDelete: "cascade" }),
@@ -361,15 +635,34 @@ export const photos = pgTable(
     ...timestamps,
   },
   (table) => [
-    index("photos_user_id_idx").on(table.userId),
+    index("photos_workshop_id_idx").on(table.workshopId),
+    index("photos_created_by_idx").on(table.createdBy),
     index("photos_record_id_idx").on(table.maintenanceRecordId),
     check("photos_storage_path_not_blank", sql`btrim(${table.storagePath}) <> ''`),
-    pgPolicy("photos_own", {
+    pgPolicy("photos_workshop_select", {
       as: "permissive",
-      for: "all",
+      for: "select",
       to: authenticatedRole,
-      using: sql`${table.userId} = ${authUid}`,
-      withCheck: sql`${table.userId} = ${authUid}`,
+      using: memberOfWorkshop(table.workshopId),
+    }),
+    pgPolicy("photos_workshop_insert", {
+      as: "permissive",
+      for: "insert",
+      to: authenticatedRole,
+      withCheck: memberInsertAsSelf(table.workshopId, table.createdBy),
+    }),
+    pgPolicy("photos_workshop_update", {
+      as: "permissive",
+      for: "update",
+      to: authenticatedRole,
+      using: memberOfWorkshop(table.workshopId),
+      withCheck: memberOfWorkshop(table.workshopId),
+    }),
+    pgPolicy("photos_workshop_delete", {
+      as: "permissive",
+      for: "delete",
+      to: authenticatedRole,
+      using: memberOfWorkshop(table.workshopId),
     }),
   ],
 ).enableRLS();
@@ -379,9 +672,12 @@ export const vehiclePhotos = pgTable(
   "vehicle_photos",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    userId: uuid("user_id")
+    workshopId: uuid("workshop_id")
       .notNull()
-      .references(() => profiles.id, { onDelete: "cascade" }),
+      .references(() => workshops.id, { onDelete: "cascade" }),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "restrict" }),
     vehicleId: uuid("vehicle_id")
       .notNull()
       .references(() => vehicles.id, { onDelete: "cascade" }),
@@ -390,24 +686,46 @@ export const vehiclePhotos = pgTable(
     ...timestamps,
   },
   (table) => [
-    index("vehicle_photos_user_id_idx").on(table.userId),
+    index("vehicle_photos_workshop_id_idx").on(table.workshopId),
+    index("vehicle_photos_created_by_idx").on(table.createdBy),
     index("vehicle_photos_vehicle_id_idx").on(table.vehicleId),
     check(
       "vehicle_photos_storage_path_not_blank",
       sql`btrim(${table.storagePath}) <> ''`,
     ),
-    pgPolicy("vehicle_photos_own", {
+    pgPolicy("vehicle_photos_workshop_select", {
       as: "permissive",
-      for: "all",
+      for: "select",
       to: authenticatedRole,
-      using: sql`${table.userId} = ${authUid}`,
-      withCheck: sql`${table.userId} = ${authUid}`,
+      using: memberOfWorkshop(table.workshopId),
+    }),
+    pgPolicy("vehicle_photos_workshop_insert", {
+      as: "permissive",
+      for: "insert",
+      to: authenticatedRole,
+      withCheck: memberInsertAsSelf(table.workshopId, table.createdBy),
+    }),
+    pgPolicy("vehicle_photos_workshop_update", {
+      as: "permissive",
+      for: "update",
+      to: authenticatedRole,
+      using: memberOfWorkshop(table.workshopId),
+      withCheck: memberOfWorkshop(table.workshopId),
+    }),
+    pgPolicy("vehicle_photos_workshop_delete", {
+      as: "permissive",
+      for: "delete",
+      to: authenticatedRole,
+      using: memberOfWorkshop(table.workshopId),
     }),
   ],
 ).enableRLS();
 
 export type Profile = typeof profiles.$inferSelect;
 export type NewProfile = typeof profiles.$inferInsert;
+export type Workshop = typeof workshops.$inferSelect;
+export type WorkshopMember = typeof workshopMembers.$inferSelect;
+export type WorkshopInvite = typeof workshopInvites.$inferSelect;
 export type Customer = typeof customers.$inferSelect;
 export type Vehicle = typeof vehicles.$inferSelect;
 export type MaintenanceRecord = typeof maintenanceRecords.$inferSelect;

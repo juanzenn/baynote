@@ -24,6 +24,8 @@ export const routes = {
       ? (`/trabajos/${id}/editar?from=list` as const)
       : (`/trabajos/${id}/editar` as const),
   settings: "/ajustes",
+  /** Multi-use workshop invite accept (raw token in path). */
+  invite: (token: string) => `/invitar/${token}` as const,
   /** Unauthenticated client job share view (`share_token`). */
   publicJob: (shareToken: string) => `/t/${shareToken}` as const,
   /** Mechanic print/PDF quote surface for a job. Pass `print: true` to auto-open the print dialog. */
