@@ -3,6 +3,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import {
+  CustomerDetailPageSkeleton,
+  CustomerFormPageSkeleton,
+  CustomersListPageSkeleton,
+  CustomerVehicleFormPageSkeleton,
   PageSkeleton,
   SkeletonBusy,
   SkeletonDetailSection,
@@ -61,6 +65,40 @@ describe("skeleton primitives", () => {
     expect(html).toContain('role="status"');
     expect(html).toContain(`aria-label="${copy.common.loading}"`);
     expect(html).toContain("page-frame");
+    expect(html).toContain('data-slot="skeleton"');
+  });
+});
+
+describe("customers module skeletons", () => {
+  it("list skeleton approximates toolbar + rows", () => {
+    const html = renderToStaticMarkup(createElement(CustomersListPageSkeleton));
+    expect(html).toContain('role="status"');
+    expect(html).toContain(`aria-label="${copy.common.loading}"`);
+    expect(html).toContain("page-frame");
+    expect(html).toContain("border-y");
+    expect(html).toContain("border-b");
+  });
+
+  it("form skeletons use narrow form chrome and field blocks", () => {
+    const customer = renderToStaticMarkup(
+      createElement(CustomerFormPageSkeleton),
+    );
+    const vehicle = renderToStaticMarkup(
+      createElement(CustomerVehicleFormPageSkeleton),
+    );
+    expect(customer).toContain("max-w-xl");
+    expect(customer).toContain("bg-field");
+    expect(vehicle).toContain("max-w-xl");
+    expect(vehicle).toContain('role="status"');
+  });
+
+  it("detail skeleton shows stats + detail + vehicle list regions", () => {
+    const html = renderToStaticMarkup(
+      createElement(CustomerDetailPageSkeleton),
+    );
+    expect(html).toContain("page-frame");
+    expect(html).toContain("sm:grid-cols-2");
+    expect(html).toContain("tick-frame");
     expect(html).toContain('data-slot="skeleton"');
   });
 });
