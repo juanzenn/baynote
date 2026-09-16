@@ -6,8 +6,10 @@ import {
   PasswordForm,
   WorkshopForm,
 } from "@/components/settings-forms";
+import { LaborRolesSection } from "@/components/labor-roles-settings";
 import { TeamSection } from "@/components/team-settings";
 import { getActiveInvite, listTeamMembers } from "@/lib/actions/team";
+import { listLaborRoles } from "@/lib/labor-roles";
 import { routes } from "@/lib/routes";
 import {
   canAccessSettingsSection,
@@ -53,9 +55,11 @@ export default async function SettingsSectionPage({
   };
 
   if (section === "taller") {
+    const laborRoles = await listLaborRoles({ includeArchived: true });
     return (
       <div className="grid gap-5">
         <WorkshopForm index="01" profile={resolvedProfile} />
+        <LaborRolesSection index="02" roles={laborRoles} />
       </div>
     );
   }
