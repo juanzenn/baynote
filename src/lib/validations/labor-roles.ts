@@ -29,6 +29,6 @@ export function laborRoleToColumns(values: LaborRoleFormValues) {
 
   return {
     name: values.name.trim(),
-    defaultShareBps,
+    default_share_bps: defaultShareBps,
   };
 }

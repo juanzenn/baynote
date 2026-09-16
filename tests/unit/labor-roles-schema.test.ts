@@ -17,7 +17,7 @@ describe("laborRoleFormSchema", () => {
     });
     expect(laborRoleToColumns(parsed)).toEqual({
       name: "Trabajador principal",
-      defaultShareBps: 3500,
+      default_share_bps: 3500,
     });
   });
 
