@@ -17,6 +17,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { SettingsSection } from "@/components/settings-section";
 import { Button } from "@/components/ui/button";
 import { InlineError } from "@/components/ui/inline-error";
 import { Input } from "@/components/ui/input";
@@ -36,33 +37,6 @@ import {
 } from "@/lib/validations/labor-roles";
 
 const inputClass = "h-10 text-base";
-
-function Section({
-  index,
-  title,
-  hint,
-  children,
-}: {
-  index: string;
-  title: string;
-  hint?: string;
-  children: ReactNode;
-}) {
-  return (
-    <section className="border border-border">
-      <div className="flex items-baseline gap-3 bg-foreground px-4 py-3 text-background">
-        <span className="stat-value text-2xl">{index}</span>
-        <div className="grid gap-0.5">
-          <h2 className="heading-section">{title}</h2>
-          {hint ? (
-            <p className="text-[11px] text-background/70">{hint}</p>
-          ) : null}
-        </div>
-      </div>
-      <div className="p-4">{children}</div>
-    </section>
-  );
-}
 
 function Field({
   id,
@@ -241,7 +215,7 @@ export function LaborRolesSection({
   const [pending, startTransition] = useTransition();
 
   return (
-    <Section
+    <SettingsSection
       index={index}
       title={copy.laborRoles.title}
       hint={copy.laborRoles.hint}
@@ -341,6 +315,6 @@ export function LaborRolesSection({
           })}
         </ul>
       </div>
-    </Section>
+    </SettingsSection>
   );
 }

@@ -129,7 +129,6 @@ export const copy = {
     },
   },
 
-
   laborRoles: {
     title: "Roles de mano de obra",
     hint: "Define roles del taller con el porcentaje de labor por defecto.",

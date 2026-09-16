@@ -5,8 +5,7 @@ import { useState, useTransition, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
-import { LaborRolesSection } from "@/components/labor-roles-settings";
-import { TeamSection } from "@/components/team-settings";
+import { SettingsSection } from "@/components/settings-section";
 import { Button } from "@/components/ui/button";
 import { InlineError } from "@/components/ui/inline-error";
 import { Input } from "@/components/ui/input";
@@ -17,9 +16,7 @@ import {
   updateDisplayName,
 } from "@/lib/actions/auth";
 import { updateWorkshopSettings } from "@/lib/actions/settings";
-import type { TeamMember } from "@/lib/actions/team";
 import { copy } from "@/lib/copy";
-import type { LaborRoleRow } from "@/lib/labor-role-types";
 import { bpsToPercentString, centsToDollarString } from "@/lib/money";
 import type { WorkshopProfile } from "@/lib/profile";
 import { cn } from "@/lib/utils";
@@ -36,103 +33,7 @@ import {
 
 const inputClass = "h-10 text-base";
 
-export function SettingsForms({
-  profile,
-  email,
-  members,
-  activeInviteExpiresAt,
-  laborRoles,
-}: {
-  profile: WorkshopProfile;
-  email: string | null;
-  members: TeamMember[];
-  activeInviteExpiresAt: string | null;
-  laborRoles: LaborRoleRow[];
-}) {
-  const isOwner = profile.role === "owner";
-  let section = 1;
-  const nextIndex = () => String(section++).padStart(2, "0");
-
-  return (
-    <div className="mx-auto grid w-full max-w-3xl gap-5">
-      <div className="grid gap-1 border-b border-border pb-4">
-        <h1 className="font-display text-2xl uppercase tracking-[0.06em] md:text-3xl">
-          {copy.settings.title}
-        </h1>
-        {email ? (
-          <p className="numeric text-xs text-muted-foreground">
-            {copy.settings.signedInAs} {email}
-          </p>
-        ) : null}
-      </div>
-
-      {profile.needsDisplayName ? (
-        <p className="border border-border bg-muted/40 px-4 py-3 text-sm">
-          {copy.settings.displayNameRequired}
-        </p>
-      ) : null}
-
-      <DisplayNameForm
-        index={nextIndex()}
-        displayName={profile.displayName}
-      />
-
-      {isOwner ? (
-        <WorkshopForm index={nextIndex()} profile={profile} />
-      ) : null}
-
-      {isOwner ? (
-        <TeamSection
-          index={nextIndex()}
-          workshopId={profile.workshopId}
-          members={members}
-          activeInviteExpiresAt={activeInviteExpiresAt}
-        />
-      ) : null}
-
-      <LaborRolesSection index={nextIndex()} roles={laborRoles} />
-
-      <PasswordForm index={nextIndex()} />
-
-      <Section index={nextIndex()} title={copy.settings.account}>
-        <form action={signOut}>
-          <Button type="submit" variant="outline" className="h-9">
-            {copy.auth.signOut}
-          </Button>
-        </form>
-      </Section>
-    </div>
-  );
-}
-
-function Section({
-  index,
-  title,
-  hint,
-  children,
-}: {
-  index: string;
-  title: string;
-  hint?: string;
-  children: ReactNode;
-}) {
-  return (
-    <section className="border border-border">
-      <div className="flex items-baseline gap-3 bg-foreground px-4 py-3 text-background">
-        <span className="stat-value text-2xl">{index}</span>
-        <div className="grid gap-0.5">
-          <h2 className="heading-section">{title}</h2>
-          {hint ? (
-            <p className="text-[11px] text-background/70">{hint}</p>
-          ) : null}
-        </div>
-      </div>
-      <div className="p-4">{children}</div>
-    </section>
-  );
-}
-
-function DisplayNameForm({
+export function DisplayNameForm({
   index,
   displayName,
 }: {
@@ -146,7 +47,7 @@ function DisplayNameForm({
   });
 
   return (
-    <Section
+    <SettingsSection
       index={index}
       title={copy.settings.profile}
       hint={copy.settings.displayNameHint}
@@ -186,11 +87,11 @@ function DisplayNameForm({
           {pending ? copy.common.loading : copy.settings.save}
         </Button>
       </form>
-    </Section>
+    </SettingsSection>
   );
 }
 
-function WorkshopForm({
+export function WorkshopForm({
   index,
   profile,
 }: {
@@ -208,7 +109,7 @@ function WorkshopForm({
   });
 
   return (
-    <Section index={index} title={copy.settings.workshop}>
+    <SettingsSection index={index} title={copy.settings.workshop}>
       <form
         className="grid gap-4 sm:grid-cols-2"
         onSubmit={form.handleSubmit((values) => {
@@ -279,11 +180,11 @@ function WorkshopForm({
           {pending ? copy.common.loading : copy.settings.save}
         </Button>
       </form>
-    </Section>
+    </SettingsSection>
   );
 }
 
-function PasswordForm({ index }: { index: string }) {
+export function PasswordForm({ index }: { index: string }) {
   const [pending, startTransition] = useTransition();
   const [formError, setFormError] = useState<string | null>(null);
   const form = useForm<ChangePasswordValues>({
@@ -296,7 +197,7 @@ function PasswordForm({ index }: { index: string }) {
   });
 
   return (
-    <Section index={index} title={copy.settings.passwordSection}>
+    <SettingsSection index={index} title={copy.settings.passwordSection}>
       <form
         className="grid gap-4 sm:grid-cols-2"
         onSubmit={form.handleSubmit((values) => {
@@ -364,7 +265,19 @@ function PasswordForm({ index }: { index: string }) {
           {pending ? copy.common.loading : copy.settings.changePassword}
         </Button>
       </form>
-    </Section>
+    </SettingsSection>
+  );
+}
+
+export function AccountSignOutSection({ index }: { index: string }) {
+  return (
+    <SettingsSection index={index} title={copy.settings.account}>
+      <form action={signOut}>
+        <Button type="submit" variant="outline" className="h-9">
+          {copy.auth.signOut}
+        </Button>
+      </form>
+    </SettingsSection>
   );
 }
 
