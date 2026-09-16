@@ -61,9 +61,6 @@ function assignmentDisplayName(row: LaborAssignmentRow): string {
   if (row.memberDisplayName?.trim()) {
     return row.memberDisplayName.trim();
   }
-  if (row.workerName?.trim()) {
-    return row.workerName.trim();
-  }
   return "—";
 }
 
@@ -91,7 +88,6 @@ function emptyValues(): LaborAssignmentFormValues {
   return {
     laborRoleId: "",
     memberUserId: "",
-    workerName: "",
     sharePercent: "",
   };
 }
@@ -100,7 +96,6 @@ function toFormValues(row: LaborAssignmentRow): LaborAssignmentFormValues {
   return {
     laborRoleId: row.laborRoleId ?? "",
     memberUserId: row.memberUserId ?? "",
-    workerName: row.workerName ?? "",
     sharePercent: bpsToPercentString(row.shareBps),
   };
 }
@@ -212,11 +207,7 @@ function AssignmentForm({
             <Select
               value={field.value || NONE}
               onValueChange={(value) => {
-                const next = value === NONE ? "" : value;
-                field.onChange(next);
-                if (next) {
-                  form.setValue("workerName", "");
-                }
+                field.onChange(value === NONE ? "" : value);
               }}
             >
               <SelectTrigger id="assignment-member" className={inputClass}>
@@ -226,7 +217,7 @@ function AssignmentForm({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={NONE}>
-                  {copy.laborAssignments.memberNone}
+                  {copy.laborAssignments.memberPlaceholder}
                 </SelectItem>
                 {members.map((member) => (
                   <SelectItem key={member.userId} value={member.userId}>
@@ -238,28 +229,6 @@ function AssignmentForm({
             </Select>
           )}
         />
-      </Field>
-
-      <Field
-        id="assignment-worker-name"
-        label={copy.laborAssignments.workerName}
-        error={form.formState.errors.workerName?.message}
-      >
-        <Input
-          id="assignment-worker-name"
-          className={inputClass}
-          placeholder={copy.laborAssignments.workerNamePlaceholder}
-          {...form.register("workerName", {
-            onChange: () => {
-              if (form.getValues("workerName").trim()) {
-                form.setValue("memberUserId", "");
-              }
-            },
-          })}
-        />
-        <p className="text-xs text-muted-foreground">
-          {copy.laborAssignments.workerNameHint}
-        </p>
       </Field>
 
       <Field

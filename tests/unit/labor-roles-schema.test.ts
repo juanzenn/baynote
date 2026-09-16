@@ -33,12 +33,11 @@ describe("laborRoleFormSchema", () => {
 });
 
 describe("laborAssignmentFormSchema", () => {
-  it("requires member or worker name", () => {
+  it("requires a workshop member", () => {
     expect(
       laborAssignmentFormSchema.safeParse({
         laborRoleId: "",
         memberUserId: "",
-        workerName: "",
         sharePercent: "35",
       }).success,
     ).toBe(false);
@@ -49,7 +48,6 @@ describe("laborAssignmentFormSchema", () => {
     const parsed = laborAssignmentFormSchema.parse({
       laborRoleId: "",
       memberUserId: memberId,
-      workerName: "",
       sharePercent: "35.00",
     });
     expect(laborAssignmentToColumns(parsed)).toEqual({
@@ -58,16 +56,5 @@ describe("laborAssignmentFormSchema", () => {
       workerName: null,
       shareBps: 3500,
     });
-  });
-
-  it("accepts a named worker without account", () => {
-    const parsed = laborAssignmentFormSchema.parse({
-      laborRoleId: "",
-      memberUserId: "",
-      workerName: "Carlos",
-      sharePercent: "20",
-    });
-    expect(laborAssignmentToColumns(parsed).workerName).toBe("Carlos");
-    expect(laborAssignmentToColumns(parsed).shareBps).toBe(2000);
   });
 });
