@@ -57,6 +57,12 @@ export const copy = {
 
   settings: {
     title: "Ajustes",
+    navLabel: "Secciones de ajustes",
+    sections: {
+      taller: "Taller",
+      equipo: "Equipo",
+      cuenta: "Cuenta",
+    },
     profile: "Tu perfil",
     displayName: "Nombre",
     displayNamePlaceholder: "Ej. Ana",
@@ -122,6 +128,7 @@ export const copy = {
       copy: "No se pudo copiar el enlace.",
     },
   },
+
 
   invite: {
     title: "Únete al taller",

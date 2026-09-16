@@ -190,13 +190,14 @@ describe("dashboard (Inicio) skeletons", () => {
 });
 
 describe("settings (Ajustes) skeletons", () => {
-  it("approximates workshop, password, and account form sections", () => {
+  it("approximates title, section nav, and one settings pane", () => {
     const html = renderToStaticMarkup(
       createElement(SettingsAjustesPageSkeleton),
     );
     expect(html).toContain('role="status"');
     expect(html).toContain(`aria-label="${copy.common.loading}"`);
-    expect(html).toContain("max-w-3xl");
+    expect(html).toContain("max-w-5xl");
+    expect(html).toContain("md:grid-cols-[13rem_minmax(0,1fr)]");
     expect(html).toContain("bg-foreground");
     expect(html).toContain("sm:grid-cols-2");
     expect(html).toContain("bg-field");
