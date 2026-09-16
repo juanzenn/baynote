@@ -1,15 +1,11 @@
 import "server-only";
 
 import { getSupabasePublicEnv } from "@/lib/env";
+import type { LaborRoleRow } from "@/lib/labor-role-types";
 import { createClient } from "@/lib/supabase/server";
 import { lookupWorkshopId } from "@/lib/workshop";
 
-export type LaborRoleRow = {
-  id: string;
-  name: string;
-  defaultShareBps: number;
-  status: "active" | "archived";
-};
+export type { LaborRoleRow } from "@/lib/labor-role-types";
 
 type LaborRoleDb = {
   id: string;

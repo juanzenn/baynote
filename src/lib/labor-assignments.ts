@@ -1,20 +1,11 @@
 import "server-only";
 
 import { getSupabasePublicEnv } from "@/lib/env";
+import type { LaborAssignmentRow } from "@/lib/labor-assignment-types";
 import { createClient } from "@/lib/supabase/server";
 import { lookupWorkshopId } from "@/lib/workshop";
 
-export type LaborAssignmentRow = {
-  id: string;
-  maintenanceRecordId: string;
-  laborRoleId: string | null;
-  laborRoleName: string | null;
-  memberUserId: string | null;
-  memberDisplayName: string | null;
-  workerName: string | null;
-  shareBps: number;
-  sortOrder: number;
-};
+export type { LaborAssignmentRow } from "@/lib/labor-assignment-types";
 
 type AssignmentDb = {
   id: string;

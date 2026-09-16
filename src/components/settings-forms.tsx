@@ -19,7 +19,7 @@ import {
 import { updateWorkshopSettings } from "@/lib/actions/settings";
 import type { TeamMember } from "@/lib/actions/team";
 import { copy } from "@/lib/copy";
-import type { LaborRoleRow } from "@/lib/labor-roles";
+import type { LaborRoleRow } from "@/lib/labor-role-types";
 import { bpsToPercentString, centsToDollarString } from "@/lib/money";
 import type { WorkshopProfile } from "@/lib/profile";
 import { cn } from "@/lib/utils";

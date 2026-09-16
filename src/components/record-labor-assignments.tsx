@@ -42,8 +42,8 @@ import {
 } from "@/lib/actions/labor-assignments";
 import { laborShareCents } from "@/lib/calculations/labor-share";
 import { copy } from "@/lib/copy";
-import type { LaborAssignmentRow } from "@/lib/labor-assignments";
-import type { LaborRoleRow } from "@/lib/labor-roles";
+import type { LaborAssignmentRow } from "@/lib/labor-assignment-types";
+import type { LaborRoleRow } from "@/lib/labor-role-types";
 import { bpsToPercentString, centsToDollarString } from "@/lib/money";
 import {
   laborAssignmentFormSchema,

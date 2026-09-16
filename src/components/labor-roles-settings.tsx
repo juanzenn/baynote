@@ -28,7 +28,7 @@ import {
   updateLaborRole,
 } from "@/lib/actions/labor-roles";
 import { copy } from "@/lib/copy";
-import type { LaborRoleRow } from "@/lib/labor-roles";
+import type { LaborRoleRow } from "@/lib/labor-role-types";
 import { bpsToPercentString } from "@/lib/money";
 import {
   laborRoleFormSchema,
