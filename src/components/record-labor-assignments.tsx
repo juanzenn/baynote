@@ -42,10 +42,7 @@ import {
 } from "@/lib/actions/labor-assignments";
 import { laborShareCents } from "@/lib/calculations/labor-share";
 import { copy } from "@/lib/copy";
-import {
-  assignmentDisplayName,
-  type LaborAssignmentRow,
-} from "@/lib/labor-assignments";
+import type { LaborAssignmentRow } from "@/lib/labor-assignments";
 import type { LaborRoleRow } from "@/lib/labor-roles";
 import { bpsToPercentString, centsToDollarString } from "@/lib/money";
 import {
@@ -58,6 +55,16 @@ const NONE = "__none__";
 
 function formatUsd(cents: number): string {
   return `$${centsToDollarString(cents)}`;
+}
+
+function assignmentDisplayName(row: LaborAssignmentRow): string {
+  if (row.memberDisplayName?.trim()) {
+    return row.memberDisplayName.trim();
+  }
+  if (row.workerName?.trim()) {
+    return row.workerName.trim();
+  }
+  return "—";
 }
 
 function Field({

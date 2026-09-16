@@ -86,13 +86,3 @@ export async function listRecordLaborAssignments(
 
   return (data as AssignmentDb[]).map(mapAssignment);
 }
-
-export function assignmentDisplayName(row: LaborAssignmentRow): string {
-  if (row.memberDisplayName?.trim()) {
-    return row.memberDisplayName.trim();
-  }
-  if (row.workerName?.trim()) {
-    return row.workerName.trim();
-  }
-  return "—";
-}
