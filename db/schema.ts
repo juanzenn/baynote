@@ -663,8 +663,9 @@ export const laborRoles = pgTable(
 ).enableRLS();
 
 /**
- * Per-job labor share assignments. Share is explicit (bps) so history stays
- * auditable even if the role default changes later.
+ * Per labor-line share assignments. Share is explicit (bps) so history stays
+ * auditable even if the role default changes later. `maintenance_record_id`
+ * is denormalized for job-scoped queries (same pattern as `workshop_id`).
  */
 export const laborAssignments = pgTable(
   "labor_assignments",
@@ -679,6 +680,9 @@ export const laborAssignments = pgTable(
     maintenanceRecordId: uuid("maintenance_record_id")
       .notNull()
       .references(() => maintenanceRecords.id, { onDelete: "cascade" }),
+    laborEntryId: uuid("labor_entry_id")
+      .notNull()
+      .references(() => laborEntries.id, { onDelete: "cascade" }),
     laborRoleId: uuid("labor_role_id").references(() => laborRoles.id, {
       onDelete: "set null",
     }),
@@ -696,6 +700,7 @@ export const laborAssignments = pgTable(
     index("labor_assignments_workshop_id_idx").on(table.workshopId),
     index("labor_assignments_created_by_idx").on(table.createdBy),
     index("labor_assignments_record_id_idx").on(table.maintenanceRecordId),
+    index("labor_assignments_labor_entry_id_idx").on(table.laborEntryId),
     index("labor_assignments_role_id_idx").on(table.laborRoleId),
     check(
       "labor_assignments_share_range",

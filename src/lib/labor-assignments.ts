@@ -6,10 +6,12 @@ import { createClient } from "@/lib/supabase/server";
 import { lookupWorkshopId } from "@/lib/workshop";
 
 export type { LaborAssignmentRow } from "@/lib/labor-assignment-types";
+export { groupAssignmentsByLaborEntry } from "@/lib/labor-assignment-types";
 
 type AssignmentDb = {
   id: string;
   maintenance_record_id: string;
+  labor_entry_id: string;
   labor_role_id: string | null;
   member_user_id: string | null;
   worker_name: string | null;
@@ -30,6 +32,7 @@ function mapAssignment(row: AssignmentDb): LaborAssignmentRow {
   return {
     id: row.id,
     maintenanceRecordId: row.maintenance_record_id,
+    laborEntryId: row.labor_entry_id,
     laborRoleId: row.labor_role_id,
     laborRoleName: role?.name ?? null,
     memberUserId: row.member_user_id,
@@ -41,7 +44,7 @@ function mapAssignment(row: AssignmentDb): LaborAssignmentRow {
 }
 
 const ASSIGNMENT_SELECT =
-  "id, maintenance_record_id, labor_role_id, member_user_id, worker_name, share_bps, sort_order, labor_roles(name), member:profiles!member_user_id(display_name)";
+  "id, maintenance_record_id, labor_entry_id, labor_role_id, member_user_id, worker_name, share_bps, sort_order, labor_roles(name), member:profiles!member_user_id(display_name)";
 
 export async function listRecordLaborAssignments(
   recordId: string,

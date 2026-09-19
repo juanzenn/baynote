@@ -140,7 +140,12 @@ export const copy = {
     name: "Nombre del rol",
     namePlaceholder: "Ej. Trabajador principal",
     share: "Porcentaje de labor",
-    shareHint: "Porcentaje por defecto de la mano de obra total del trabajo.",
+    shareHint: "Porcentaje por defecto al asignar este rol a una línea de labor.",
+    createInline: "Crear rol",
+    createInlineNamed: (name: string) => `Crear «${name}»…`,
+    createInlineHint: "Se guarda en el taller y queda disponible en Ajustes.",
+    searchPlaceholder: "Buscar o crear rol…",
+    noMatch: "Sin coincidencias.",
     shareSuffix: "%",
     archive: "Archivar",
     archived: "Rol archivado.",
@@ -162,13 +167,19 @@ export const copy = {
   },
 
   laborAssignments: {
-    section: "Asignación de labor",
-    hint: "Quién recibe qué porcentaje de la mano de obra de este trabajo.",
+    section: "Asignación",
+    toggle: (count: number) =>
+      count === 0
+        ? "Asignación"
+        : count === 1
+          ? "Asignación (1)"
+          : `Asignación (${count})`,
+    hint: "Quién recibe qué porcentaje de esta línea de mano de obra.",
     add: "Asignar trabajador",
     edit: "Editar asignación",
     save: "Guardar",
     saved: "Asignación guardada.",
-    empty: "Todavía no hay trabajadores asignados a la labor de este trabajo.",
+    empty: "Todavía no hay trabajadores asignados a esta línea.",
     role: "Rol",
     rolePlaceholder: "Sin rol (porcentaje manual)",
     member: "Miembro del taller",
@@ -176,12 +187,12 @@ export const copy = {
     share: "Porcentaje",
     shareSuffix: "%",
     amount: "Monto",
-    laborBase: "Base de mano de obra",
+    laborBase: "Base de la línea",
     totalShare: "Suma de porcentajes",
     remove: "Quitar",
     removed: "Asignación eliminada.",
     removeConfirmTitle: "¿Quitar esta asignación?",
-    removeConfirmBody: "Se eliminará de este trabajo.",
+    removeConfirmBody: "Se eliminará de esta línea de labor.",
     removeConfirmAction: "Quitar",
     errors: {
       workerRequired: "Elige un miembro del taller.",

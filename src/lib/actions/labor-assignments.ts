@@ -42,6 +42,28 @@ async function loadOwnedRecord(
   };
 }
 
+async function loadOwnedLaborEntry(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  workshopId: string,
+  laborEntryId: string,
+) {
+  const { data, error } = await supabase
+    .from("labor_entries")
+    .select("id, maintenance_record_id")
+    .eq("id", laborEntryId)
+    .eq("workshop_id", workshopId)
+    .maybeSingle();
+
+  if (error || !data) {
+    return null;
+  }
+
+  return {
+    id: data.id as string,
+    maintenance_record_id: data.maintenance_record_id as string,
+  };
+}
+
 function revalidateAssignmentPaths(
   recordId: string,
   vehicleId: string,
@@ -94,7 +116,7 @@ export async function listAssignmentMembers(): Promise<
 }
 
 export async function createLaborAssignment(
-  recordId: string,
+  laborEntryId: string,
   input: unknown,
 ) {
   const auth = await requireWorkshop();
@@ -110,10 +132,19 @@ export async function createLaborAssignment(
     };
   }
 
+  const entry = await loadOwnedLaborEntry(
+    auth.supabase,
+    auth.workshopId,
+    laborEntryId,
+  );
+  if (!entry) {
+    return { error: copy.labor.errors.notFound };
+  }
+
   const record = await loadOwnedRecord(
     auth.supabase,
     auth.workshopId,
-    recordId,
+    entry.maintenance_record_id,
   );
   if (!record) {
     return { error: copy.maintenance.errors.notFound };
@@ -150,7 +181,7 @@ export async function createLaborAssignment(
     .from("labor_assignments")
     .select("sort_order")
     .eq("workshop_id", auth.workshopId)
-    .eq("maintenance_record_id", recordId)
+    .eq("labor_entry_id", laborEntryId)
     .order("sort_order", { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -163,7 +194,8 @@ export async function createLaborAssignment(
     .insert({
       workshop_id: auth.workshopId,
       created_by: auth.user.id,
-      maintenance_record_id: recordId,
+      maintenance_record_id: entry.maintenance_record_id,
+      labor_entry_id: laborEntryId,
       labor_role_id: columns.laborRoleId,
       member_user_id: columns.memberUserId,
       worker_name: columns.workerName,
@@ -177,7 +209,7 @@ export async function createLaborAssignment(
     return { error: copy.laborAssignments.errors.save };
   }
 
-  revalidateAssignmentPaths(recordId, record.vehicle_id, record.customer_id);
+  revalidateAssignmentPaths(record.id, record.vehicle_id, record.customer_id);
   return { id: data.id as string, success: copy.laborAssignments.saved };
 }
 

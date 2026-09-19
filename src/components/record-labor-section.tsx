@@ -2,21 +2,12 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { useState, useTransition, type ReactNode } from "react";
+import { useMemo, useState, useTransition, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
+import { LaborEntryAssignments } from "@/components/record-labor-assignments";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -28,6 +19,7 @@ import { InlineError } from "@/components/ui/inline-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import type { AssignmentMemberOption } from "@/lib/actions/labor-assignments";
 import {
   createLaborEntry,
   deleteLaborEntry,
@@ -35,7 +27,12 @@ import {
 } from "@/lib/actions/labor";
 import { laborLineCents } from "@/lib/calculations/labor";
 import { copy } from "@/lib/copy";
+import {
+  groupAssignmentsByLaborEntry,
+  type LaborAssignmentRow,
+} from "@/lib/labor-assignment-types";
 import type { LaborRow } from "@/lib/labor";
+import type { LaborRoleRow } from "@/lib/labor-role-types";
 import { centsToDollarString } from "@/lib/money";
 import {
   durationToHoursMinutes,
@@ -201,7 +198,7 @@ function LaborForm({
       </Field>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" className="h-10" disabled={pending}>
-          {copy.labor.save}
+          {pending ? copy.common.loading : copy.labor.save}
         </Button>
         <Button
           type="button"
@@ -219,48 +216,26 @@ function LaborForm({
 
 function RemoveLaborButton({ laborId }: { laborId: string }) {
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
 
   return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          className="h-9 text-destructive"
-          disabled={pending}
-        >
+    <ConfirmDeleteDialog
+      trigger={
+        <Button type="button" variant="ghost" className="h-9 text-destructive">
           {copy.labor.remove}
         </Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{copy.labor.removeConfirmTitle}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {copy.labor.removeConfirmBody}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{copy.common.cancel}</AlertDialogCancel>
-          <AlertDialogAction
-            onClick={(event) => {
-              event.preventDefault();
-              startTransition(async () => {
-                const result = await deleteLaborEntry(laborId);
-                if (result.error) {
-                  toast.error(result.error);
-                  return;
-                }
-                toast.success(result.success);
-                router.refresh();
-              });
-            }}
-          >
-            {copy.labor.removeConfirmAction}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      }
+      title={copy.labor.removeConfirmTitle}
+      description={copy.labor.removeConfirmBody}
+      actionLabel={copy.labor.removeConfirmAction}
+      fallbackError={copy.labor.errors.remove}
+      onConfirm={async () => {
+        const result = await deleteLaborEntry(laborId);
+        if (!result.error) {
+          router.refresh();
+        }
+        return result;
+      }}
+    />
   );
 }
 
@@ -268,12 +243,22 @@ export function RecordLaborSection({
   recordId,
   entries,
   defaultRateCents,
+  assignments = [],
+  roles = [],
+  members = [],
 }: {
   recordId: string;
   entries: LaborRow[];
   defaultRateCents: number;
+  assignments?: LaborAssignmentRow[];
+  roles?: LaborRoleRow[];
+  members?: AssignmentMemberOption[];
 }) {
   const [mode, setMode] = useState<"list" | "add" | string>("list");
+  const byEntry = useMemo(
+    () => groupAssignmentsByLaborEntry(assignments),
+    [assignments],
+  );
 
   return (
     <Card>
@@ -367,6 +352,15 @@ export function RecordLaborSection({
                     </Button>
                     <RemoveLaborButton laborId={entry.id} />
                   </div>
+                ) : null}
+                {mode === "list" ? (
+                  <LaborEntryAssignments
+                    laborEntryId={entry.id}
+                    assignments={byEntry.get(entry.id) ?? []}
+                    roles={roles}
+                    members={members}
+                    laborLineCents={line}
+                  />
                 ) : null}
               </li>
             );
