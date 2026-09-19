@@ -5,7 +5,6 @@ import type { ReactNode } from "react";
 import { BackLink } from "@/components/back-link";
 import { DiscardDraftButton } from "@/components/discard-draft-button";
 import { RecordCostSummaryCard } from "@/components/record-cost-summary";
-import { RecordLaborAssignmentsSection } from "@/components/record-labor-assignments";
 import { RecordLaborSection } from "@/components/record-labor-section";
 import { RecordPartsSection } from "@/components/record-parts-section";
 import { RecordPhotoGallery } from "@/components/record-photo-gallery";
@@ -205,20 +204,14 @@ export default async function TrabajoDetailPage({
           defaultMarkupBps={markupBps}
         />
 
-        <div className="grid gap-6">
-          <RecordLaborSection
-            recordId={record.id}
-            entries={labor}
-            defaultRateCents={defaultLaborRateCents}
-          />
-          <RecordLaborAssignmentsSection
-            recordId={record.id}
-            assignments={assignments}
-            roles={roles}
-            members={assignmentMembers}
-            laborTotalCents={costSummary.laborSubtotal}
-          />
-        </div>
+        <RecordLaborSection
+          recordId={record.id}
+          entries={labor}
+          defaultRateCents={defaultLaborRateCents}
+          assignments={assignments}
+          roles={roles}
+          members={assignmentMembers}
+        />
       </div>
 
       <RecordCostSummaryCard summary={costSummary} />
