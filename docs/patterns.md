@@ -34,7 +34,7 @@ Living guide for humans and agents. Product-load-bearing decisions live in [`adr
 
 - React Hook Form + Zod resolver + sonner toasts for in-page flows.
 - Full-page forms for entity create/edit (Sheet exists in `ui/` but is not a product pattern yet).
-- **Settings (`/ajustes`):** numbered stacked sections — intentional IA (#119).
+- **Settings (`/ajustes`):** nested sections under `/ajustes/[section]` with internal nav (`settings-nav`, `settings-sections`) — intentional IA (#119). Owner sees taller/equipo/cuenta; members see cuenta.
 - List chrome (e.g. `ListToolbar` / archive filter on clientes/vehículos) is optional per surface — do not force-clone onto `trabajos` unless product wants it.
 
 ## Loading, empty, error
