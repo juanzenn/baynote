@@ -16,11 +16,15 @@ Next.js (App Router), TypeScript, Tailwind, shadcn/ui, Supabase, Drizzle, React 
 | --- | --- |
 | `src/` | App Router, components, lib (including Supabase clients) |
 | `db/` | Drizzle schema (`schema.ts`) + Supabase extras SQL (`extras.sql`) |
-
 | `tests/unit` | Vitest |
 | `tests/e2e` | Playwright |
-| `docs/` | Deploy, seed, and e2e guides |
+| `docs/` | Patterns, ADRs, deploy, seed, and e2e guides — see [`docs/README.md`](./docs/README.md) |
+| `AGENTS.md` | Short agent entrypoint (points at docs) |
 | `scripts/` | Demo seed |
+
+## Docs
+
+Start at [`docs/README.md`](./docs/README.md) for patterns, Architecture Decision Records, and ops guides. Agents: [`AGENTS.md`](./AGENTS.md).
 
 ## Run locally
 

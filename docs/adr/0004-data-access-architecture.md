@@ -1,0 +1,39 @@
+# ADR 0004: Data access architecture (and v0 owner gates)
+
+- **Status:** Accepted
+- **Date:** 2026-09-19
+- **Related:** ADR 0001 (tenancy), Deferred ADR 0005 / [#116](https://github.com/juanzenn/baynote/issues/116) (full permission matrix)
+
+## Context
+
+Baynote needs a clear story for who can read and write workshop data: signed-in members, owners doing admin, and unauthenticated holders of a public share token. Without that, agents invent per-screen authz or weaken RLS.
+
+## Decision
+
+### Architecture
+
+1. **Cookie-scoped Supabase client + anon key + user JWT** for app CRUD. RLS is the database backstop. Service role is for seed/admin scripts only (`src/lib/supabase/admin.ts`) — never for ordinary product CRUD.
+2. **Mutations** go through server actions after `requireWorkshop()` (or `requireWorkshopOwner()`). Zod `safeParse` at the action boundary.
+3. **Reads** use RSC pages + `src/lib/*` loaders that filter by `workshop_id` (belt-and-suspenders with RLS). Prefer converging loaders on shared workshop helpers over duplicating membership lookups (patterns debt).
+4. **Three access modes:**
+   - **Member session** — authenticated workshop member; default domain read/write.
+   - **Owner action** — subset of admin mutations (see v0 below).
+   - **Public token** — ADR 0003; no workshop membership required.
+
+### v0 owner-only surfaces (shipped)
+
+Until #116 lands a full matrix, treat these as **Accepted product behavior**:
+
+| Surface | Gate |
+| --- | --- |
+| Workshop economics / name settings | `requireWorkshopOwner` (`src/lib/actions/settings.ts`); UI owner-only in settings |
+| Team list, invite create/revoke, member role changes | `requireWorkshopOwner` (`src/lib/actions/team.ts`) |
+
+Everything else domain-related (customers, vehicles, jobs, parts, labor, photos) uses **member** `requireWorkshop` unless #116 says otherwise.
+
+## Consequences
+
+- Do not make settings/team member-writable “for convenience” without updating this ADR and #116.
+- Do not invent additional roles in app code while ADR 0005 is Deferred.
+- Loader duplication and unused admin client are implementation debt, not permission policy.
+- Evidence: `src/lib/workshop.ts`, `src/lib/actions/*`, `db/schema.ts`, `db/extras.sql`, ADR 0003.
