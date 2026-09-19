@@ -1,20 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -34,7 +23,6 @@ export function VehicleConditionGallery({
   editable: boolean;
 }) {
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
   const [active, setActive] = useState<VehicleConditionPhoto | null>(null);
 
   if (photos.length === 0) {
@@ -82,52 +70,27 @@ export function VehicleConditionGallery({
               </figcaption>
             ) : null}
             {editable ? (
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-9"
-                    disabled={pending}
-                  >
+              <ConfirmDeleteDialog
+                trigger={
+                  <Button type="button" variant="outline" className="h-9">
                     {copy.vehicles.conditionPhotos.remove}
                   </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>
-                      {copy.vehicles.conditionPhotos.removeConfirmTitle}
-                    </AlertDialogTitle>
-                    <AlertDialogDescription>
-                      {copy.vehicles.conditionPhotos.removeConfirmBody}
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>{copy.common.cancel}</AlertDialogCancel>
-                    <AlertDialogAction
-                      onClick={(event) => {
-                        event.preventDefault();
-                        startTransition(async () => {
-                          const result = await deleteVehicleConditionPhoto(
-                            photo.id,
-                          );
-                          if (result.error) {
-                            toast.error(result.error);
-                            return;
-                          }
-                          toast.success(result.success);
-                          if (active?.id === photo.id) {
-                            setActive(null);
-                          }
-                          router.refresh();
-                        });
-                      }}
-                    >
-                      {copy.vehicles.conditionPhotos.removeConfirmAction}
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
+                }
+                title={copy.vehicles.conditionPhotos.removeConfirmTitle}
+                description={copy.vehicles.conditionPhotos.removeConfirmBody}
+                actionLabel={copy.vehicles.conditionPhotos.removeConfirmAction}
+                fallbackError={copy.vehicles.conditionPhotos.errors.remove}
+                onConfirm={async () => {
+                  const result = await deleteVehicleConditionPhoto(photo.id);
+                  if (!result.error) {
+                    if (active?.id === photo.id) {
+                      setActive(null);
+                    }
+                    router.refresh();
+                  }
+                  return result;
+                }}
+              />
             ) : null}
           </figure>
         ))}

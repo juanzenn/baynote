@@ -1,20 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -41,7 +30,6 @@ export function RecordPhotoGallery({
   editable: boolean;
 }) {
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
   const [active, setActive] = useState<PhotoRecord | null>(null);
   const groups = groupPhotosByType(photos);
 
@@ -101,54 +89,26 @@ export function RecordPhotoGallery({
                       </figcaption>
                     ) : null}
                     {editable ? (
-                      <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            className="h-9"
-                            disabled={pending}
-                          >
+                      <ConfirmDeleteDialog
+                        trigger={
+                          <Button type="button" variant="outline" className="h-9">
                             {copy.photos.remove}
                           </Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                          <AlertDialogHeader>
-                            <AlertDialogTitle>
-                              {copy.photos.removeConfirmTitle}
-                            </AlertDialogTitle>
-                            <AlertDialogDescription>
-                              {copy.photos.removeConfirmBody}
-                            </AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel>
-                              {copy.common.cancel}
-                            </AlertDialogCancel>
-                            <AlertDialogAction
-                              onClick={(event) => {
-                                event.preventDefault();
-                                startTransition(async () => {
-                                  const result = await deleteRecordPhoto(
-                                    photo.id,
-                                  );
-                                  if (result.error) {
-                                    toast.error(result.error);
-                                    return;
-                                  }
-                                  toast.success(result.success);
-                                  if (active?.id === photo.id) {
-                                    setActive(null);
-                                  }
-                                  router.refresh();
-                                });
-                              }}
-                            >
-                              {copy.photos.removeConfirmAction}
-                            </AlertDialogAction>
-                          </AlertDialogFooter>
-                        </AlertDialogContent>
-                      </AlertDialog>
+                        }
+                        title={copy.photos.removeConfirmTitle}
+                        description={copy.photos.removeConfirmBody}
+                        actionLabel={copy.photos.removeConfirmAction}
+                        onConfirm={async () => {
+                          const result = await deleteRecordPhoto(photo.id);
+                          if (!result.error) {
+                            if (active?.id === photo.id) {
+                              setActive(null);
+                            }
+                            router.refresh();
+                          }
+                          return result;
+                        }}
+                      />
                     ) : null}
                   </figure>
                 ))}
