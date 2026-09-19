@@ -204,16 +204,14 @@ export default async function TrabajoDetailPage({
           defaultMarkupBps={markupBps}
         />
 
-        <div className="grid gap-6">
-          <RecordLaborSection
-            recordId={record.id}
-            entries={labor}
-            defaultRateCents={defaultLaborRateCents}
-            assignments={assignments}
-            roles={roles}
-            members={assignmentMembers}
-          />
-        </div>
+        <RecordLaborSection
+          recordId={record.id}
+          entries={labor}
+          defaultRateCents={defaultLaborRateCents}
+          assignments={assignments}
+          roles={roles}
+          members={assignmentMembers}
+        />
       </div>
 
       <RecordCostSummaryCard summary={costSummary} />
