@@ -33,6 +33,7 @@ import {
 } from "@/lib/actions/vehicles";
 import { copy } from "@/lib/copy";
 import type { ProcessedWorkshopImage } from "@/lib/images/process";
+import { catchActionError } from "@/lib/images/safe-upload";
 import { routes } from "@/lib/routes";
 import type { VehicleRecord } from "@/lib/vehicles";
 import {
@@ -142,42 +143,52 @@ export function VehicleForm({
               setCustomerError(undefined);
 
               startTransition(async () => {
-                const result = vehicle
-                  ? await updateVehicle(vehicle.id, values)
-                  : await createVehicle(resolvedCustomerId, values);
+                try {
+                  const result = vehicle
+                    ? await updateVehicle(vehicle.id, values)
+                    : await createVehicle(resolvedCustomerId, values);
 
-                if (!result || "error" in result) {
-                  toast.error(result?.error ?? copy.vehicles.errors.save);
-                  return;
-                }
-
-                const vehicleId = result.id;
-
-                if (cover) {
-                  const data = new FormData();
-                  data.set("file", cover.file, cover.file.name);
-                  const coverResult = await upsertVehicleCover(vehicleId, data);
-                  if (coverResult.error) {
-                    toast.error(coverResult.error);
-                    router.push(routes.vehicle(vehicleId));
-                    router.refresh();
+                  if (!result || "error" in result) {
+                    toast.error(result?.error ?? copy.vehicles.errors.save);
                     return;
                   }
-                } else if (removeCover && vehicle?.coverImagePath) {
-                  const data = new FormData();
-                  data.set("remove", "true");
-                  const coverResult = await upsertVehicleCover(vehicleId, data);
-                  if (coverResult.error) {
-                    toast.error(coverResult.error);
-                    router.push(routes.vehicle(vehicleId));
-                    router.refresh();
-                    return;
-                  }
-                }
 
-                toast.success(copy.vehicles.saved);
-                router.push(routes.vehicle(vehicleId));
-                router.refresh();
+                  const vehicleId = result.id;
+
+                  if (cover) {
+                    const data = new FormData();
+                    data.set("file", cover.file, cover.file.name);
+                    const coverResult = await catchActionError(
+                      () => upsertVehicleCover(vehicleId, data),
+                      copy.photos.errors.upload,
+                    );
+                    if (coverResult.error) {
+                      toast.error(coverResult.error);
+                      router.push(routes.vehicle(vehicleId));
+                      router.refresh();
+                      return;
+                    }
+                  } else if (removeCover && vehicle?.coverImagePath) {
+                    const data = new FormData();
+                    data.set("remove", "true");
+                    const coverResult = await catchActionError(
+                      () => upsertVehicleCover(vehicleId, data),
+                      copy.photos.errors.upload,
+                    );
+                    if (coverResult.error) {
+                      toast.error(coverResult.error);
+                      router.push(routes.vehicle(vehicleId));
+                      router.refresh();
+                      return;
+                    }
+                  }
+
+                  toast.success(copy.vehicles.saved);
+                  router.push(routes.vehicle(vehicleId));
+                  router.refresh();
+                } catch {
+                  toast.error(copy.vehicles.errors.save);
+                }
               });
             })}
           >

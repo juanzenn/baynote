@@ -17,6 +17,7 @@ import {
   WorkshopImageError,
   type ProcessedWorkshopImage,
 } from "@/lib/images/process";
+import { uploadFilesSequentially } from "@/lib/images/safe-upload";
 import { MAX_CONDITION_PHOTOS_PER_VEHICLE } from "@/lib/supabase/storage";
 
 type PendingPhoto = ProcessedWorkshopImage & { key: string };
@@ -163,36 +164,38 @@ export function VehicleConditionUploader({
               disabled={pending || busy}
               onClick={() => {
                 startTransition(async () => {
-                  const data = new FormData();
-                  if (caption.trim()) {
-                    data.set("caption", caption.trim());
-                  }
-                  for (const item of queue) {
-                    data.append("files", item.file, item.file.name);
-                  }
-                  const result = await uploadVehicleConditionPhotos(
-                    vehicleId,
-                    data,
-                  );
-                  if (result.error && !result.uploaded) {
-                    toast.error(result.error);
+                  const { uploaded, failed, maxReached } =
+                    await uploadFilesSequentially(
+                      queue.map((item) => item.file),
+                      async (file) => {
+                        const data = new FormData();
+                        if (caption.trim()) {
+                          data.set("caption", caption.trim());
+                        }
+                        data.append("files", file, file.name);
+                        return uploadVehicleConditionPhotos(vehicleId, data);
+                      },
+                      copy.vehicles.conditionPhotos.errors.upload,
+                    );
+                  if (uploaded === 0) {
+                    toast.error(
+                      copy.vehicles.conditionPhotos.errors.upload,
+                    );
                     return;
                   }
-                  if (result.partial) {
+                  if (failed > 0) {
                     toast.message(
                       copy.vehicles.conditionPhotos.uploadPartial(
-                        result.uploaded ?? 0,
+                        uploaded,
                         queue.length,
                       ),
                     );
                   } else {
                     toast.success(
-                      copy.vehicles.conditionPhotos.uploadSuccess(
-                        result.uploaded ?? queue.length,
-                      ),
+                      copy.vehicles.conditionPhotos.uploadSuccess(uploaded),
                     );
                   }
-                  if (result.maxReached) {
+                  if (maxReached) {
                     toast.message(copy.vehicles.conditionPhotos.maxReached);
                   }
                   clearQueue();

@@ -24,6 +24,7 @@ import {
   WorkshopImageError,
   type ProcessedWorkshopImage,
 } from "@/lib/images/process";
+import { uploadFilesSequentially } from "@/lib/images/safe-upload";
 import { MAX_PHOTOS_PER_RECORD } from "@/lib/supabase/storage";
 import { photoTypeValues, type PhotoType } from "@/lib/photo-shared";
 import { cn } from "@/lib/utils";
@@ -194,32 +195,32 @@ export function RecordPhotoUploader({
               disabled={pending || busy}
               onClick={() => {
                 startTransition(async () => {
-                  const data = new FormData();
-                  data.set("photoType", photoType);
-                  if (caption.trim()) {
-                    data.set("caption", caption.trim());
-                  }
-                  for (const item of queue) {
-                    data.append("files", item.file, item.file.name);
-                  }
-                  const result = await uploadRecordPhotos(recordId, data);
-                  if (result.error && !result.uploaded) {
-                    toast.error(result.error);
+                  const { uploaded, failed, maxReached } =
+                    await uploadFilesSequentially(
+                      queue.map((item) => item.file),
+                      async (file) => {
+                        const data = new FormData();
+                        data.set("photoType", photoType);
+                        if (caption.trim()) {
+                          data.set("caption", caption.trim());
+                        }
+                        data.append("files", file, file.name);
+                        return uploadRecordPhotos(recordId, data);
+                      },
+                      copy.photos.errors.upload,
+                    );
+                  if (uploaded === 0) {
+                    toast.error(copy.photos.errors.upload);
                     return;
                   }
-                  if (result.partial) {
+                  if (failed > 0) {
                     toast.message(
-                      copy.photos.uploadPartial(
-                        result.uploaded ?? 0,
-                        queue.length,
-                      ),
+                      copy.photos.uploadPartial(uploaded, queue.length),
                     );
                   } else {
-                    toast.success(
-                      copy.photos.uploadSuccess(result.uploaded ?? queue.length),
-                    );
+                    toast.success(copy.photos.uploadSuccess(uploaded));
                   }
-                  if (result.maxReached) {
+                  if (maxReached) {
                     toast.message(copy.photos.maxReached);
                   }
                   clearQueue();
