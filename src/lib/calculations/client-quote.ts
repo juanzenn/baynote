@@ -15,16 +15,17 @@ export type ClientLaborLineInput = LaborLineInput & {
   description: string;
 };
 
-/** Customer-facing part line: markup folded into item cost; delivery separate. */
+/**
+ * Customer-facing part line. Markup and delivery are folded into item cost —
+ * never shown as their own rows.
+ */
 export type ClientPartLine = {
   name: string;
   brand: string | null;
   partNumber: string | null;
   quantity: string;
-  /** Marked-up cost for the line before delivery (no separate recargo). */
+  /** Marked-up cost plus delivery (no separate recargo or entrega). */
   itemCostCents: number;
-  deliveryCostCents: number;
-  hasDelivery: boolean;
   lineTotalCents: number;
 };
 
@@ -44,19 +45,19 @@ export type ClientQuote = {
 
 /**
  * Build the customer-facing quote view of a job.
- * Workshop upcharge is folded into each part’s item cost — never shown as a
- * separate “recargo” line. Delivery remains visible per part when present.
+ * Workshop upcharge and delivery are folded into each part’s item cost —
+ * never shown as “recargo” or “entrega”. Totals still include both.
  */
 export function buildClientQuote(
   parts: ClientPartLineInput[],
   labor: ClientLaborLineInput[],
 ): ClientQuote {
   const clientParts: ClientPartLine[] = parts.map((line) => {
-    const deliveryCostCents = line.deliveryCostCents ?? 0;
     const itemCostCents = partLineCents(
       line.quantity,
       line.unitCostCents,
       line.markupBps,
+      line.deliveryCostCents ?? 0,
     );
     return {
       name: line.name,
@@ -64,9 +65,7 @@ export function buildClientQuote(
       partNumber: line.partNumber ?? null,
       quantity: line.quantity,
       itemCostCents,
-      deliveryCostCents,
-      hasDelivery: deliveryCostCents > 0,
-      lineTotalCents: itemCostCents + deliveryCostCents,
+      lineTotalCents: itemCostCents,
     };
   });
 

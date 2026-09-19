@@ -12,7 +12,7 @@ Shops need to show a customer a job quote without creating a customer login or e
 
 1. Public access is via an **opaque share token** route: `/t/[token]` (`src/app/t/[token]/`).
 2. Data is loaded through the **public/token path** (`src/lib/public-job.ts` — RPC / anon-capable read), not the member session loaders.
-3. Presentation is the **client quote** (ADR 0002): markup folded into item cost; delivery when present; no separate workshop upcharge line.
+3. Presentation is the **client quote** (ADR 0002): markup and delivery folded into item cost; no separate workshop upcharge or entrega line.
 4. “PDF” is **browser print / save-as-PDF** (`print-quote-actions` + print CSS), not a separate PDF generation service in v1.
 5. Middleware allows `/t/*` without an authenticated workshop session (`src/lib/supabase/proxy.ts`).
 

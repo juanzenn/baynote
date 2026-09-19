@@ -425,7 +425,7 @@ export const copy = {
     historicalSpend: "Gasto histórico",
   },
 
-  /** Customer-facing quote (public share + PDF). Markup folded into item cost. */
+  /** Customer-facing quote (public share + PDF). Markup and delivery folded into item cost. */
   clientQuote: {
     parts: "Repuestos",
     partsEmpty: "Sin repuestos en este trabajo.",
@@ -433,7 +433,6 @@ export const copy = {
     laborEmpty: "Sin mano de obra en este trabajo.",
     quantity: "Cantidad",
     itemCost: "Costo",
-    delivery: "Entrega",
     duration: "Duración",
     minutes: "min",
     partsSubtotal: "Repuestos",

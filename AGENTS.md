@@ -12,7 +12,7 @@ Workshop maintenance logger. **Product UI is Spanish**; **docs and ADRs are Engl
 
 - Domain data is **workshop-scoped** (`workshop_id`), not solo `user_id` as tenant.
 - Mutations go through **server actions** with `requireWorkshop` / `requireWorkshopOwner` and Zod.
-- Customer-facing money **folds markup** into item cost ([ADR 0002](docs/adr/0002-money-cents-and-markup.md)).
+- Customer-facing money **folds markup and delivery** into item cost ([ADR 0002](docs/adr/0002-money-cents-and-markup.md)).
 - Public share is **token-based** (`/t/[token]`), not member loaders ([ADR 0003](docs/adr/0003-public-job-share-and-client-quote.md)).
 - Owner-only today: workshop settings + team/invites ([ADR 0004](docs/adr/0004-data-access-architecture.md)).
 - UI strings live in `src/lib/copy.ts`.

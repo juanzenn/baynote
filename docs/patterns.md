@@ -20,7 +20,7 @@ Living guide for humans and agents. Product-load-bearing decisions live in [`adr
 ## Money
 
 - Integer **cents** and **bps**; parse/format via `src/lib/money.ts`; math in `src/lib/calculations/`.
-- Customer-facing quote folds markup into item cost — [ADR 0002](./adr/0002-money-cents-and-markup.md).
+- Customer-facing quote folds markup and delivery into item cost — [ADR 0002](./adr/0002-money-cents-and-markup.md).
 - Prefer one display helper (e.g. `formatUsdCents`) from `src/lib/money.ts` instead of local `formatUsd` copies.
 
 ## Server actions vs loaders

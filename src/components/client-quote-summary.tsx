@@ -7,8 +7,8 @@ function formatUsd(cents: number): string {
 }
 
 /**
- * Customer-facing cost breakdown: item costs already include workshop markup;
- * delivery is shown per part when present. No separate “Recargo” row.
+ * Customer-facing cost breakdown: item costs already include workshop markup
+ * and delivery. No separate “Recargo” or “Entrega” row.
  */
 export function ClientQuoteSummary({
   quote,
@@ -47,14 +47,6 @@ export function ClientQuoteSummary({
                   {copy.clientQuote.itemCost}:{" "}
                   <span className="numeric">{formatUsd(part.itemCostCents)}</span>
                 </p>
-                {part.hasDelivery ? (
-                  <p className="text-muted-foreground">
-                    {copy.clientQuote.delivery}:{" "}
-                    <span className="numeric">
-                      {formatUsd(part.deliveryCostCents)}
-                    </span>
-                  </p>
-                ) : null}
               </li>
             ))}
           </ul>
