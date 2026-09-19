@@ -2,8 +2,7 @@
 
 | Doc | Purpose |
 | --- | --- |
-| [patterns.md](./patterns.md) | Living house style for app code |
-| [patterns-audit.md](./patterns-audit.md) | #120 pattern findings (fold into patterns before closing) |
+| [patterns.md](./patterns.md) | Living house style + Known debt |
 | [adr/](./adr/) | Architecture Decision Records |
 | [deploy.md](./deploy.md) | Vercel + Supabase production setup |
 | [e2e.md](./e2e.md) | Playwright strategy and env |
