@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ChevronDownIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition, type ReactNode } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 
@@ -246,27 +246,21 @@ function AssignmentForm({
 export function LaborEntryAssignments({
   laborEntryId,
   assignments,
-  roles: initialRoles,
+  roles,
   members,
   laborLineCents,
+  onRoleCreated,
 }: {
   laborEntryId: string;
   assignments: LaborAssignmentRow[];
   roles: LaborRoleRow[];
   members: AssignmentMemberOption[];
   laborLineCents: number;
+  onRoleCreated: (role: LaborRoleRow) => void;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<"list" | "add" | string>("list");
-  const [createdRoles, setCreatedRoles] = useState<LaborRoleRow[]>([]);
-  const roles = useMemo(() => {
-    const seen = new Set(initialRoles.map((role) => role.id));
-    return [
-      ...initialRoles,
-      ...createdRoles.filter((role) => !seen.has(role.id)),
-    ];
-  }, [initialRoles, createdRoles]);
   const totalShareBps = assignments.reduce((sum, row) => sum + row.shareBps, 0);
 
   return (
@@ -328,13 +322,7 @@ export function LaborEntryAssignments({
               laborEntryId={laborEntryId}
               roles={roles}
               members={members}
-              onRoleCreated={(role) => {
-                setCreatedRoles((prev) =>
-                  prev.some((existing) => existing.id === role.id)
-                    ? prev
-                    : [...prev, role],
-                );
-              }}
+              onRoleCreated={onRoleCreated}
               onDone={() => setMode("list")}
             />
           ) : null}
@@ -356,13 +344,7 @@ export function LaborEntryAssignments({
                       roles={roles}
                       members={members}
                       assignment={row}
-                      onRoleCreated={(role) => {
-                        setCreatedRoles((prev) =>
-                          prev.some((existing) => existing.id === role.id)
-                            ? prev
-                            : [...prev, role],
-                        );
-                      }}
+                      onRoleCreated={onRoleCreated}
                       onDone={() => setMode("list")}
                     />
                   </li>

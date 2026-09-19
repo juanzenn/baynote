@@ -243,22 +243,36 @@ export function RecordLaborSection({
   recordId,
   entries,
   defaultRateCents,
-  assignments = [],
-  roles = [],
-  members = [],
+  assignments,
+  roles: initialRoles,
+  members,
 }: {
   recordId: string;
   entries: LaborRow[];
   defaultRateCents: number;
-  assignments?: LaborAssignmentRow[];
-  roles?: LaborRoleRow[];
-  members?: AssignmentMemberOption[];
+  assignments: LaborAssignmentRow[];
+  roles: LaborRoleRow[];
+  members: AssignmentMemberOption[];
 }) {
   const [mode, setMode] = useState<"list" | "add" | string>("list");
+  const [createdRoles, setCreatedRoles] = useState<LaborRoleRow[]>([]);
   const byEntry = useMemo(
     () => groupAssignmentsByLaborEntry(assignments),
     [assignments],
   );
+  const roles = useMemo(() => {
+    const seen = new Set(initialRoles.map((role) => role.id));
+    return [
+      ...initialRoles,
+      ...createdRoles.filter((role) => !seen.has(role.id)),
+    ];
+  }, [initialRoles, createdRoles]);
+
+  const handleRoleCreated = (role: LaborRoleRow) => {
+    setCreatedRoles((prev) =>
+      prev.some((existing) => existing.id === role.id) ? prev : [...prev, role],
+    );
+  };
 
   return (
     <Card>
@@ -360,6 +374,7 @@ export function RecordLaborSection({
                     roles={roles}
                     members={members}
                     laborLineCents={line}
+                    onRoleCreated={handleRoleCreated}
                   />
                 ) : null}
               </li>

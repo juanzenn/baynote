@@ -167,7 +167,6 @@ export const copy = {
   },
 
   laborAssignments: {
-    section: "Asignación",
     toggle: (count: number) =>
       count === 0
         ? "Asignación"

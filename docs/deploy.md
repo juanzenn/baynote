@@ -42,7 +42,12 @@ Bucket `workshop-media` is **private**. The app displays covers and job photos w
 
 After deploy:
 
-1. Confirm `npm run db:push` has been run against the production Supabase project (tables + RLS from `db/schema.ts`; auth triggers, grants, and the private `workshop-media` bucket from `db/extras.sql`).
+1. Confirm schema is applied against the production Supabase project. For this release that means **backfill first**, then push:
+   ```bash
+   npm run db:migrate-labor-assignments
+   npm run db:push
+   ```
+   (`db:push` applies tables + RLS from `db/schema.ts` and extras from `db/extras.sql`. Do **not** push `labor_entry_id NOT NULL` before the migrate script clones existing job-level assignments onto each labor line.)
 2. Supabase → **Storage → Configuration / CORS**: allow your Vercel origins (`https://baynote.vercel.app`, preview `https://*-*.vercel.app`, and `http://localhost:3000`) for browser uploads from the client image pipeline.
 3. Smoke-test: upload a vehicle cover and open it on the vehicle detail page. Broken CORS or missing policies show as upload/display errors, not silent saves.
 

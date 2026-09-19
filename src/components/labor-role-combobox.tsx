@@ -1,7 +1,9 @@
 "use client";
 
+import { zodResolver } from "@hookform/resolvers/zod";
 import { CheckIcon, ChevronsUpDownIcon } from "lucide-react";
 import { useMemo, useState, useTransition } from "react";
+import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -16,7 +18,12 @@ import {
 import { createLaborRole } from "@/lib/actions/labor-roles";
 import { copy } from "@/lib/copy";
 import type { LaborRoleRow } from "@/lib/labor-role-types";
-import { bpsToPercentString, percentToBps } from "@/lib/money";
+import { bpsToPercentString } from "@/lib/money";
+import {
+  laborRoleFormSchema,
+  laborRoleToColumns,
+  type LaborRoleFormValues,
+} from "@/lib/validations/labor-roles";
 import { cn } from "cn";
 
 const inputClass = "h-10 text-base";
@@ -42,10 +49,11 @@ export function LaborRoleCombobox({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
-  const [createName, setCreateName] = useState("");
-  const [createShare, setCreateShare] = useState("35.00");
-  const [createError, setCreateError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const createForm = useForm<LaborRoleFormValues>({
+    resolver: zodResolver(laborRoleFormSchema),
+    defaultValues: { name: "", sharePercent: "35.00" },
+  });
 
   const selected = roles.find((role) => role.id === value) ?? null;
   const trimmedQuery = query.trim();
@@ -63,9 +71,7 @@ export function LaborRoleCombobox({
 
   const resetCreate = () => {
     setCreating(false);
-    setCreateName("");
-    setCreateShare("35.00");
-    setCreateError(null);
+    createForm.reset({ name: "", sharePercent: "35.00" });
   };
 
   const close = () => {
@@ -86,48 +92,7 @@ export function LaborRoleCombobox({
 
   const startCreate = (name: string) => {
     setCreating(true);
-    setCreateName(name);
-    setCreateShare("35.00");
-    setCreateError(null);
-  };
-
-  const submitCreate = () => {
-    const name = createName.trim();
-    if (!name) {
-      setCreateError(copy.laborRoles.errors.name);
-      return;
-    }
-    const bps = percentToBps(createShare);
-    if (bps === null || bps <= 0 || bps > 10_000) {
-      setCreateError(copy.laborRoles.errors.share);
-      return;
-    }
-
-    startTransition(async () => {
-      const result = await createLaborRole({
-        name,
-        sharePercent: createShare,
-      });
-      if ("error" in result && result.error) {
-        toast.error(result.error);
-        setCreateError(result.error);
-        return;
-      }
-      if (!("id" in result) || !result.id) {
-        toast.error(copy.laborRoles.errors.save);
-        return;
-      }
-      const role: LaborRoleRow = {
-        id: result.id,
-        name,
-        defaultShareBps: bps,
-        status: "active",
-      };
-      onRoleCreated(role);
-      onChange(role.id, role);
-      toast.success(result.success ?? copy.laborRoles.saved);
-      close();
-    });
+    createForm.reset({ name, sharePercent: "35.00" });
   };
 
   return (
@@ -164,7 +129,33 @@ export function LaborRoleCombobox({
         className="w-[var(--radix-popover-trigger-width)] p-2"
       >
         {creating ? (
-          <div className="grid gap-2">
+          <form
+            className="grid gap-2"
+            onSubmit={createForm.handleSubmit((values) => {
+              startTransition(async () => {
+                const result = await createLaborRole(values);
+                if ("error" in result && result.error) {
+                  toast.error(result.error);
+                  return;
+                }
+                if (!("id" in result) || !result.id) {
+                  toast.error(copy.laborRoles.errors.save);
+                  return;
+                }
+                const columns = laborRoleToColumns(values);
+                const role: LaborRoleRow = {
+                  id: result.id,
+                  name: columns.name,
+                  defaultShareBps: columns.default_share_bps,
+                  status: "active",
+                };
+                onRoleCreated(role);
+                onChange(role.id, role);
+                toast.success(result.success ?? copy.laborRoles.saved);
+                close();
+              });
+            })}
+          >
             <p className="text-sm font-medium">{copy.laborRoles.createInline}</p>
             <p className="text-xs text-muted-foreground">
               {copy.laborRoles.createInlineHint}
@@ -176,10 +167,12 @@ export function LaborRoleCombobox({
               <Input
                 id={`${id ?? "role"}-create-name`}
                 className={inputClass}
-                value={createName}
-                onChange={(event) => setCreateName(event.target.value)}
                 disabled={pending}
+                {...createForm.register("name")}
               />
+              <InlineError>
+                {createForm.formState.errors.name?.message}
+              </InlineError>
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor={`${id ?? "role"}-create-share`}>
@@ -190,23 +183,19 @@ export function LaborRoleCombobox({
                   id={`${id ?? "role"}-create-share`}
                   className={`${inputClass} numeric pr-10`}
                   inputMode="decimal"
-                  value={createShare}
-                  onChange={(event) => setCreateShare(event.target.value)}
                   disabled={pending}
+                  {...createForm.register("sharePercent")}
                 />
                 <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-muted-foreground">
                   {copy.laborRoles.shareSuffix}
                 </span>
               </div>
+              <InlineError>
+                {createForm.formState.errors.sharePercent?.message}
+              </InlineError>
             </div>
-            <InlineError>{createError}</InlineError>
             <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                className="h-9"
-                disabled={pending}
-                onClick={submitCreate}
-              >
+              <Button type="submit" className="h-9" disabled={pending}>
                 {pending ? copy.common.loading : copy.laborRoles.save}
               </Button>
               <Button
@@ -219,7 +208,7 @@ export function LaborRoleCombobox({
                 {copy.common.cancel}
               </Button>
             </div>
-          </div>
+          </form>
         ) : (
           <div className="grid gap-2">
             <Input
