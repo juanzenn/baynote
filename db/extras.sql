@@ -190,6 +190,39 @@ begin
   end if;
 
   if to_regclass('public.liquidatable_units') is not null then
+    alter table public.liquidatable_units enable row level security;
+
+    drop policy if exists "liquidatable_units_workshop_select" on public.liquidatable_units;
+    drop policy if exists "liquidatable_units_workshop_insert" on public.liquidatable_units;
+    drop policy if exists "liquidatable_units_workshop_update" on public.liquidatable_units;
+    drop policy if exists "liquidatable_units_workshop_delete" on public.liquidatable_units;
+    drop policy if exists "liquidatable_units_workshop_all" on public.liquidatable_units;
+
+    create policy "liquidatable_units_workshop_select"
+      on public.liquidatable_units
+      for select
+      to authenticated
+      using (public.is_workshop_member(workshop_id));
+
+    create policy "liquidatable_units_workshop_insert"
+      on public.liquidatable_units
+      for insert
+      to authenticated
+      with check (public.is_workshop_member(workshop_id));
+
+    create policy "liquidatable_units_workshop_update"
+      on public.liquidatable_units
+      for update
+      to authenticated
+      using (public.is_workshop_member(workshop_id))
+      with check (public.is_workshop_member(workshop_id));
+
+    create policy "liquidatable_units_workshop_delete"
+      on public.liquidatable_units
+      for delete
+      to authenticated
+      using (public.is_workshop_member(workshop_id));
+
     grant select, insert, update, delete on table public.liquidatable_units to authenticated;
   end if;
 end;

@@ -974,7 +974,7 @@ export const liquidatableUnits = pgTable(
       as: "permissive",
       for: "insert",
       to: authenticatedRole,
-      withCheck: memberInsertAsSelf(table.workshopId, table.createdBy),
+      withCheck: memberOfWorkshop(table.workshopId),
     }),
     pgPolicy("liquidatable_units_workshop_update", {
       as: "permissive",

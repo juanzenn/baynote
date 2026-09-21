@@ -25,11 +25,7 @@ function unitKey(unit: {
   return `labor:${unit.laborEntryId}`;
 }
 
-/**
- * Sync open liquidatable units for a maintenance record from current parts/labor.
- * Liquidated units are never modified. Non-syncable statuses drop open units.
- */
-export async function syncRecordLiquidatableUnits(
+async function syncRecordLiquidatableUnitsUnsafe(
   supabase: SupabaseClient,
   args: {
     workshopId: string;
@@ -240,5 +236,28 @@ export async function syncRecordLiquidatableUnits(
     if (error) {
       throw new Error(error.message);
     }
+  }
+}
+
+/**
+ * Sync open liquidatable units for a maintenance record.
+ * Never throws — part/labor/status saves must not fail if economics RLS is broken.
+ */
+export async function syncRecordLiquidatableUnits(
+  supabase: SupabaseClient,
+  args: {
+    workshopId: string;
+    userId: string;
+    recordId: string;
+  },
+): Promise<void> {
+  try {
+    await syncRecordLiquidatableUnitsUnsafe(supabase, args);
+  } catch (error) {
+    console.error(
+      "[liquidatable-sync] skipped after part/labor change:",
+      error instanceof Error ? error.message : error,
+      { recordId: args.recordId },
+    );
   }
 }
