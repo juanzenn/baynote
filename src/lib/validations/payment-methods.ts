@@ -59,6 +59,14 @@ export const paymentMethodFormSchema = z
 
 export type PaymentMethodFormValues = z.infer<typeof paymentMethodFormSchema>;
 
+export const paymentMethodsBatchSchema = z.object({
+  methods: z.array(paymentMethodFormSchema).min(1),
+});
+
+export type PaymentMethodsBatchValues = z.infer<
+  typeof paymentMethodsBatchSchema
+>;
+
 function emptyOrNull(value: string): string | null {
   const trimmed = value.trim();
   return trimmed === "" ? null : trimmed;
