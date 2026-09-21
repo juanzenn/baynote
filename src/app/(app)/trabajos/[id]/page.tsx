@@ -20,6 +20,10 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { listAssignmentMembers } from "@/lib/actions/labor-assignments";
+import {
+  laborExcessCents,
+  memberLaborCommissionCents,
+} from "@/lib/calculations/labor-share";
 import { recordCostSummary } from "@/lib/calculations/summary";
 import { copy } from "@/lib/copy";
 import { listRecordLabor } from "@/lib/labor";
@@ -90,6 +94,32 @@ export default async function TrabajoDetailPage({
       hourlyRateCents: l.hourlyRateCents,
     })),
   );
+  const isOwner = (profile?.role ?? "owner") === "owner";
+  const shareLabor = labor.map((l) => ({
+    id: l.id,
+    durationMinutes: l.durationMinutes,
+    hourlyRateCents: l.hourlyRateCents,
+  }));
+  const shareAssignments = assignments.map((a) => ({
+    laborEntryId: a.laborEntryId,
+    memberUserId: a.memberUserId,
+    shareBps: a.shareBps,
+  }));
+  const laborTakeaway = profile
+    ? isOwner
+      ? {
+          label: copy.cost.laborExcess,
+          amountCents: laborExcessCents(shareLabor, shareAssignments),
+        }
+      : {
+          label: copy.cost.myCommission,
+          amountCents: memberLaborCommissionCents(
+            shareLabor,
+            shareAssignments,
+            profile.id,
+          ),
+        }
+    : undefined;
   const backHref = fromList
     ? routes.works
     : routes.vehicle(record.vehicleId);
@@ -211,10 +241,14 @@ export default async function TrabajoDetailPage({
           assignments={assignments}
           roles={roles}
           members={assignmentMembers}
+          canManageAssignments={isOwner}
         />
       </div>
 
-      <RecordCostSummaryCard summary={costSummary} />
+      <RecordCostSummaryCard
+        summary={costSummary}
+        laborTakeaway={laborTakeaway}
+      />
 
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
