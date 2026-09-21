@@ -126,6 +126,11 @@ function ownerOfWorkshop(workshopIdColumn: unknown) {
   return sql`public.is_workshop_owner(${workshopIdColumn})`;
 }
 
+/** INSERT: owner of workshop and row attributes the current user as creator. */
+function ownerInsertAsSelf(workshopIdColumn: unknown, createdByColumn: unknown) {
+  return sql`public.is_workshop_owner(${workshopIdColumn}) and ${createdByColumn} = ${authUid}`;
+}
+
 /** INSERT: member of workshop and row attributes the current user as creator. */
 function memberInsertAsSelf(workshopIdColumn: unknown, createdByColumn: unknown) {
   return sql`public.is_workshop_member(${workshopIdColumn}) and ${createdByColumn} = ${authUid}`;
@@ -904,7 +909,7 @@ export const workshopPaymentMethods = pgTable(
       as: "permissive",
       for: "insert",
       to: authenticatedRole,
-      withCheck: sql`public.is_workshop_owner(${table.workshopId}) and ${table.createdBy} = ${authUid}`,
+      withCheck: ownerInsertAsSelf(table.workshopId, table.createdBy),
     }),
     pgPolicy("workshop_payment_methods_owner_update", {
       as: "permissive",
@@ -1052,7 +1057,7 @@ export const liquidationBatches = pgTable(
       as: "permissive",
       for: "insert",
       to: authenticatedRole,
-      withCheck: sql`public.is_workshop_owner(${table.workshopId}) and ${table.createdBy} = ${authUid}`,
+      withCheck: ownerInsertAsSelf(table.workshopId, table.createdBy),
     }),
     pgPolicy("liquidation_batches_owner_update", {
       as: "permissive",

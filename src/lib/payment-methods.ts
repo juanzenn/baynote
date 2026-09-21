@@ -34,11 +34,27 @@ function mapRow(row: PaymentMethodDbRow): WorkshopPaymentMethodRow {
   };
 }
 
+function emptyMethod(kind: PaymentMethodKind): WorkshopPaymentMethodRow {
+  return {
+    id: "",
+    kind,
+    enabled: false,
+    banco: null,
+    telefono: null,
+    cedula: null,
+    numeroCuenta: null,
+    email: null,
+    binanceId: null,
+  };
+}
+
 const SELECT =
   "id, kind, enabled, banco, telefono, cedula, numero_cuenta, email, binance_id";
 
 /**
- * Ensure every kind has a row, then return owner-visible methods ordered by kind catalog.
+ * Return owner-visible methods ordered by kind catalog.
+ * Missing kinds are virtual (not inserted on read) so Ajustes → Pagos can
+ * render under RLS even before any row exists; upsert writes on save.
  */
 export async function listWorkshopPaymentMethods(): Promise<
   WorkshopPaymentMethodRow[]
@@ -58,51 +74,22 @@ export async function listWorkshopPaymentMethods(): Promise<
   }
 
   const byKind = new Map(
-    ((data ?? []) as PaymentMethodDbRow[]).map((row) => [row.kind, row]),
+    ((data ?? []) as PaymentMethodDbRow[]).map((row) => [
+      row.kind,
+      mapRow(row),
+    ]),
   );
 
-  const missing = paymentMethodKinds.filter((kind) => !byKind.has(kind));
-  if (missing.length > 0) {
-    const { error: insertError } = await auth.supabase
-      .from("workshop_payment_methods")
-      .insert(
-        missing.map((kind) => ({
-          workshop_id: auth.workshopId,
-          created_by: auth.user.id,
-          kind,
-          enabled: false,
-        })),
-      );
-    if (insertError) {
-      throw new Error(insertError.message);
-    }
-
-    const { data: refreshed, error: refreshError } = await auth.supabase
-      .from("workshop_payment_methods")
-      .select(SELECT)
-      .eq("workshop_id", auth.workshopId);
-    if (refreshError) {
-      throw new Error(refreshError.message);
-    }
-    for (const row of (refreshed ?? []) as PaymentMethodDbRow[]) {
-      byKind.set(row.kind, row);
-    }
-  }
-
-  return paymentMethodKinds.map((kind) => {
-    const row = byKind.get(kind);
-    if (!row) {
-      throw new Error(`Missing payment method row for ${kind}`);
-    }
-    return mapRow(row);
-  });
+  return paymentMethodKinds.map(
+    (kind) => byKind.get(kind) ?? emptyMethod(kind),
+  );
 }
 
 export async function listEnabledPaymentMethods(): Promise<
   WorkshopPaymentMethodRow[]
 > {
   const methods = await listWorkshopPaymentMethods();
-  return methods.filter((method) => method.enabled);
+  return methods.filter((method) => method.enabled && method.id);
 }
 
 /** Seed rows without requiring owner (unused — kept for sync callers). */

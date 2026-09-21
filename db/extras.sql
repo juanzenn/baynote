@@ -149,6 +149,88 @@ begin
     to authenticated
     using (public.is_workshop_owner(workshop_id))
     with check (public.is_workshop_owner(workshop_id));
+
+  -- Economics: payment methods (owner-only). Match memberInsertAsSelf shape via
+  -- is_workshop_owner + created_by = auth.uid(); also cover the case where
+  -- drizzle-kit push created the table before policies landed.
+  if to_regclass('public.workshop_payment_methods') is not null then
+    drop policy if exists "workshop_payment_methods_owner_select" on public.workshop_payment_methods;
+    drop policy if exists "workshop_payment_methods_owner_insert" on public.workshop_payment_methods;
+    drop policy if exists "workshop_payment_methods_owner_update" on public.workshop_payment_methods;
+    drop policy if exists "workshop_payment_methods_owner_delete" on public.workshop_payment_methods;
+    drop policy if exists "workshop_payment_methods_owner_all" on public.workshop_payment_methods;
+
+    create policy "workshop_payment_methods_owner_select"
+      on public.workshop_payment_methods
+      for select
+      to authenticated
+      using (public.is_workshop_owner(workshop_id));
+
+    create policy "workshop_payment_methods_owner_insert"
+      on public.workshop_payment_methods
+      for insert
+      to authenticated
+      with check (
+        public.is_workshop_owner(workshop_id)
+        and created_by = auth.uid()
+      );
+
+    create policy "workshop_payment_methods_owner_update"
+      on public.workshop_payment_methods
+      for update
+      to authenticated
+      using (public.is_workshop_owner(workshop_id))
+      with check (public.is_workshop_owner(workshop_id));
+
+    create policy "workshop_payment_methods_owner_delete"
+      on public.workshop_payment_methods
+      for delete
+      to authenticated
+      using (public.is_workshop_owner(workshop_id));
+
+    grant select, insert, update, delete on table public.workshop_payment_methods to authenticated;
+  end if;
+
+  if to_regclass('public.liquidation_batches') is not null then
+    drop policy if exists "liquidation_batches_owner_select" on public.liquidation_batches;
+    drop policy if exists "liquidation_batches_owner_insert" on public.liquidation_batches;
+    drop policy if exists "liquidation_batches_owner_update" on public.liquidation_batches;
+    drop policy if exists "liquidation_batches_owner_delete" on public.liquidation_batches;
+
+    create policy "liquidation_batches_owner_select"
+      on public.liquidation_batches
+      for select
+      to authenticated
+      using (public.is_workshop_owner(workshop_id));
+
+    create policy "liquidation_batches_owner_insert"
+      on public.liquidation_batches
+      for insert
+      to authenticated
+      with check (
+        public.is_workshop_owner(workshop_id)
+        and created_by = auth.uid()
+      );
+
+    create policy "liquidation_batches_owner_update"
+      on public.liquidation_batches
+      for update
+      to authenticated
+      using (public.is_workshop_owner(workshop_id))
+      with check (public.is_workshop_owner(workshop_id));
+
+    create policy "liquidation_batches_owner_delete"
+      on public.liquidation_batches
+      for delete
+      to authenticated
+      using (public.is_workshop_owner(workshop_id));
+
+    grant select, insert, update, delete on table public.liquidation_batches to authenticated;
+  end if;
+
+  if to_regclass('public.liquidatable_units') is not null then
+    grant select, insert, update, delete on table public.liquidatable_units to authenticated;
+  end if;
 end;
 $$;
 
