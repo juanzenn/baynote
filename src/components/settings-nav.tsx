@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 
 const sectionLabels: Record<SettingsSectionId, string> = {
   taller: copy.settings.sections.taller,
+  pagos: copy.settings.sections.pagos,
   equipo: copy.settings.sections.equipo,
   cuenta: copy.settings.sections.cuenta,
 };

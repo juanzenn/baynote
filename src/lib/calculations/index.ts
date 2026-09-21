@@ -1,4 +1,6 @@
 export { partLineCents } from "@/lib/calculations/parts";
+export { partSublineCents } from "@/lib/calculations/part-sublines";
+export type { PartSublineCents } from "@/lib/calculations/part-sublines";
 export { laborLineCents } from "@/lib/calculations/labor";
 export {
   parseQuantityMillis,

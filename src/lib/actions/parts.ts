@@ -103,7 +103,17 @@ export async function createPart(recordId: string, input: unknown) {
     return { error: copy.parts.errors.save };
   }
 
+  const { syncRecordLiquidatableUnits } = await import(
+    "@/lib/liquidatable-sync"
+  );
+  await syncRecordLiquidatableUnits(auth.supabase, {
+    workshopId: auth.workshopId,
+    userId: auth.user.id,
+    recordId,
+  });
+
   revalidatePartPaths(recordId, record.vehicle_id, record.customer_id);
+  revalidatePath(routes.liquidations);
   return { id: data.id as string, success: copy.parts.saved };
 }
 
@@ -154,7 +164,17 @@ export async function updatePart(partId: string, input: unknown) {
     return { error: copy.parts.errors.save };
   }
 
+  const { syncRecordLiquidatableUnits } = await import(
+    "@/lib/liquidatable-sync"
+  );
+  await syncRecordLiquidatableUnits(auth.supabase, {
+    workshopId: auth.workshopId,
+    userId: auth.user.id,
+    recordId: record.id,
+  });
+
   revalidatePartPaths(record.id, record.vehicle_id, record.customer_id);
+  revalidatePath(routes.liquidations);
   return { id: partId, success: copy.parts.saved };
 }
 
@@ -184,6 +204,13 @@ export async function deletePart(partId: string) {
     return { error: copy.maintenance.errors.notFound };
   }
 
+  await auth.supabase
+    .from("liquidatable_units")
+    .delete()
+    .eq("workshop_id", auth.workshopId)
+    .eq("part_id", partId)
+    .eq("status", "open");
+
   const { error } = await auth.supabase
     .from("parts")
     .delete()
@@ -194,6 +221,16 @@ export async function deletePart(partId: string) {
     return { error: copy.parts.errors.remove };
   }
 
+  const { syncRecordLiquidatableUnits } = await import(
+    "@/lib/liquidatable-sync"
+  );
+  await syncRecordLiquidatableUnits(auth.supabase, {
+    workshopId: auth.workshopId,
+    userId: auth.user.id,
+    recordId: record.id,
+  });
+
   revalidatePartPaths(record.id, record.vehicle_id, record.customer_id);
+  revalidatePath(routes.liquidations);
   return { success: copy.parts.removed };
 }

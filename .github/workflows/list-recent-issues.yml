@@ -1,0 +1,19 @@
+name: List recent issues
+on:
+  workflow_dispatch:
+  push:
+    branches: [cursor/economics-liquidations-36c4]
+    paths: [.github/workflows/list-recent-issues.yml]
+permissions:
+  issues: read
+  contents: read
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    steps:
+      - name: List
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api "repos/${{ github.repository }}/issues?state=all&per_page=40" \
+            --jq '.[] | select(.pull_request == null) | "#\(.number) [\(.state)] \(.title)"'
