@@ -5,7 +5,6 @@ import {
   type PaymentMethodKind,
   type WorkshopPaymentMethodRow,
 } from "@/lib/economics-types";
-import { createClient } from "@/lib/supabase/server";
 import { requireWorkshopOwner } from "@/lib/workshop";
 
 type PaymentMethodDbRow = {
@@ -48,13 +47,18 @@ function emptyMethod(kind: PaymentMethodKind): WorkshopPaymentMethodRow {
   };
 }
 
+function allEmptyMethods(): WorkshopPaymentMethodRow[] {
+  return paymentMethodKinds.map(emptyMethod);
+}
+
 const SELECT =
   "id, kind, enabled, banco, telefono, cedula, numero_cuenta, email, binance_id";
 
 /**
- * Return owner-visible methods ordered by kind catalog.
- * Missing kinds are virtual (not inserted on read) so Ajustes → Pagos can
- * render under RLS even before any row exists; upsert writes on save.
+ * Owner-visible methods ordered by kind catalog.
+ * Never inserts. Missing kinds are virtual until the owner saves one.
+ * Select failures (e.g. RLS not repaired yet) degrade to empty templates
+ * so Ajustes → Pagos still renders.
  */
 export async function listWorkshopPaymentMethods(): Promise<
   WorkshopPaymentMethodRow[]
@@ -70,7 +74,13 @@ export async function listWorkshopPaymentMethods(): Promise<
     .eq("workshop_id", auth.workshopId);
 
   if (error) {
-    throw new Error(error.message);
+    console.error(
+      "[payment-methods] select failed:",
+      error.message,
+      error.code,
+      error.details,
+    );
+    return allEmptyMethods();
   }
 
   const byKind = new Map(
@@ -89,30 +99,5 @@ export async function listEnabledPaymentMethods(): Promise<
   WorkshopPaymentMethodRow[]
 > {
   const methods = await listWorkshopPaymentMethods();
-  return methods.filter((method) => method.enabled && method.id);
-}
-
-/** Seed rows without requiring owner (unused — kept for sync callers). */
-export async function ensurePaymentMethodRows(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  workshopId: string,
-  userId: string,
-) {
-  const { data } = await supabase
-    .from("workshop_payment_methods")
-    .select("kind")
-    .eq("workshop_id", workshopId);
-  const existing = new Set((data ?? []).map((row) => row.kind as string));
-  const missing = paymentMethodKinds.filter((kind) => !existing.has(kind));
-  if (missing.length === 0) {
-    return;
-  }
-  await supabase.from("workshop_payment_methods").insert(
-    missing.map((kind) => ({
-      workshop_id: workshopId,
-      created_by: userId,
-      kind,
-      enabled: false,
-    })),
-  );
+  return methods.filter((method) => method.enabled && Boolean(method.id));
 }

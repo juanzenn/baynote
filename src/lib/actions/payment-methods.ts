@@ -54,7 +54,9 @@ export async function upsertWorkshopPaymentMethod(input: unknown) {
       ...columns,
     });
     if (error) {
-      return { error: copy.paymentMethods.errors.save };
+      return {
+        error: `${copy.paymentMethods.errors.save} (${error.message})`,
+      };
     }
   }
 

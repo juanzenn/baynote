@@ -126,11 +126,6 @@ function ownerOfWorkshop(workshopIdColumn: unknown) {
   return sql`public.is_workshop_owner(${workshopIdColumn})`;
 }
 
-/** INSERT: owner of workshop and row attributes the current user as creator. */
-function ownerInsertAsSelf(workshopIdColumn: unknown, createdByColumn: unknown) {
-  return sql`public.is_workshop_owner(${workshopIdColumn}) and ${createdByColumn} = ${authUid}`;
-}
-
 /** INSERT: member of workshop and row attributes the current user as creator. */
 function memberInsertAsSelf(workshopIdColumn: unknown, createdByColumn: unknown) {
   return sql`public.is_workshop_member(${workshopIdColumn}) and ${createdByColumn} = ${authUid}`;
@@ -899,30 +894,12 @@ export const workshopPaymentMethods = pgTable(
       table.workshopId,
       table.kind,
     ),
-    pgPolicy("workshop_payment_methods_owner_select", {
+    pgPolicy("workshop_payment_methods_owner_all", {
       as: "permissive",
-      for: "select",
-      to: authenticatedRole,
-      using: ownerOfWorkshop(table.workshopId),
-    }),
-    pgPolicy("workshop_payment_methods_owner_insert", {
-      as: "permissive",
-      for: "insert",
-      to: authenticatedRole,
-      withCheck: ownerInsertAsSelf(table.workshopId, table.createdBy),
-    }),
-    pgPolicy("workshop_payment_methods_owner_update", {
-      as: "permissive",
-      for: "update",
+      for: "all",
       to: authenticatedRole,
       using: ownerOfWorkshop(table.workshopId),
       withCheck: ownerOfWorkshop(table.workshopId),
-    }),
-    pgPolicy("workshop_payment_methods_owner_delete", {
-      as: "permissive",
-      for: "delete",
-      to: authenticatedRole,
-      using: ownerOfWorkshop(table.workshopId),
     }),
   ],
 ).enableRLS();
@@ -1047,30 +1024,12 @@ export const liquidationBatches = pgTable(
       "liquidation_batches_total_positive",
       sql`${table.totalCents} > 0`,
     ),
-    pgPolicy("liquidation_batches_owner_select", {
+    pgPolicy("liquidation_batches_owner_all", {
       as: "permissive",
-      for: "select",
-      to: authenticatedRole,
-      using: ownerOfWorkshop(table.workshopId),
-    }),
-    pgPolicy("liquidation_batches_owner_insert", {
-      as: "permissive",
-      for: "insert",
-      to: authenticatedRole,
-      withCheck: ownerInsertAsSelf(table.workshopId, table.createdBy),
-    }),
-    pgPolicy("liquidation_batches_owner_update", {
-      as: "permissive",
-      for: "update",
+      for: "all",
       to: authenticatedRole,
       using: ownerOfWorkshop(table.workshopId),
       withCheck: ownerOfWorkshop(table.workshopId),
-    }),
-    pgPolicy("liquidation_batches_owner_delete", {
-      as: "permissive",
-      for: "delete",
-      to: authenticatedRole,
-      using: ownerOfWorkshop(table.workshopId),
     }),
   ],
 ).enableRLS();
