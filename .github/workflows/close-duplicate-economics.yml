@@ -1,0 +1,31 @@
+name: Close duplicate economics issues
+on:
+  workflow_dispatch:
+  push:
+    branches: [cursor/economics-liquidations-36c4]
+    paths: [.github/workflows/close-duplicate-economics.yml]
+permissions:
+  issues: write
+  contents: read
+jobs:
+  close:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Close #135–#137 as duplicates of #139–#141
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          REPO="${{ github.repository }}"
+          for pair in "135:139" "136:140" "137:141"; do
+            old="${pair%%:*}"
+            new="${pair##*:}"
+            state=$(gh api "repos/$REPO/issues/$old" --jq .state)
+            if [ "$state" = "open" ]; then
+              gh api "repos/$REPO/issues/$old/comments" -f body="Duplicate of #$new (created when the first hygiene run partially succeeded)."
+              gh api -X PATCH "repos/$REPO/issues/$old" -f state=closed -f state_reason=not_planned
+              echo "Closed #$old → #$new"
+            else
+              echo "#$old already $state"
+            fi
+          done
