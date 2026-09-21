@@ -431,6 +431,10 @@ export const copy = {
     partsMarkup: "Recargo",
     partsDelivery: "Envío",
     labor: "Mano de obra",
+    /** Member: personal share of labor on this job. */
+    myCommission: "Tu comisión",
+    /** Owner: labor remainder after all member assignments. */
+    laborExcess: "Excedente",
     total: "Total",
     historicalSpend: "Gasto histórico",
   },

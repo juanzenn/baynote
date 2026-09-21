@@ -16,10 +16,12 @@ function CostRow({
   label,
   amountCents,
   emphasize = false,
+  nested = false,
 }: {
   label: string;
   amountCents: number;
   emphasize?: boolean;
+  nested?: boolean;
 }) {
   return (
     <div
@@ -29,7 +31,15 @@ function CostRow({
           : "flex items-center justify-between gap-4"
       }
     >
-      <p className={emphasize ? "font-medium" : "text-muted-foreground"}>
+      <p
+        className={
+          emphasize
+            ? "font-medium"
+            : nested
+              ? "pl-3 text-muted-foreground"
+              : "text-muted-foreground"
+        }
+      >
         {label}
       </p>
       <p
@@ -45,10 +55,18 @@ function CostRow({
   );
 }
 
+export type LaborTakeaway = {
+  label: string;
+  amountCents: number;
+};
+
 export function RecordCostSummaryCard({
   summary,
+  laborTakeaway,
 }: {
   summary: RecordCostSummary;
+  /** Member commission or owner excess under the labor row. */
+  laborTakeaway?: LaborTakeaway;
 }) {
   return (
     <Card>
@@ -66,6 +84,13 @@ export function RecordCostSummaryCard({
           amountCents={summary.partsDelivery}
         />
         <CostRow label={copy.cost.labor} amountCents={summary.laborSubtotal} />
+        {laborTakeaway ? (
+          <CostRow
+            label={laborTakeaway.label}
+            amountCents={laborTakeaway.amountCents}
+            nested
+          />
+        ) : null}
         <CostRow
           label={copy.cost.total}
           amountCents={summary.total}

@@ -28,8 +28,9 @@ Until #116 lands a full matrix, treat these as **Accepted product behavior**:
 | --- | --- |
 | Workshop economics / name settings | `requireWorkshopOwner` (`src/lib/actions/settings.ts`); UI owner-only in settings |
 | Team list, invite create/revoke, member role changes | `requireWorkshopOwner` (`src/lib/actions/team.ts`) |
+| Labor assignment (worker share) create/update/delete on a job | `requireWorkshopOwner` (`src/lib/actions/labor-assignments.ts`); UI hides add/edit/remove for members. Labor **entries** stay member-writable until #116. |
 
-Everything else domain-related (customers, vehicles, jobs, parts, labor, photos) uses **member** `requireWorkshop` unless #116 says otherwise.
+Everything else domain-related (customers, vehicles, jobs, parts, labor entries, photos) uses **member** `requireWorkshop` unless #116 says otherwise.
 
 ## Consequences
 

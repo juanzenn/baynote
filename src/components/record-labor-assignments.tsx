@@ -249,6 +249,7 @@ export function LaborEntryAssignments({
   roles,
   members,
   laborLineCents,
+  canManageAssignments = false,
   onRoleCreated,
 }: {
   laborEntryId: string;
@@ -256,6 +257,7 @@ export function LaborEntryAssignments({
   roles: LaborRoleRow[];
   members: AssignmentMemberOption[];
   laborLineCents: number;
+  canManageAssignments?: boolean;
   onRoleCreated: (role: LaborRoleRow) => void;
 }) {
   const router = useRouter();
@@ -304,7 +306,7 @@ export function LaborEntryAssignments({
             ) : null}
           </div>
 
-          {mode === "list" ? (
+          {canManageAssignments && mode === "list" ? (
             <div>
               <Button
                 type="button"
@@ -317,7 +319,7 @@ export function LaborEntryAssignments({
             </div>
           ) : null}
 
-          {mode === "add" ? (
+          {canManageAssignments && mode === "add" ? (
             <AssignmentForm
               laborEntryId={laborEntryId}
               roles={roles}
@@ -336,7 +338,7 @@ export function LaborEntryAssignments({
           <ul className="grid gap-2">
             {assignments.map((row) => {
               const amount = laborShareCents(laborLineCents, row.shareBps);
-              if (mode === row.id) {
+              if (canManageAssignments && mode === row.id) {
                 return (
                   <li key={row.id}>
                     <AssignmentForm
@@ -383,7 +385,7 @@ export function LaborEntryAssignments({
                       </span>
                     </span>
                   </div>
-                  {mode === "list" ? (
+                  {canManageAssignments && mode === "list" ? (
                     <div className="flex flex-wrap gap-1">
                       <Button
                         type="button"
