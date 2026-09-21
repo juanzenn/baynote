@@ -1,0 +1,107 @@
+name: Economics issue hygiene
+on:
+  workflow_dispatch:
+  push:
+    branches: [cursor/economics-liquidations-36c4]
+    paths:
+      - .github/workflows/economics-issue-hygiene.yml
+      - .github/issue-bodies/economics-*.md
+permissions:
+  issues: write
+  contents: read
+jobs:
+  hygiene:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Close #96–#98 and open four progressive issues
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          REPO="${{ github.repository }}"
+
+          close_with_comment() {
+            local n="$1"
+            local body="$2"
+            state=$(gh api "repos/$REPO/issues/$n" --jq .state)
+            if [ "$state" = "open" ]; then
+              gh api "repos/$REPO/issues/$n/comments" -f body="$body"
+              gh api -X PATCH "repos/$REPO/issues/$n" -f state=closed
+              echo "Closed #$n"
+            else
+              echo "#$n already $state"
+            fi
+          }
+
+          COMMENT='Superseded by the progressive owner-only economics module (liquidations → bills → payroll → overview). Replacement issues are being filed by this workflow.'
+
+          close_with_comment 96 "$COMMENT"
+          close_with_comment 97 "$COMMENT"
+          close_with_comment 98 "$COMMENT"
+
+          create_issue() {
+            local title="$1"
+            local body_file="$2"
+            local labels="$3"
+            # Avoid duplicates by title match among open issues
+            existing=$(gh api "repos/$REPO/issues?state=open&per_page=100" --paginate \
+              --jq ".[] | select(.pull_request == null) | select(.title == \"$title\") | .number" | head -1)
+            if [ -n "$existing" ]; then
+              echo "EXISTS:$existing:$title"
+              echo "$existing"
+              return
+            fi
+            # Create via API with labels
+            num=$(gh api "repos/$REPO/issues" \
+              -f title="$title" \
+              -f body="$(cat "$body_file")" \
+              --jq .number)
+            # Labels (best-effort)
+            IFS=',' read -ra LABS <<< "$labels"
+            for lab in "${LABS[@]}"; do
+              gh api -X POST "repos/$REPO/issues/$num/labels" -f "labels[]=$lab" >/dev/null 2>&1 || true
+            done
+            echo "CREATED:$num:$title"
+            echo "$num"
+          }
+
+          N1=$(create_issue "Economics — Liquidations (owner-only)" \
+            .github/issue-bodies/economics-liquidations.md \
+            "priority:p1,type:feature,type:user-story,area:money")
+          N2=$(create_issue "Economics — Bills / receipts" \
+            .github/issue-bodies/economics-bills.md \
+            "priority:p1,type:feature,type:user-story,area:money")
+          N3=$(create_issue "Economics — Payroll" \
+            .github/issue-bodies/economics-payroll.md \
+            "priority:p1,type:feature,type:user-story,area:money")
+          N4=$(create_issue "Economics — Money overview" \
+            .github/issue-bodies/economics-overview.md \
+            "priority:p1,type:feature,type:user-story,area:money")
+
+          # Cross-link blockers in comments
+          gh api "repos/$REPO/issues/$N2/comments" -f body="Blocked by #$N1 (liquidation batches produce bills)."
+          gh api "repos/$REPO/issues/$N3/comments" -f body="Blocked by #$N1 (payroll from liquidated labor + markup). Builds on #95 labor shares."
+          gh api "repos/$REPO/issues/$N4/comments" -f body="Blocked by #$N1, #$N2, #$N3."
+
+          # Point closed issues at replacements
+          for n in 96 97 98; do
+            gh api "repos/$REPO/issues/$n/comments" -f body="Replacements: liquidations #$N1, bills #$N2, payroll #$N3, overview #$N4." || true
+          done
+
+          echo "==== SUMMARY ===="
+          echo "liquidations=$N1"
+          echo "bills=$N2"
+          echo "payroll=$N3"
+          echo "overview=$N4"
+          mkdir -p /tmp
+          cat > economics-issue-numbers.json <<EOF
+          {"liquidations":$N1,"bills":$N2,"payroll":$N3,"overview":$N4}
+          EOF
+          cat economics-issue-numbers.json
+
+      - name: Upload issue numbers
+        uses: actions/upload-artifact@v4
+        with:
+          name: economics-issue-numbers
+          path: economics-issue-numbers.json
