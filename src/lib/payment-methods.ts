@@ -57,7 +57,7 @@ const SELECT =
 /**
  * Owner-visible methods ordered by kind catalog.
  * Never inserts. Missing kinds are virtual until the owner saves one.
- * Select failures (e.g. RLS not repaired yet) degrade to empty templates
+ * Select failures (e.g. missing RLS/grants) degrade to empty templates
  * so Ajustes → Pagos still renders.
  */
 export async function listWorkshopPaymentMethods(): Promise<
