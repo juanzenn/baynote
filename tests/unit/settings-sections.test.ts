@@ -10,6 +10,7 @@ import {
 describe("settings sections", () => {
   it("validates known section ids", () => {
     expect(isSettingsSectionId("taller")).toBe(true);
+    expect(isSettingsSectionId("pagos")).toBe(true);
     expect(isSettingsSectionId("equipo")).toBe(true);
     expect(isSettingsSectionId("cuenta")).toBe(true);
     expect(isSettingsSectionId("billing")).toBe(false);
@@ -18,6 +19,7 @@ describe("settings sections", () => {
   it("scopes sections by ownership", () => {
     expect(settingsSectionsForRole(true)).toEqual([
       "taller",
+      "pagos",
       "equipo",
       "cuenta",
     ]);
@@ -25,6 +27,7 @@ describe("settings sections", () => {
     expect(defaultSettingsSection(true)).toBe("taller");
     expect(defaultSettingsSection(false)).toBe("cuenta");
     expect(canAccessSettingsSection("equipo", false)).toBe(false);
+    expect(canAccessSettingsSection("pagos", false)).toBe(false);
     expect(canAccessSettingsSection("cuenta", false)).toBe(true);
   });
 });
