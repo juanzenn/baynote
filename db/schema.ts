@@ -851,7 +851,7 @@ export const vehiclePhotos = pgTable(
 ).enableRLS();
 
 /**
- * Owner-configured payment methods for liquidations (Venezuela-oriented kinds).
+ * Owner-configured workshop payment methods (Venezuela-oriented kinds).
  * Structured destination fields; unused fields stay null per kind.
  */
 export const paymentMethodKind = pgEnum("payment_method_kind", [
@@ -904,136 +904,6 @@ export const workshopPaymentMethods = pgTable(
   ],
 ).enableRLS();
 
-/**
- * Selectable liquidatable units derived from job part sub-lines and labor lines.
- * Members may sync open rows when editing jobs; liquidation batches are owner-only.
- */
-export const liquidatableKind = pgEnum("liquidatable_kind", [
-  "part_base",
-  "part_delivery",
-  "part_markup",
-  "labor",
-]);
-
-export const liquidatableUnitStatus = pgEnum("liquidatable_unit_status", [
-  "open",
-  "liquidated",
-]);
-
-export const liquidatableUnits = pgTable(
-  "liquidatable_units",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    workshopId: uuid("workshop_id")
-      .notNull()
-      .references(() => workshops.id, { onDelete: "cascade" }),
-    createdBy: uuid("created_by")
-      .notNull()
-      .references(() => profiles.id, { onDelete: "restrict" }),
-    customerId: uuid("customer_id")
-      .notNull()
-      .references(() => customers.id, { onDelete: "restrict" }),
-    maintenanceRecordId: uuid("maintenance_record_id")
-      .notNull()
-      .references(() => maintenanceRecords.id, { onDelete: "cascade" }),
-    partId: uuid("part_id").references(() => parts.id, { onDelete: "set null" }),
-    laborEntryId: uuid("labor_entry_id").references(() => laborEntries.id, {
-      onDelete: "set null",
-    }),
-    kind: liquidatableKind("kind").notNull(),
-    /** Snapshot label (part name or labor description) for history after delete. */
-    label: text("label").notNull(),
-    amountCents: integer("amount_cents").notNull(),
-    status: liquidatableUnitStatus("status").notNull().default("open"),
-    liquidationBatchId: uuid("liquidation_batch_id"),
-    ...timestamps,
-  },
-  (table) => [
-    index("liquidatable_units_workshop_id_idx").on(table.workshopId),
-    index("liquidatable_units_customer_id_idx").on(table.customerId),
-    index("liquidatable_units_record_id_idx").on(table.maintenanceRecordId),
-    index("liquidatable_units_batch_id_idx").on(table.liquidationBatchId),
-    index("liquidatable_units_status_idx").on(table.workshopId, table.status),
-    check("liquidatable_units_label_not_blank", sql`btrim(${table.label}) <> ''`),
-    check("liquidatable_units_amount_positive", sql`${table.amountCents} > 0`),
-    check(
-      "liquidatable_units_source_xor",
-      sql`(
-        (${table.kind} in ('part_base', 'part_delivery', 'part_markup') and ${table.partId} is not null and ${table.laborEntryId} is null)
-        or (${table.kind} = 'labor' and ${table.laborEntryId} is not null and ${table.partId} is null)
-        or (${table.status} = 'liquidated')
-      )`,
-    ),
-    pgPolicy("liquidatable_units_workshop_select", {
-      as: "permissive",
-      for: "select",
-      to: authenticatedRole,
-      using: memberOfWorkshop(table.workshopId),
-    }),
-    pgPolicy("liquidatable_units_workshop_insert", {
-      as: "permissive",
-      for: "insert",
-      to: authenticatedRole,
-      withCheck: memberOfWorkshop(table.workshopId),
-    }),
-    pgPolicy("liquidatable_units_workshop_update", {
-      as: "permissive",
-      for: "update",
-      to: authenticatedRole,
-      using: memberOfWorkshop(table.workshopId),
-      withCheck: memberOfWorkshop(table.workshopId),
-    }),
-    pgPolicy("liquidatable_units_workshop_delete", {
-      as: "permissive",
-      for: "delete",
-      to: authenticatedRole,
-      using: memberOfWorkshop(table.workshopId),
-    }),
-  ],
-).enableRLS();
-
-export const liquidationBatches = pgTable(
-  "liquidation_batches",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    workshopId: uuid("workshop_id")
-      .notNull()
-      .references(() => workshops.id, { onDelete: "cascade" }),
-    createdBy: uuid("created_by")
-      .notNull()
-      .references(() => profiles.id, { onDelete: "restrict" }),
-    customerId: uuid("customer_id")
-      .notNull()
-      .references(() => customers.id, { onDelete: "restrict" }),
-    paymentMethodId: uuid("payment_method_id").references(
-      () => workshopPaymentMethods.id,
-      { onDelete: "set null" },
-    ),
-    /** Snapshot so history survives method edits. */
-    paymentMethodKind: paymentMethodKind("payment_method_kind").notNull(),
-    paymentReference: text("payment_reference"),
-    paidAt: date("paid_at").notNull(),
-    notes: text("notes"),
-    totalCents: integer("total_cents").notNull(),
-    ...timestamps,
-  },
-  (table) => [
-    index("liquidation_batches_workshop_id_idx").on(table.workshopId),
-    index("liquidation_batches_customer_id_idx").on(table.customerId),
-    check(
-      "liquidation_batches_total_positive",
-      sql`${table.totalCents} > 0`,
-    ),
-    pgPolicy("liquidation_batches_owner_all", {
-      as: "permissive",
-      for: "all",
-      to: authenticatedRole,
-      using: ownerOfWorkshop(table.workshopId),
-      withCheck: ownerOfWorkshop(table.workshopId),
-    }),
-  ],
-).enableRLS();
-
 export type Profile = typeof profiles.$inferSelect;
 export type NewProfile = typeof profiles.$inferInsert;
 export type Workshop = typeof workshops.$inferSelect;
@@ -1049,5 +919,3 @@ export type LaborAssignment = typeof laborAssignments.$inferSelect;
 export type Photo = typeof photos.$inferSelect;
 export type VehiclePhoto = typeof vehiclePhotos.$inferSelect;
 export type WorkshopPaymentMethod = typeof workshopPaymentMethods.$inferSelect;
-export type LiquidatableUnit = typeof liquidatableUnits.$inferSelect;
-export type LiquidationBatch = typeof liquidationBatches.$inferSelect;

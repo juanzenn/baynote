@@ -103,17 +103,7 @@ export async function createLaborEntry(recordId: string, input: unknown) {
     return { error: copy.labor.errors.save };
   }
 
-  const { syncRecordLiquidatableUnits } = await import(
-    "@/lib/liquidatable-sync"
-  );
-  await syncRecordLiquidatableUnits(auth.supabase, {
-    workshopId: auth.workshopId,
-    userId: auth.user.id,
-    recordId,
-  });
-
   revalidateLaborPaths(recordId, record.vehicle_id, record.customer_id);
-  revalidatePath(routes.liquidations);
   return { id: data.id as string, success: copy.labor.saved };
 }
 
@@ -164,17 +154,7 @@ export async function updateLaborEntry(laborId: string, input: unknown) {
     return { error: copy.labor.errors.save };
   }
 
-  const { syncRecordLiquidatableUnits } = await import(
-    "@/lib/liquidatable-sync"
-  );
-  await syncRecordLiquidatableUnits(auth.supabase, {
-    workshopId: auth.workshopId,
-    userId: auth.user.id,
-    recordId: record.id,
-  });
-
   revalidateLaborPaths(record.id, record.vehicle_id, record.customer_id);
-  revalidatePath(routes.liquidations);
   return { id: laborId, success: copy.labor.saved };
 }
 
@@ -204,13 +184,6 @@ export async function deleteLaborEntry(laborId: string) {
     return { error: copy.maintenance.errors.notFound };
   }
 
-  await auth.supabase
-    .from("liquidatable_units")
-    .delete()
-    .eq("workshop_id", auth.workshopId)
-    .eq("labor_entry_id", laborId)
-    .eq("status", "open");
-
   const { error } = await auth.supabase
     .from("labor_entries")
     .delete()
@@ -221,16 +194,6 @@ export async function deleteLaborEntry(laborId: string) {
     return { error: copy.labor.errors.remove };
   }
 
-  const { syncRecordLiquidatableUnits } = await import(
-    "@/lib/liquidatable-sync"
-  );
-  await syncRecordLiquidatableUnits(auth.supabase, {
-    workshopId: auth.workshopId,
-    userId: auth.user.id,
-    recordId: record.id,
-  });
-
   revalidateLaborPaths(record.id, record.vehicle_id, record.customer_id);
-  revalidatePath(routes.liquidations);
   return { success: copy.labor.removed };
 }

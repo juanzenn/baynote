@@ -11,24 +11,13 @@ import { copy } from "@/lib/copy";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
-type NavItem = { href: string; label: string };
-
-function buildPrimaryNav(isOwner: boolean): NavItem[] {
-  const items: NavItem[] = [
-    { href: routes.home, label: copy.nav.home },
-    { href: routes.customers, label: copy.nav.customers },
-    { href: routes.vehicles, label: copy.nav.vehicles },
-    { href: routes.works, label: copy.nav.jobs },
-  ];
-  if (isOwner) {
-    items.push({
-      href: routes.liquidations,
-      label: copy.nav.liquidations,
-    });
-  }
-  items.push({ href: routes.settings, label: copy.nav.settings });
-  return items;
-}
+const primaryNav = [
+  { href: routes.home, label: copy.nav.home },
+  { href: routes.customers, label: copy.nav.customers },
+  { href: routes.vehicles, label: copy.nav.vehicles },
+  { href: routes.works, label: copy.nav.jobs },
+  { href: routes.settings, label: copy.nav.settings },
+] as const;
 
 function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
@@ -36,15 +25,11 @@ function isActive(pathname: string, href: string) {
 
 export function AppShell({
   workshopName,
-  isOwner = false,
   children,
 }: {
   workshopName: string;
-  isOwner?: boolean;
   children: ReactNode;
 }) {
-  const primaryNav = buildPrimaryNav(isOwner);
-
   return (
     <div className="flex h-dvh flex-col overflow-hidden border-border bg-background md:m-3 md:h-[calc(100dvh-1.5rem)] md:border print:m-0 print:h-auto print:overflow-visible print:border-0">
       <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-1.5 print:hidden md:hidden">
@@ -61,7 +46,7 @@ export function AppShell({
       <header className="shrink-0 border-b border-border print:hidden">
         <div className="flex items-center justify-between gap-4 px-4 py-3 md:px-5">
           <Brand workshopName={workshopName} />
-          <DesktopNav items={primaryNav} />
+          <DesktopNav />
           <div className="flex shrink-0 items-center gap-3">
             <ShellClock className="numeric hidden text-[11px] text-muted-foreground lg:inline" />
             <Button asChild className="hidden h-8 md:inline-flex">
@@ -85,12 +70,7 @@ export function AppShell({
       </main>
 
       <nav className="shrink-0 border-t border-border bg-background p-2 print:hidden md:hidden">
-        <ul
-          className={cn(
-            "grid gap-1",
-            isOwner ? "grid-cols-6" : "grid-cols-5",
-          )}
-        >
+        <ul className="grid grid-cols-5 gap-1">
           {primaryNav.map((item) => (
             <li key={item.href}>
               <NavBox
@@ -118,10 +98,10 @@ function Brand({ workshopName }: { workshopName: string }) {
   );
 }
 
-function DesktopNav({ items }: { items: NavItem[] }) {
+function DesktopNav() {
   return (
     <nav className="hidden flex-1 items-center justify-center gap-1.5 md:flex">
-      {items.map((item) => (
+      {primaryNav.map((item) => (
         <NavBox key={item.href} {...item} />
       ))}
     </nav>

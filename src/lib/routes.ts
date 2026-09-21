@@ -26,7 +26,6 @@ export const routes = {
   settings: "/ajustes",
   /** Named Ajustes pane (`taller` | `pagos` | `equipo` | `cuenta`). */
   settingsSection: (section: string) => `/ajustes/${section}` as const,
-  liquidations: "/liquidaciones",
   /** Multi-use workshop invite accept (raw token in path). */
   invite: (token: string) => `/invitar/${token}` as const,
   /** Unauthenticated client job share view (`share_token`). */
@@ -48,7 +47,6 @@ export const appRoutes = [
   routes.customers,
   routes.vehicles,
   routes.works,
-  routes.liquidations,
   routes.addWork,
   routes.settings,
 ] as const;

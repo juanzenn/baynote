@@ -1,4 +1,4 @@
-/** Payment method kinds for workshop liquidations (Venezuela-oriented). */
+/** Workshop payment method kinds (Venezuela-oriented). */
 
 export const paymentMethodKinds = [
   "pago_movil",
@@ -20,28 +20,4 @@ export type WorkshopPaymentMethodRow = {
   numeroCuenta: string | null;
   email: string | null;
   binanceId: string | null;
-};
-
-export const liquidatableKinds = [
-  "part_base",
-  "part_delivery",
-  "part_markup",
-  "labor",
-] as const;
-
-export type LiquidatableKind = (typeof liquidatableKinds)[number];
-
-export type LiquidatableUnitRow = {
-  id: string;
-  customerId: string;
-  customerName: string;
-  maintenanceRecordId: string;
-  jobTitle: string;
-  partId: string | null;
-  laborEntryId: string | null;
-  kind: LiquidatableKind;
-  label: string;
-  amountCents: number;
-  status: "open" | "liquidated";
-  liquidationBatchId: string | null;
 };

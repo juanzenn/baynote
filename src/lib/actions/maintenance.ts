@@ -203,17 +203,7 @@ export async function updateMaintenanceRecord(id: string, input: unknown) {
     status: parsed.data.status,
   });
 
-  const { syncRecordLiquidatableUnits } = await import(
-    "@/lib/liquidatable-sync"
-  );
-  await syncRecordLiquidatableUnits(auth.supabase, {
-    workshopId: auth.workshopId,
-    userId: auth.user.id,
-    recordId: id,
-  });
-
   revalidateWorkPaths(id, vehicle.id, vehicle.customer_id);
-  revalidatePath(routes.liquidations);
 
   return { id, warning: kmResult.warning };
 }
@@ -284,17 +274,7 @@ export async function updateMaintenanceRecordStatus(
     status: parsedStatus,
   });
 
-  const { syncRecordLiquidatableUnits } = await import(
-    "@/lib/liquidatable-sync"
-  );
-  await syncRecordLiquidatableUnits(auth.supabase, {
-    workshopId: auth.workshopId,
-    userId: auth.user.id,
-    recordId: id,
-  });
-
   revalidateWorkPaths(id, vehicle.id, vehicle.customer_id);
-  revalidatePath(routes.liquidations);
 
   return {
     id,

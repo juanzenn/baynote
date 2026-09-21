@@ -62,6 +62,5 @@ export async function upsertWorkshopPaymentMethod(input: unknown) {
 
   revalidatePath(routes.settings);
   revalidatePath(routes.settingsSection("pagos"));
-  revalidatePath(routes.liquidations);
   return { success: copy.paymentMethods.saved };
 }

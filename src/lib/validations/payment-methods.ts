@@ -8,9 +8,6 @@ import {
 
 const optionalText = z.string().trim();
 
-const requiredTrimmed = (message: string) =>
-  z.string({ required_error: message }).trim().min(1, message);
-
 export const paymentMethodKindSchema = z.enum(paymentMethodKinds);
 
 export const paymentMethodFormSchema = z
@@ -100,21 +97,6 @@ export function paymentMethodToColumns(values: PaymentMethodFormValues) {
       return empty;
   }
 }
-
-export const createLiquidationBatchSchema = z.object({
-  customerId: z.string().uuid(copy.liquidations.errors.customer),
-  unitIds: z
-    .array(z.string().uuid())
-    .min(1, copy.liquidations.errors.unitsRequired),
-  paymentMethodId: z.string().uuid(copy.liquidations.errors.paymentMethod),
-  paymentReference: z.string().trim().max(120, copy.liquidations.errors.reference),
-  paidAt: requiredTrimmed(copy.liquidations.errors.paidAt),
-  notes: z.string().trim().optional(),
-});
-
-export type CreateLiquidationBatchValues = z.infer<
-  typeof createLiquidationBatchSchema
->;
 
 export function isPaymentMethodKind(value: string): value is PaymentMethodKind {
   return (paymentMethodKinds as readonly string[]).includes(value);
