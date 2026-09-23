@@ -26,10 +26,16 @@ export const routes = {
   settings: "/ajustes",
   /** Named Ajustes pane (`taller` | `pagos` | `equipo` | `cuenta`). */
   settingsSection: (section: string) => `/ajustes/${section}` as const,
+  liquidations: "/liquidaciones",
+  liquidationNew: "/liquidaciones/nueva",
+  liquidation: (id: string) => `/liquidaciones/${id}` as const,
   /** Multi-use workshop invite accept (raw token in path). */
   invite: (token: string) => `/invitar/${token}` as const,
   /** Unauthenticated client job share view (`share_token`). */
   publicJob: (shareToken: string) => `/t/${shareToken}` as const,
+  /** Unauthenticated liquidation payment page. */
+  publicLiquidation: (shareToken: string) =>
+    `/t/l/${shareToken}` as const,
   /** Mechanic print/PDF quote surface for a job. Pass `print: true` to auto-open the print dialog. */
   workQuote: (id: string, opts?: { print?: boolean }) =>
     opts?.print
@@ -48,6 +54,7 @@ export const appRoutes = [
   routes.vehicles,
   routes.works,
   routes.addWork,
+  routes.liquidations,
   routes.settings,
 ] as const;
 
