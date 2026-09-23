@@ -27,6 +27,8 @@ Until #116 lands a full matrix, treat these as **Accepted product behavior**:
 | Surface | Gate |
 | --- | --- |
 | Workshop economics / name settings | `requireWorkshopOwner` (`src/lib/actions/settings.ts`); UI owner-only in settings |
+| Payment methods (Ajustes → Pagos) | `requireWorkshopOwner`; see also ADR 0008 |
+| Liquidaciones (list/detail/confirm) | `requireWorkshopOwner`; public token path for customer payment (ADR 0008) |
 | Team list, invite create/revoke, member role changes | `requireWorkshopOwner` (`src/lib/actions/team.ts`) |
 
 Everything else domain-related (customers, vehicles, jobs, parts, labor, photos) uses **member** `requireWorkshop` unless #116 says otherwise.
