@@ -24,6 +24,8 @@ export type {
   ClientPartLineInput,
   ClientLaborLineInput,
 } from "@/lib/calculations/client-quote";
+export { partSublineCents } from "@/lib/calculations/part-sublines";
+export type { PartSublineCents } from "@/lib/calculations/part-sublines";
 export {
   resolveUpcomingService,
   pickUpcomingSource,

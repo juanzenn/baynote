@@ -21,3 +21,44 @@ export type WorkshopPaymentMethodRow = {
   email: string | null;
   binanceId: string | null;
 };
+
+export const liquidationStatuses = [
+  "in_progress",
+  "waiting_on_payment",
+  "in_review",
+  "completed",
+] as const;
+
+export type LiquidationStatus = (typeof liquidationStatuses)[number];
+
+export const liquidatableKinds = [
+  "part_base",
+  "part_delivery",
+  "part_markup",
+  "labor",
+] as const;
+
+export type LiquidatableKind = (typeof liquidatableKinds)[number];
+
+export const liquidatableUnitStatuses = [
+  "free",
+  "attached",
+  "liquidated",
+] as const;
+
+export type LiquidatableUnitStatus = (typeof liquidatableUnitStatuses)[number];
+
+export type LiquidatableUnitRow = {
+  id: string;
+  customerId: string;
+  customerName: string;
+  maintenanceRecordId: string;
+  jobTitle: string;
+  partId: string | null;
+  laborEntryId: string | null;
+  kind: LiquidatableKind;
+  label: string;
+  amountCents: number;
+  status: LiquidatableUnitStatus;
+  liquidationId: string | null;
+};
