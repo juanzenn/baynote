@@ -1,71 +1,25 @@
-import { centsToDollarString } from "@/lib/money";
-import { copy } from "@/lib/copy";
-import type { RecordCostSummary } from "@/lib/calculations/summary";
+import { CostRow } from "@/components/cost-row";
 import {
   Card,
   CardContent,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-
-function formatUsd(cents: number): string {
-  return `$${centsToDollarString(cents)}`;
-}
-
-function CostRow({
-  label,
-  amountCents,
-  emphasize = false,
-  nested = false,
-}: {
-  label: string;
-  amountCents: number;
-  emphasize?: boolean;
-  nested?: boolean;
-}) {
-  return (
-    <div
-      className={
-        emphasize
-          ? "flex items-center justify-between gap-4 border-t border-border pt-3"
-          : "flex items-center justify-between gap-4"
-      }
-    >
-      <p
-        className={
-          emphasize
-            ? "font-medium"
-            : nested
-              ? "pl-3 text-muted-foreground"
-              : "text-muted-foreground"
-        }
-      >
-        {label}
-      </p>
-      <p
-        className={
-          emphasize
-            ? "numeric text-lg font-medium"
-            : "numeric font-medium"
-        }
-      >
-        {formatUsd(amountCents)}
-      </p>
-    </div>
-  );
-}
+import type { RecordCostSummary } from "@/lib/calculations/summary";
+import { copy } from "@/lib/copy";
 
 export type LaborTakeaway = {
   label: string;
   amountCents: number;
 };
 
+/** Owner job cost card: full parts breakdown, labor, optional takeaway, total. */
 export function RecordCostSummaryCard({
   summary,
   laborTakeaway,
 }: {
   summary: RecordCostSummary;
-  /** Member commission or owner excess under the labor row. */
+  /** Owner excess under the labor row. */
   laborTakeaway?: LaborTakeaway;
 }) {
   return (

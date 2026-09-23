@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 
 import { BackLink } from "@/components/back-link";
 import { DiscardDraftButton } from "@/components/discard-draft-button";
+import { MemberRecordCostSummaryCard } from "@/components/member-record-cost-summary";
+import { MemberRecordLaborSection } from "@/components/member-record-labor-section";
 import { RecordCostSummaryCard } from "@/components/record-cost-summary";
 import { RecordLaborSection } from "@/components/record-labor-section";
 import { RecordPartsSection } from "@/components/record-parts-section";
@@ -28,6 +30,7 @@ import { recordCostSummary } from "@/lib/calculations/summary";
 import { copy } from "@/lib/copy";
 import { listRecordLabor } from "@/lib/labor";
 import { listRecordLaborAssignments } from "@/lib/labor-assignments";
+import { filterLaborAssignedToMember } from "@/lib/labor-member-visibility";
 import { listLaborRoles } from "@/lib/labor-roles";
 import { getMaintenanceRecord } from "@/lib/maintenance";
 import { listRecordParts } from "@/lib/parts";
@@ -105,21 +108,22 @@ export default async function TrabajoDetailPage({
     memberUserId: a.memberUserId,
     shareBps: a.shareBps,
   }));
-  const laborTakeaway = profile
-    ? isOwner
-      ? {
-          label: copy.cost.laborExcess,
-          amountCents: laborExcessCents(shareLabor, shareAssignments),
-        }
-      : {
-          label: copy.cost.myCommission,
-          amountCents: memberLaborCommissionCents(
-            shareLabor,
-            shareAssignments,
-            profile.id,
-          ),
-        }
+  const ownerLaborTakeaway = profile
+    ? {
+        label: copy.cost.laborExcess,
+        amountCents: laborExcessCents(shareLabor, shareAssignments),
+      }
     : undefined;
+  const memberCommissionCents = profile
+    ? memberLaborCommissionCents(
+        shareLabor,
+        shareAssignments,
+        profile.id,
+      )
+    : 0;
+  const memberLabor = profile
+    ? filterLaborAssignedToMember(labor, assignments, profile.id)
+    : [];
   const backHref = fromList
     ? routes.works
     : routes.vehicle(record.vehicleId);
@@ -234,21 +238,32 @@ export default async function TrabajoDetailPage({
           defaultMarkupBps={markupBps}
         />
 
-        <RecordLaborSection
-          recordId={record.id}
-          entries={labor}
-          defaultRateCents={defaultLaborRateCents}
-          assignments={assignments}
-          roles={roles}
-          members={assignmentMembers}
-          canManageAssignments={isOwner}
-        />
+        {isOwner ? (
+          <RecordLaborSection
+            recordId={record.id}
+            entries={labor}
+            defaultRateCents={defaultLaborRateCents}
+            assignments={assignments}
+            roles={roles}
+            members={assignmentMembers}
+            canManageAssignments
+          />
+        ) : (
+          <MemberRecordLaborSection entries={memberLabor} />
+        )}
       </div>
 
-      <RecordCostSummaryCard
-        summary={costSummary}
-        laborTakeaway={laborTakeaway}
-      />
+      {isOwner ? (
+        <RecordCostSummaryCard
+          summary={costSummary}
+          laborTakeaway={ownerLaborTakeaway}
+        />
+      ) : (
+        <MemberRecordCostSummaryCard
+          partsSubtotalCents={costSummary.partsSubtotal}
+          commissionCents={memberCommissionCents}
+        />
+      )}
 
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
