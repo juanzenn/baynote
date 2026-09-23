@@ -1,6 +1,11 @@
 /** Settings section ids under `/ajustes/[section]`. */
 
-export const settingsSectionIds = ["taller", "equipo", "cuenta"] as const;
+export const settingsSectionIds = [
+  "taller",
+  "pagos",
+  "equipo",
+  "cuenta",
+] as const;
 
 export type SettingsSectionId = (typeof settingsSectionIds)[number];
 

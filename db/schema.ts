@@ -850,6 +850,60 @@ export const vehiclePhotos = pgTable(
   ],
 ).enableRLS();
 
+/**
+ * Owner-configured workshop payment methods (Venezuela-oriented kinds).
+ * Structured destination fields; unused fields stay null per kind.
+ */
+export const paymentMethodKind = pgEnum("payment_method_kind", [
+  "pago_movil",
+  "transferencia",
+  "zelle",
+  "binance",
+  "efectivo",
+]);
+
+export const workshopPaymentMethods = pgTable(
+  "workshop_payment_methods",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workshopId: uuid("workshop_id")
+      .notNull()
+      .references(() => workshops.id, { onDelete: "cascade" }),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "restrict" }),
+    kind: paymentMethodKind("kind").notNull(),
+    enabled: boolean("enabled").notNull().default(false),
+    /** Pago móvil / transferencia */
+    banco: text("banco"),
+    /** Pago móvil */
+    telefono: text("telefono"),
+    /** Pago móvil / transferencia */
+    cedula: text("cedula"),
+    /** Transferencia */
+    numeroCuenta: text("numero_cuenta"),
+    /** Zelle */
+    email: text("email"),
+    /** Binance email / id */
+    binanceId: text("binance_id"),
+    ...timestamps,
+  },
+  (table) => [
+    index("workshop_payment_methods_workshop_id_idx").on(table.workshopId),
+    uniqueIndex("workshop_payment_methods_workshop_kind_uidx").on(
+      table.workshopId,
+      table.kind,
+    ),
+    pgPolicy("workshop_payment_methods_owner_all", {
+      as: "permissive",
+      for: "all",
+      to: authenticatedRole,
+      using: ownerOfWorkshop(table.workshopId),
+      withCheck: ownerOfWorkshop(table.workshopId),
+    }),
+  ],
+).enableRLS();
+
 export type Profile = typeof profiles.$inferSelect;
 export type NewProfile = typeof profiles.$inferInsert;
 export type Workshop = typeof workshops.$inferSelect;
@@ -864,3 +918,4 @@ export type LaborRole = typeof laborRoles.$inferSelect;
 export type LaborAssignment = typeof laborAssignments.$inferSelect;
 export type Photo = typeof photos.$inferSelect;
 export type VehiclePhoto = typeof vehiclePhotos.$inferSelect;
+export type WorkshopPaymentMethod = typeof workshopPaymentMethods.$inferSelect;
