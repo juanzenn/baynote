@@ -1,0 +1,70 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+
+import { EmptyState } from "@/components/empty-state";
+import { Button } from "@/components/ui/button";
+import { copy } from "@/lib/copy";
+import { listLiquidations } from "@/lib/liquidations";
+import { centsToDollarString } from "@/lib/money";
+import { routes } from "@/lib/routes";
+import { requireWorkshopOwner } from "@/lib/workshop";
+
+export const metadata = { title: copy.liquidations.title };
+export const dynamic = "force-dynamic";
+
+export default async function LiquidacionesPage() {
+  const auth = await requireWorkshopOwner();
+  if ("error" in auth) {
+    redirect(routes.home);
+  }
+
+  const liquidations = await listLiquidations();
+
+  return (
+    <div className="page-frame">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="grid gap-1">
+          <p className="section-label">{copy.appName}</p>
+          <h1 className="font-display text-2xl uppercase tracking-[0.06em] md:text-3xl">
+            {copy.liquidations.title}
+          </h1>
+        </div>
+        <Button asChild>
+          <Link href={routes.liquidationNew}>{copy.liquidations.add}</Link>
+        </Button>
+      </div>
+
+      {liquidations.length === 0 ? (
+        <EmptyState
+          title={copy.liquidations.empty}
+          action={{ href: routes.liquidationNew, label: copy.liquidations.add }}
+        />
+      ) : (
+        <ul className="grid gap-2">
+          {liquidations.map((row) => (
+            <li key={row.id}>
+              <Link
+                href={routes.liquidation(row.id)}
+                className="flex flex-wrap items-center justify-between gap-3 border border-border px-4 py-3 hover:bg-muted/40"
+              >
+                <div className="min-w-0">
+                  <p className="truncate font-medium">{row.customerName}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {copy.liquidations.status[row.status]} · {row.unitCount}{" "}
+                    {copy.liquidations.lines.toLowerCase()}
+                  </p>
+                </div>
+                <p className="numeric text-sm">
+                  $
+                  {centsToDollarString(
+                    row.totalCents ?? row.attachedTotalCents,
+                  )}
+                </p>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
