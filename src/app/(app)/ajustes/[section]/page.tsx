@@ -7,9 +7,11 @@ import {
   WorkshopForm,
 } from "@/components/settings-forms";
 import { LaborRolesSection } from "@/components/labor-roles-settings";
+import { PaymentMethodsSettings } from "@/components/payment-methods-settings";
 import { TeamSection } from "@/components/team-settings";
 import { getActiveInvite, listTeamMembers } from "@/lib/actions/team";
 import { listLaborRoles } from "@/lib/labor-roles";
+import { listWorkshopPaymentMethods } from "@/lib/payment-methods";
 import { routes } from "@/lib/routes";
 import {
   canAccessSettingsSection,
@@ -60,6 +62,15 @@ export default async function SettingsSectionPage({
       <div className="grid gap-5">
         <WorkshopForm index="01" profile={resolvedProfile} />
         <LaborRolesSection index="02" roles={laborRoles} />
+      </div>
+    );
+  }
+
+  if (section === "pagos") {
+    const methods = await listWorkshopPaymentMethods();
+    return (
+      <div className="grid gap-5">
+        <PaymentMethodsSettings index="01" methods={methods} />
       </div>
     );
   }
