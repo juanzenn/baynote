@@ -53,15 +53,36 @@ export function memberLaborCommissionCents(
   assignments: AssignmentForShare[],
   memberUserId: string,
 ): number {
-  const centsByEntry = lineCentsById(labor);
   let total = 0;
+  for (const cents of memberLaborShareCentsByEntry(
+    labor,
+    assignments,
+    memberUserId,
+  ).values()) {
+    total += cents;
+  }
+  return total;
+}
+
+/**
+ * Per labor-entry commission for one member (sums multiple assignments on
+ * the same line). Entries with no share for that member are omitted.
+ */
+export function memberLaborShareCentsByEntry(
+  labor: LaborLineForShare[],
+  assignments: AssignmentForShare[],
+  memberUserId: string,
+): Map<string, number> {
+  const centsByEntry = lineCentsById(labor);
+  const shares = new Map<string, number>();
   for (const row of assignments) {
     if (row.memberUserId !== memberUserId) continue;
     const lineCents = centsByEntry.get(row.laborEntryId);
     if (lineCents == null) continue;
-    total += laborShareCents(lineCents, row.shareBps);
+    const share = laborShareCents(lineCents, row.shareBps);
+    shares.set(row.laborEntryId, (shares.get(row.laborEntryId) ?? 0) + share);
   }
-  return total;
+  return shares;
 }
 
 /**

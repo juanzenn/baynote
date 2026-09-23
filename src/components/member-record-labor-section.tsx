@@ -6,6 +6,11 @@ import {
 } from "@/components/ui/card";
 import { copy } from "@/lib/copy";
 import type { LaborRow } from "@/lib/labor";
+import { centsToDollarString } from "@/lib/money";
+
+function formatUsd(cents: number): string {
+  return `$${centsToDollarString(cents)}`;
+}
 
 function formatDuration(minutes: number): string {
   const h = Math.trunc(minutes / 60);
@@ -15,11 +20,16 @@ function formatDuration(minutes: number): string {
   return `${h} h ${m} min`;
 }
 
-/** Member labor list: assigned lines only, no money, no mutations, no assignments. */
+export type MemberLaborEntry = LaborRow & {
+  /** Member's commission for this line (not the full labor total). */
+  commissionCents: number;
+};
+
+/** Member labor list: assigned lines with per-line commission; no mutations/assignments. */
 export function MemberRecordLaborSection({
   entries,
 }: {
-  entries: LaborRow[];
+  entries: MemberLaborEntry[];
 }) {
   return (
     <Card>
@@ -36,7 +46,12 @@ export function MemberRecordLaborSection({
                 key={entry.id}
                 className="grid gap-2 rounded-lg border border-border p-3 text-sm"
               >
-                <p className="font-medium">{entry.description}</p>
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <p className="font-medium">{entry.description}</p>
+                  <p className="numeric font-medium">
+                    {formatUsd(entry.commissionCents)}
+                  </p>
+                </div>
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
                   <span>
                     {copy.labor.duration}:{" "}

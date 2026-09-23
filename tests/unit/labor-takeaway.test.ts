@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   laborExcessCents,
   memberLaborCommissionCents,
+  memberLaborShareCentsByEntry,
   type AssignmentForShare,
   type LaborLineForShare,
 } from "@/lib/calculations/labor-share";
@@ -50,6 +51,51 @@ describe("memberLaborCommissionCents", () => {
       }),
     ];
     expect(memberLaborCommissionCents(lines, rows, "u1")).toBe(0);
+  });
+});
+
+describe("memberLaborShareCentsByEntry", () => {
+  it("maps per-line commission for one member", () => {
+    const rows = [
+      assignment({
+        laborEntryId: "e1",
+        memberUserId: "u1",
+        shareBps: 3500,
+      }),
+      assignment({
+        laborEntryId: "e2",
+        memberUserId: "u1",
+        shareBps: 2000,
+      }),
+      assignment({
+        laborEntryId: "e1",
+        memberUserId: "u2",
+        shareBps: 1500,
+      }),
+    ];
+    expect(
+      Object.fromEntries(
+        memberLaborShareCentsByEntry(lines, rows, "u1").entries(),
+      ),
+    ).toEqual({ e1: 3500, e2: 1000 });
+  });
+
+  it("sums multiple assignments on the same line", () => {
+    const rows = [
+      assignment({
+        laborEntryId: "e1",
+        memberUserId: "u1",
+        shareBps: 2000,
+      }),
+      assignment({
+        laborEntryId: "e1",
+        memberUserId: "u1",
+        shareBps: 1500,
+      }),
+    ];
+    expect(memberLaborShareCentsByEntry(lines, rows, "u1").get("e1")).toBe(
+      3500,
+    );
   });
 });
 

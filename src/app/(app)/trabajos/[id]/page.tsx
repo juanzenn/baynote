@@ -25,6 +25,7 @@ import { listAssignmentMembers } from "@/lib/actions/labor-assignments";
 import {
   laborExcessCents,
   memberLaborCommissionCents,
+  memberLaborShareCentsByEntry,
 } from "@/lib/calculations/labor-share";
 import { recordCostSummary } from "@/lib/calculations/summary";
 import { copy } from "@/lib/copy";
@@ -121,8 +122,20 @@ export default async function TrabajoDetailPage({
         profile.id,
       )
     : 0;
+  const memberShareByEntry = profile
+    ? memberLaborShareCentsByEntry(
+        shareLabor,
+        shareAssignments,
+        profile.id,
+      )
+    : new Map<string, number>();
   const memberLabor = profile
-    ? filterLaborAssignedToMember(labor, assignments, profile.id)
+    ? filterLaborAssignedToMember(labor, assignments, profile.id).map(
+        (entry) => ({
+          ...entry,
+          commissionCents: memberShareByEntry.get(entry.id) ?? 0,
+        }),
+      )
     : [];
   const backHref = fromList
     ? routes.works
