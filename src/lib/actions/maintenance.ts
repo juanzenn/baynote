@@ -194,6 +194,15 @@ export async function updateMaintenanceRecord(id: string, input: unknown) {
     return { error: copy.maintenance.errors.save };
   }
 
+  const { syncRecordLiquidatableUnits } = await import(
+    "@/lib/liquidatable-sync"
+  );
+  await syncRecordLiquidatableUnits(auth.supabase, {
+    workshopId: auth.workshopId,
+    userId: auth.user.id,
+    recordId: id,
+  });
+
   const kmResult = await maybeBumpVehicleKm({
     supabase: auth.supabase,
     workshopId: auth.workshopId,
@@ -264,6 +273,15 @@ export async function updateMaintenanceRecordStatus(
   if (error) {
     return { error: copy.maintenance.errors.status };
   }
+
+  const { syncRecordLiquidatableUnits } = await import(
+    "@/lib/liquidatable-sync"
+  );
+  await syncRecordLiquidatableUnits(auth.supabase, {
+    workshopId: auth.workshopId,
+    userId: auth.user.id,
+    recordId: id,
+  });
 
   const kmResult = await maybeBumpVehicleKm({
     supabase: auth.supabase,
