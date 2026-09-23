@@ -4,9 +4,9 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getSupabasePublicEnv } from "@/lib/env";
 import { authRoutes, defaultSignedInRoute, routes } from "@/lib/routes";
 
-/** Public client share links (`/t/<share_token>`) skip auth redirects. */
+/** Public client share links (`/t/<token>` job, `/t/l/<token>` liquidation). */
 function isPublicSharePath(pathname: string) {
-  return /^\/t\/[^/]+$/.test(pathname);
+  return /^\/t\/(?:l\/)?[^/]+$/.test(pathname);
 }
 
 /** Workshop invite accept (`/invitar/<token>`) is reachable logged out. */
