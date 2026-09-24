@@ -1,10 +1,12 @@
 import "server-only";
 
+import { cache } from "react";
+import type { User } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
 import { copy } from "@/lib/copy";
 import { getSupabasePublicEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
-import type { User } from "@supabase/supabase-js";
-import type { SupabaseClient } from "@supabase/supabase-js";
 
 function asSingleRelation<T>(value: T | T[] | null | undefined): T | null {
   if (value == null) {
@@ -110,9 +112,13 @@ async function loadMembershipBundle(
   };
 }
 
-export async function requireUser(): Promise<AuthOk | AuthErr> {
+/**
+ * Per-request memo of auth + membership. Shared by layout, loaders, and
+ * requireWorkshop so Suspense siblings do not re-hit Auth.
+ */
+const getRequestWorkshopAuth = cache(async () => {
   if (!getSupabasePublicEnv()) {
-    return { error: copy.auth.errors.missingConfig };
+    return { kind: "no-env" as const };
   }
 
   const supabase = await createClient();
@@ -121,10 +127,33 @@ export async function requireUser(): Promise<AuthOk | AuthErr> {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return { error: copy.auth.errors.unauthenticated };
+    return { kind: "no-user" as const, supabase };
   }
 
-  return { supabase, user };
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+
+  const membership = await loadMembershipBundle(supabase, user.id);
+
+  return {
+    kind: "ok" as const,
+    supabase,
+    user,
+    accessToken: session?.access_token ?? null,
+    membership,
+  };
+});
+
+export async function requireUser(): Promise<AuthOk | AuthErr> {
+  const auth = await getRequestWorkshopAuth();
+  if (auth.kind === "no-env") {
+    return { error: copy.auth.errors.missingConfig };
+  }
+  if (auth.kind === "no-user") {
+    return { error: copy.auth.errors.unauthenticated };
+  }
+  return { supabase: auth.supabase, user: auth.user };
 }
 
 export async function lookupWorkshopId(
@@ -145,21 +174,21 @@ export async function lookupWorkshopId(
 }
 
 export async function requireWorkshop(): Promise<WorkshopContext | AuthErr> {
-  const auth = await requireUser();
-  if ("error" in auth) {
-    return auth;
+  const auth = await getRequestWorkshopAuth();
+  if (auth.kind === "no-env") {
+    return { error: copy.auth.errors.missingConfig };
   }
-
-  const { supabase, user } = auth;
-  const membership = await loadMembershipBundle(supabase, user.id);
-  if (!membership) {
+  if (auth.kind === "no-user") {
+    return { error: copy.auth.errors.unauthenticated };
+  }
+  if (!auth.membership) {
     return { error: copy.auth.errors.noWorkshop };
   }
 
   return {
-    supabase,
-    user,
-    ...membership,
+    supabase: auth.supabase,
+    user: auth.user,
+    ...auth.membership,
   };
 }
 
@@ -175,40 +204,41 @@ export async function requireWorkshopOwner(): Promise<WorkshopContext | AuthErr>
 }
 
 export async function getSessionUser() {
-  if (!getSupabasePublicEnv()) {
+  const auth = await getRequestWorkshopAuth();
+  if (auth.kind !== "ok") {
     return null;
   }
+  return auth.user;
+}
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  return user;
+/** Workshop id + JWT for Data Cache misses (RLS). Null when unsigned or no membership. */
+export async function getWorkshopLoaderSession(): Promise<{
+  workshopId: string;
+  accessToken: string;
+} | null> {
+  const auth = await getRequestWorkshopAuth();
+  if (auth.kind !== "ok" || !auth.membership || !auth.accessToken) {
+    return null;
+  }
+  return {
+    workshopId: auth.membership.workshopId,
+    accessToken: auth.accessToken,
+  };
 }
 
 export async function getWorkshopProfile(): Promise<WorkshopProfile | null> {
-  if (!getSupabasePublicEnv()) {
+  const auth = await getRequestWorkshopAuth();
+  if (auth.kind === "no-env") {
     return unconfiguredProfile;
   }
-
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return null;
-  }
-
-  const membership = await loadMembershipBundle(supabase, user.id);
-  if (!membership) {
+  if (auth.kind === "no-user" || !auth.membership) {
     return null;
   }
 
   return {
-    id: user.id,
-    ...membership,
-    needsDisplayName: !membership.displayName?.trim(),
+    id: auth.user.id,
+    ...auth.membership,
+    needsDisplayName: !auth.membership.displayName?.trim(),
   };
 }
 

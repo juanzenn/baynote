@@ -1,11 +1,25 @@
-import { DashboardOverviewView } from "@/components/dashboard-overview";
+import { Suspense } from "react";
+
+import {
+  DashboardRecentFallback,
+  DashboardRecentSection,
+  DashboardShell,
+  DashboardStatsFallback,
+  DashboardStatsSection,
+} from "@/components/dashboard-overview";
 import { copy } from "@/lib/copy";
-import { getDashboardOverview } from "@/lib/dashboard";
 
 export const metadata = { title: copy.dashboard.title };
-export const dynamic = "force-dynamic";
 
-export default async function InicioPage() {
-  const data = await getDashboardOverview();
-  return <DashboardOverviewView data={data} />;
+export default function InicioPage() {
+  return (
+    <DashboardShell>
+      <Suspense fallback={<DashboardStatsFallback />}>
+        <DashboardStatsSection />
+      </Suspense>
+      <Suspense fallback={<DashboardRecentFallback />}>
+        <DashboardRecentSection />
+      </Suspense>
+    </DashboardShell>
+  );
 }

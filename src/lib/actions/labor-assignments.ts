@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { updateWorkshopData } from "@/lib/cache-tags";
 import { copy } from "@/lib/copy";
 import { routes } from "@/lib/routes";
 import { createClient } from "@/lib/supabase/server";
@@ -65,6 +66,7 @@ async function loadOwnedLaborEntry(
 }
 
 function revalidateAssignmentPaths(
+  workshopId: string,
   recordId: string,
   vehicleId: string,
   customerId?: string,
@@ -75,6 +77,7 @@ function revalidateAssignmentPaths(
   if (customerId) {
     revalidatePath(routes.customer(customerId));
   }
+  updateWorkshopData(workshopId, "recent-jobs");
 }
 
 export type AssignmentMemberOption = {
@@ -209,7 +212,12 @@ export async function createLaborAssignment(
     return { error: copy.laborAssignments.errors.save };
   }
 
-  revalidateAssignmentPaths(record.id, record.vehicle_id, record.customer_id);
+  revalidateAssignmentPaths(
+    auth.workshopId,
+    record.id,
+    record.vehicle_id,
+    record.customer_id,
+  );
   return { id: data.id as string, success: copy.laborAssignments.saved };
 }
 
@@ -292,7 +300,12 @@ export async function updateLaborAssignment(
     return { error: copy.laborAssignments.errors.save };
   }
 
-  revalidateAssignmentPaths(record.id, record.vehicle_id, record.customer_id);
+  revalidateAssignmentPaths(
+    auth.workshopId,
+    record.id,
+    record.vehicle_id,
+    record.customer_id,
+  );
   return { id: assignmentId, success: copy.laborAssignments.saved };
 }
 
@@ -332,6 +345,11 @@ export async function deleteLaborAssignment(assignmentId: string) {
     return { error: copy.laborAssignments.errors.remove };
   }
 
-  revalidateAssignmentPaths(record.id, record.vehicle_id, record.customer_id);
+  revalidateAssignmentPaths(
+    auth.workshopId,
+    record.id,
+    record.vehicle_id,
+    record.customer_id,
+  );
   return { success: copy.laborAssignments.removed };
 }

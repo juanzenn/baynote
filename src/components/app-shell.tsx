@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 
 type NavItem = { href: string; label: string };
 
-function buildPrimaryNav(isOwner: boolean): NavItem[] {
+export function buildPrimaryNav(isOwner: boolean): NavItem[] {
   const items: NavItem[] = [
     { href: routes.home, label: copy.nav.home },
     { href: routes.customers, label: copy.nav.customers },
@@ -34,17 +34,63 @@ function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+export function ShellPrimaryNav({
+  isOwner,
+  variant,
+}: {
+  isOwner: boolean;
+  variant: "desktop" | "mobile";
+}) {
+  const items = buildPrimaryNav(isOwner);
+
+  if (variant === "desktop") {
+    return (
+      <nav className="hidden md:block">
+        <ul className="flex items-center gap-1">
+          {items.map((item) => (
+            <li key={item.href}>
+              <NavBox {...item} className="px-3 py-1.5 tracking-[0.1em]" />
+            </li>
+          ))}
+        </ul>
+      </nav>
+    );
+  }
+
+  return (
+    <ul
+      className={cn(
+        "grid gap-1",
+        isOwner ? "grid-cols-6" : "grid-cols-5",
+      )}
+    >
+      {items.map((item) => (
+        <li key={item.href}>
+          <NavBox
+            {...item}
+            className="w-full justify-center px-1.5 py-2 tracking-[0.08em]"
+          />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * Chrome is sync. Workshop name and nav are slots so the layout can Suspense
+ * profile without blocking page children (Inicio shell paints immediately).
+ */
 export function AppShell({
   workshopName,
-  isOwner = false,
+  desktopNav,
+  mobileNav,
   children,
 }: {
-  workshopName: string;
-  isOwner?: boolean;
+  workshopName: ReactNode;
+  desktopNav: ReactNode;
+  mobileNav: ReactNode;
   children: ReactNode;
 }) {
-  const primaryNav = buildPrimaryNav(isOwner);
-
   return (
     <div className="flex h-dvh flex-col overflow-hidden border-border bg-background md:m-3 md:h-[calc(100dvh-1.5rem)] md:border print:m-0 print:h-auto print:overflow-visible print:border-0">
       <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-1.5 print:hidden md:hidden">
@@ -61,7 +107,7 @@ export function AppShell({
       <header className="shrink-0 border-b border-border print:hidden">
         <div className="flex items-center justify-between gap-4 px-4 py-3 md:px-5">
           <Brand workshopName={workshopName} />
-          <DesktopNav items={primaryNav} />
+          {desktopNav}
           <div className="flex shrink-0 items-center gap-3">
             <ShellClock className="numeric hidden text-[11px] text-muted-foreground lg:inline" />
             <Button asChild className="hidden h-8 md:inline-flex">
@@ -85,27 +131,13 @@ export function AppShell({
       </main>
 
       <nav className="shrink-0 border-t border-border bg-background p-2 print:hidden md:hidden">
-        <ul
-          className={cn(
-            "grid gap-1",
-            isOwner ? "grid-cols-6" : "grid-cols-5",
-          )}
-        >
-          {primaryNav.map((item) => (
-            <li key={item.href}>
-              <NavBox
-                {...item}
-                className="w-full justify-center px-1.5 py-2 tracking-[0.08em]"
-              />
-            </li>
-          ))}
-        </ul>
+        {mobileNav}
       </nav>
     </div>
   );
 }
 
-function Brand({ workshopName }: { workshopName: string }) {
+function Brand({ workshopName }: { workshopName: ReactNode }) {
   return (
     <Link href={routes.home} className="flex min-w-0 items-baseline gap-2">
       <span className="font-display text-base uppercase tracking-[0.12em] md:text-lg">
@@ -115,20 +147,6 @@ function Brand({ workshopName }: { workshopName: string }) {
         / {workshopName}
       </span>
     </Link>
-  );
-}
-
-function DesktopNav({ items }: { items: NavItem[] }) {
-  return (
-    <nav className="hidden md:block">
-      <ul className="flex items-center gap-1">
-        {items.map((item) => (
-          <li key={item.href}>
-            <NavBox {...item} className="px-3 py-1.5 tracking-[0.1em]" />
-          </li>
-        ))}
-      </ul>
-    </nav>
   );
 }
 
