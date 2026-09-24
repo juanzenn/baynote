@@ -8,11 +8,20 @@ import { toast } from "sonner";
 import {
   confirmLiquidation,
   reopenLiquidation,
+  reportManualPayment,
   returnLiquidationToWaiting,
   sendLiquidationForPayment,
 } from "@/lib/actions/liquidations";
 import { LiquidationStatusBadge } from "@/components/liquidation-status-badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -24,7 +33,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { copy } from "@/lib/copy";
-import type { LiquidatableKind } from "@/lib/economics-types";
+import type {
+  LiquidatableKind,
+  WorkshopPaymentMethodRow,
+} from "@/lib/economics-types";
 import {
   groupLiquidationUnits,
   groupSelectionState,
@@ -78,10 +90,10 @@ function GroupCheckbox({
 
 export function LiquidationDetailClient({
   liquidation,
-  hasEnabledMethods,
+  paymentMethods,
 }: {
   liquidation: LiquidationDetail;
-  hasEnabledMethods: boolean;
+  paymentMethods: WorkshopPaymentMethodRow[];
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -90,13 +102,22 @@ export function LiquidationDetailClient({
   );
   const [notes, setNotes] = useState(liquidation.notes ?? "");
   const [page, setPage] = useState(0);
+  const [manualOpen, setManualOpen] = useState(false);
+  const [methodId, setMethodId] = useState(paymentMethods[0]?.id ?? "");
+  const [reference, setReference] = useState("");
+
+  const hasEnabledMethods = paymentMethods.length > 0;
 
   /** Line selection only while arming the order; later statuses are read-only. */
   const canSelect = liquidation.status === "in_progress";
 
-  const canConfirm =
-    liquidation.status === "in_review" ||
-    liquidation.status === "waiting_on_payment";
+  /** Client claim confirm — only after public submit (in_review). */
+  const canConfirm = liquidation.status === "in_review";
+
+  const selectedMethod = useMemo(
+    () => paymentMethods.find((method) => method.id === methodId),
+    [paymentMethods, methodId],
+  );
 
   const groups = useMemo(
     () => groupLiquidationUnits(liquidation.units),
@@ -365,24 +386,39 @@ export function LiquidationDetailClient({
         ) : null}
 
         {liquidation.status === "waiting_on_payment" ? (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={pending}
-            onClick={() => {
-              startTransition(async () => {
-                const result = await reopenLiquidation(liquidation.id);
-                if (result && "error" in result && result.error) {
-                  toast.error(result.error);
+          <>
+            <Button
+              type="button"
+              disabled={pending || !hasEnabledMethods}
+              onClick={() => {
+                if (!hasEnabledMethods) {
+                  toast.error(copy.liquidations.noMethods);
                   return;
                 }
-                toast.success(result.success);
-                router.refresh();
-              });
-            }}
-          >
-            {pending ? copy.common.loading : copy.liquidations.reopen}
-          </Button>
+                setManualOpen(true);
+              }}
+            >
+              {copy.liquidations.reportManual}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={pending}
+              onClick={() => {
+                startTransition(async () => {
+                  const result = await reopenLiquidation(liquidation.id);
+                  if (result && "error" in result && result.error) {
+                    toast.error(result.error);
+                    return;
+                  }
+                  toast.success(result.success);
+                  router.refresh();
+                });
+              }}
+            >
+              {pending ? copy.common.loading : copy.liquidations.reopen}
+            </Button>
+          </>
         ) : null}
 
         {liquidation.status === "in_review" ? (
@@ -465,6 +501,147 @@ export function LiquidationDetailClient({
           </div>
         </div>
       ) : null}
+
+      <Dialog open={manualOpen} onOpenChange={setManualOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{copy.liquidations.reportManualTitle}</DialogTitle>
+            <DialogDescription>
+              {copy.liquidations.reportManualHint}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="grid gap-4">
+            <p className="numeric text-sm font-medium">
+              {copy.liquidations.total}:{" "}
+              {formatUsd(liquidation.attachedTotalCents)}
+            </p>
+
+            <div className="grid gap-1.5">
+              <Label htmlFor="manual-method">
+                {copy.liquidations.public.method}
+              </Label>
+              <select
+                id="manual-method"
+                className="h-10 border border-border bg-background px-3 text-sm"
+                value={methodId}
+                onChange={(event) => setMethodId(event.target.value)}
+              >
+                {paymentMethods.map((method) => (
+                  <option key={method.id} value={method.id}>
+                    {copy.paymentMethods.kinds[method.kind]}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {selectedMethod ? (
+              <div className="grid gap-1 text-sm text-muted-foreground">
+                <p className="text-xs font-bold uppercase tracking-[0.08em] text-foreground">
+                  {copy.liquidations.public.destinations}
+                </p>
+                {selectedMethod.banco ? (
+                  <p>
+                    {copy.paymentMethods.banco}: {selectedMethod.banco}
+                  </p>
+                ) : null}
+                {selectedMethod.telefono ? (
+                  <p>
+                    {copy.paymentMethods.telefono}: {selectedMethod.telefono}
+                  </p>
+                ) : null}
+                {selectedMethod.cedula ? (
+                  <p>
+                    {copy.paymentMethods.cedula}: {selectedMethod.cedula}
+                  </p>
+                ) : null}
+                {selectedMethod.numeroCuenta ? (
+                  <p>
+                    {copy.paymentMethods.numeroCuenta}:{" "}
+                    {selectedMethod.numeroCuenta}
+                  </p>
+                ) : null}
+                {selectedMethod.email ? (
+                  <p>
+                    {copy.paymentMethods.email}: {selectedMethod.email}
+                  </p>
+                ) : null}
+                {selectedMethod.binanceId ? (
+                  <p>
+                    {copy.paymentMethods.binanceId}: {selectedMethod.binanceId}
+                  </p>
+                ) : null}
+                {selectedMethod.kind === "efectivo" ? (
+                  <p>{copy.paymentMethods.efectivoHint}</p>
+                ) : null}
+              </div>
+            ) : null}
+
+            {selectedMethod?.kind !== "efectivo" ? (
+              <div className="grid gap-1.5">
+                <Label htmlFor="manual-reference">
+                  {copy.liquidations.public.reference}
+                </Label>
+                <Input
+                  id="manual-reference"
+                  className="h-10"
+                  value={reference}
+                  onChange={(event) => setReference(event.target.value)}
+                  placeholder={copy.liquidations.public.referenceHint}
+                />
+              </div>
+            ) : null}
+
+            <div className="grid gap-1.5">
+              <Label htmlFor="manual-notes">{copy.liquidations.notes}</Label>
+              <Input
+                id="manual-notes"
+                className="h-10"
+                value={notes}
+                onChange={(event) => setNotes(event.target.value)}
+                placeholder={copy.liquidations.notesPlaceholder}
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              disabled={pending || !methodId}
+              onClick={() => {
+                if (!methodId) {
+                  toast.error(copy.liquidations.public.errors.method);
+                  return;
+                }
+                if (
+                  selectedMethod?.kind !== "efectivo" &&
+                  reference.trim() === ""
+                ) {
+                  toast.error(copy.liquidations.public.errors.reference);
+                  return;
+                }
+                startTransition(async () => {
+                  const result = await reportManualPayment(liquidation.id, {
+                    paymentMethodId: methodId,
+                    paymentReference: reference,
+                    notes,
+                  });
+                  if (result && "error" in result && result.error) {
+                    toast.error(result.error);
+                    return;
+                  }
+                  toast.success(result.success);
+                  setManualOpen(false);
+                  setReference("");
+                  router.refresh();
+                });
+              }}
+            >
+              {pending ? copy.common.loading : copy.liquidations.reportManual}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

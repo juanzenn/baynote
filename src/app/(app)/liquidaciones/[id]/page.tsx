@@ -47,7 +47,7 @@ export default async function LiquidacionDetailPage({
     <div className="page-frame">
       <LiquidationDetailClient
         liquidation={liquidation}
-        hasEnabledMethods={methods.length > 0}
+        paymentMethods={methods}
       />
     </div>
   );

@@ -8,6 +8,7 @@ import { routes } from "@/lib/routes";
 import {
   confirmLiquidationSchema,
   createLiquidationSchema,
+  reportManualPaymentSchema,
   sendLiquidationSchema,
 } from "@/lib/validations/liquidations";
 import { requireWorkshopOwner } from "@/lib/workshop";
@@ -293,7 +294,7 @@ export async function confirmLiquidation(
   if (existingError || !existing) {
     return { error: copy.liquidations.errors.notFound };
   }
-  if (existing.status !== "in_review" && existing.status !== "waiting_on_payment") {
+  if (existing.status !== "in_review") {
     return { error: copy.liquidations.errors.wrongStatus };
   }
 
@@ -374,4 +375,117 @@ export async function confirmLiquidation(
 
   revalidateLiquidationPaths(liquidationId);
   return { success: copy.liquidations.confirmed };
+}
+
+/**
+ * Owner self-reports payment while waiting on the client (skips in_review).
+ * Liquidates every attached unit and completes the liquidación.
+ */
+export async function reportManualPayment(
+  liquidationId: string,
+  input: unknown,
+) {
+  const auth = await requireWorkshopOwner();
+  if ("error" in auth) {
+    return { error: auth.error };
+  }
+
+  const parsed = reportManualPaymentSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      error:
+        parsed.error.issues[0]?.message ??
+        copy.liquidations.errors.reportManual,
+    };
+  }
+
+  const { data: existing, error: existingError } = await auth.supabase
+    .from("liquidations")
+    .select("id, status")
+    .eq("id", liquidationId)
+    .eq("workshop_id", auth.workshopId)
+    .maybeSingle();
+
+  if (existingError || !existing) {
+    return { error: copy.liquidations.errors.notFound };
+  }
+  if (existing.status !== "waiting_on_payment") {
+    return { error: copy.liquidations.errors.wrongStatus };
+  }
+
+  const { data: method, error: methodError } = await auth.supabase
+    .from("workshop_payment_methods")
+    .select("id, kind, enabled")
+    .eq("id", parsed.data.paymentMethodId)
+    .eq("workshop_id", auth.workshopId)
+    .maybeSingle();
+
+  if (methodError || !method || !method.enabled) {
+    return { error: copy.liquidations.public.errors.method_invalid };
+  }
+
+  const reference = parsed.data.paymentReference.trim();
+  if (method.kind !== "efectivo" && reference === "") {
+    return { error: copy.liquidations.public.errors.reference };
+  }
+
+  const { data: attached, error: unitsError } = await auth.supabase
+    .from("liquidatable_units")
+    .select("id, amount_cents")
+    .eq("workshop_id", auth.workshopId)
+    .eq("liquidation_id", liquidationId)
+    .eq("status", "attached");
+
+  if (unitsError) {
+    return { error: copy.liquidations.errors.reportManual };
+  }
+
+  const unitIds = (attached ?? []).map((row) => row.id as string);
+  if (unitIds.length === 0) {
+    return { error: copy.liquidations.errors.noUnits };
+  }
+
+  const paidCents = (attached ?? []).reduce(
+    (sum, row) => sum + (row.amount_cents as number),
+    0,
+  );
+  const now = new Date().toISOString();
+
+  const { error: payError } = await auth.supabase
+    .from("liquidatable_units")
+    .update({
+      status: "liquidated",
+      updated_at: now,
+    })
+    .eq("workshop_id", auth.workshopId)
+    .eq("liquidation_id", liquidationId)
+    .in("id", unitIds);
+
+  if (payError) {
+    return { error: copy.liquidations.errors.reportManual };
+  }
+
+  const { error } = await auth.supabase
+    .from("liquidations")
+    .update({
+      status: "completed",
+      client_payment_method_id: method.id as string,
+      client_payment_method_kind: method.kind as string,
+      client_payment_reference: reference || null,
+      client_submitted_at: now,
+      confirmed_at: now,
+      confirmed_by: auth.user.id,
+      total_cents: paidCents,
+      notes: parsed.data.notes?.trim() || null,
+      updated_at: now,
+    })
+    .eq("id", liquidationId)
+    .eq("workshop_id", auth.workshopId);
+
+  if (error) {
+    return { error: copy.liquidations.errors.reportManual };
+  }
+
+  revalidateLiquidationPaths(liquidationId);
+  return { success: copy.liquidations.reportedManual };
 }
