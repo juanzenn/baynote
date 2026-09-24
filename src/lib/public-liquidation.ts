@@ -2,6 +2,11 @@ import "server-only";
 
 import { createClient } from "@supabase/supabase-js";
 
+import {
+  foldPublicLiquidationLines,
+  type PublicLiquidationDisplayLine,
+  type PublicLiquidationUnitRaw,
+} from "@/lib/calculations/public-liquidation-lines";
 import type {
   LiquidatableKind,
   LiquidatableUnitStatus,
@@ -10,14 +15,7 @@ import type {
 } from "@/lib/economics-types";
 import { getSupabasePublicEnv } from "@/lib/env";
 
-export type PublicLiquidationUnit = {
-  id: string;
-  kind: LiquidatableKind;
-  label: string;
-  amountCents: number;
-  status: LiquidatableUnitStatus;
-  jobTitle: string;
-};
+export type { PublicLiquidationDisplayLine };
 
 export type PublicPaymentMethod = {
   id: string;
@@ -41,7 +39,8 @@ export type PublicSharedLiquidation = {
   clientSubmittedAt: string | null;
   confirmedAt: string | null;
   totalCents: number | null;
-  units: PublicLiquidationUnit[];
+  /** Client-safe folded lines (no recargo/entrega breakdown). */
+  lines: PublicLiquidationDisplayLine[];
   paymentMethods: PublicPaymentMethod[];
 };
 
@@ -52,6 +51,8 @@ type RpcUnit = {
   amount_cents: number;
   status: LiquidatableUnitStatus;
   job_title: string;
+  part_id: string | null;
+  labor_entry_id: string | null;
 };
 
 type RpcMethod = {
@@ -96,6 +97,18 @@ function createAnonClient() {
   });
 }
 
+function mapRawUnits(units: RpcUnit[]): PublicLiquidationUnitRaw[] {
+  return units.map((unit) => ({
+    id: unit.id,
+    kind: unit.kind,
+    label: unit.label,
+    amountCents: unit.amount_cents,
+    jobTitle: unit.job_title,
+    partId: unit.part_id,
+    laborEntryId: unit.labor_entry_id,
+  }));
+}
+
 export async function getPublicSharedLiquidation(
   shareToken: string,
 ): Promise<PublicSharedLiquidation | null> {
@@ -117,6 +130,8 @@ export async function getPublicSharedLiquidation(
   }
 
   const payload = data as RpcPayload;
+  const rawUnits = mapRawUnits(payload.units ?? []);
+
   return {
     id: payload.id,
     shareToken: payload.share_token,
@@ -128,14 +143,7 @@ export async function getPublicSharedLiquidation(
     clientSubmittedAt: payload.client_submitted_at,
     confirmedAt: payload.confirmed_at,
     totalCents: payload.total_cents,
-    units: (payload.units ?? []).map((unit) => ({
-      id: unit.id,
-      kind: unit.kind,
-      label: unit.label,
-      amountCents: unit.amount_cents,
-      status: unit.status,
-      jobTitle: unit.job_title,
-    })),
+    lines: foldPublicLiquidationLines(rawUnits),
     paymentMethods: (payload.payment_methods ?? []).map((method) => ({
       id: method.id,
       kind: method.kind,

@@ -201,6 +201,8 @@ export const copy = {
       title: "Orden de pago",
       hint: "Revisá el detalle y registrá cómo pagaste.",
       workshopFallback: "Taller",
+      partsSection: "Repuestos",
+      laborSection: "Mano de obra",
       pay: "Registrar pago",
       paidThanks: "Recibimos tu aviso. El taller confirmará el pago.",
       completed: "Esta liquidación ya fue confirmada.",

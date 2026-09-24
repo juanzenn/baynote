@@ -688,7 +688,9 @@ begin
           'label', u.label,
           'amount_cents', u.amount_cents,
           'status', u.status,
-          'job_title', mr.title
+          'job_title', mr.title,
+          'part_id', u.part_id,
+          'labor_entry_id', u.labor_entry_id
         )
         order by u.created_at
       )

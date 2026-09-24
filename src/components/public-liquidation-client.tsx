@@ -33,8 +33,8 @@ export function PublicLiquidationClient({
     [liquidation.paymentMethods, methodId],
   );
 
-  const total = liquidation.units.reduce(
-    (sum, unit) => sum + unit.amountCents,
+  const total = liquidation.lines.reduce(
+    (sum, line) => sum + line.amountCents,
     0,
   );
 
@@ -58,22 +58,42 @@ export function PublicLiquidationClient({
         </p>
       </div>
 
-      <ul className="grid gap-2">
-        {liquidation.units.map((unit) => (
-          <li
-            key={unit.id}
-            className="flex items-center justify-between gap-3 border border-border px-3 py-2"
-          >
-            <div className="min-w-0">
-              <p className="truncate text-sm font-medium">{unit.label}</p>
-              <p className="text-xs text-muted-foreground">
-                {unit.jobTitle} · {copy.liquidations.kinds[unit.kind]}
+      <div className="grid gap-5">
+        {(["part", "labor"] as const).map((group) => {
+          const lines = liquidation.lines.filter((line) => line.group === group);
+          if (lines.length === 0) return null;
+          return (
+            <section key={group} className="grid gap-2">
+              <p className="section-label">
+                {group === "part"
+                  ? copy.liquidations.public.partsSection
+                  : copy.liquidations.public.laborSection}
               </p>
-            </div>
-            <p className="numeric text-sm">{formatUsd(unit.amountCents)}</p>
-          </li>
-        ))}
-      </ul>
+              <ul className="grid gap-2">
+                {lines.map((line) => (
+                  <li
+                    key={line.key}
+                    className="flex items-center justify-between gap-3 border border-border px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">{line.label}</p>
+                      {line.jobTitle.trim() !== "" &&
+                      line.jobTitle !== line.label ? (
+                        <p className="text-xs text-muted-foreground">
+                          {line.jobTitle}
+                        </p>
+                      ) : null}
+                    </div>
+                    <p className="numeric text-sm">
+                      {formatUsd(line.amountCents)}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
 
       {liquidation.status === "in_review" ? (
         <p className="border border-border p-4 text-sm">
