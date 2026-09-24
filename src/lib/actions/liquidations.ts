@@ -1,0 +1,491 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+
+import { copy } from "@/lib/copy";
+import { attachFreeUnitsToLiquidation } from "@/lib/liquidatable-sync";
+import { routes } from "@/lib/routes";
+import {
+  confirmLiquidationSchema,
+  createLiquidationSchema,
+  reportManualPaymentSchema,
+  sendLiquidationSchema,
+} from "@/lib/validations/liquidations";
+import { requireWorkshopOwner } from "@/lib/workshop";
+
+function revalidateLiquidationPaths(id?: string) {
+  revalidatePath(routes.liquidations);
+  if (id) {
+    revalidatePath(routes.liquidation(id));
+  }
+}
+
+export async function createLiquidation(input: unknown) {
+  const auth = await requireWorkshopOwner();
+  if ("error" in auth) {
+    return { error: auth.error };
+  }
+
+  const parsed = createLiquidationSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      error:
+        parsed.error.issues[0]?.message ?? copy.liquidations.errors.create,
+    };
+  }
+
+  const { data: customer, error: customerError } = await auth.supabase
+    .from("customers")
+    .select("id")
+    .eq("id", parsed.data.customerId)
+    .eq("workshop_id", auth.workshopId)
+    .maybeSingle();
+
+  if (customerError || !customer) {
+    return { error: copy.liquidations.errors.customer };
+  }
+
+  const { data: existingOpen } = await auth.supabase
+    .from("liquidations")
+    .select("id")
+    .eq("workshop_id", auth.workshopId)
+    .eq("customer_id", parsed.data.customerId)
+    .neq("status", "completed")
+    .maybeSingle();
+
+  if (existingOpen?.id) {
+    return { error: copy.liquidations.errors.alreadyOpen };
+  }
+
+  const { data, error } = await auth.supabase
+    .from("liquidations")
+    .insert({
+      workshop_id: auth.workshopId,
+      created_by: auth.user.id,
+      customer_id: parsed.data.customerId,
+      status: "in_progress",
+    })
+    .select("id")
+    .single();
+
+  if (error || !data) {
+    return {
+      error: `${copy.liquidations.errors.create}${error?.message ? ` (${error.message})` : ""}`,
+    };
+  }
+
+  try {
+    await attachFreeUnitsToLiquidation(auth.supabase, {
+      workshopId: auth.workshopId,
+      customerId: parsed.data.customerId,
+      liquidationId: data.id as string,
+    });
+  } catch (attachError) {
+    console.error(
+      "[liquidations] attach free units failed:",
+      attachError instanceof Error ? attachError.message : attachError,
+    );
+  }
+
+  revalidateLiquidationPaths(data.id as string);
+  return { id: data.id as string, success: copy.liquidations.created };
+}
+
+export async function sendLiquidationForPayment(
+  liquidationId: string,
+  input: unknown,
+) {
+  const auth = await requireWorkshopOwner();
+  if ("error" in auth) {
+    return { error: auth.error };
+  }
+
+  const parsed = sendLiquidationSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      error:
+        parsed.error.issues[0]?.message ?? copy.liquidations.errors.selectUnits,
+    };
+  }
+
+  const { data: existing, error: existingError } = await auth.supabase
+    .from("liquidations")
+    .select("id, status")
+    .eq("id", liquidationId)
+    .eq("workshop_id", auth.workshopId)
+    .maybeSingle();
+
+  if (existingError || !existing) {
+    return { error: copy.liquidations.errors.notFound };
+  }
+  if (existing.status !== "in_progress") {
+    return { error: copy.liquidations.errors.wrongStatus };
+  }
+
+  const { data: attached, error: unitsError } = await auth.supabase
+    .from("liquidatable_units")
+    .select("id")
+    .eq("workshop_id", auth.workshopId)
+    .eq("liquidation_id", liquidationId)
+    .eq("status", "attached");
+
+  if (unitsError) {
+    return { error: copy.liquidations.errors.send };
+  }
+
+  const attachedIds = new Set((attached ?? []).map((row) => row.id as string));
+  const selected = parsed.data.unitIds.filter((id) => attachedIds.has(id));
+  if (selected.length === 0) {
+    return { error: copy.liquidations.errors.selectUnits };
+  }
+
+  const selectedSet = new Set(selected);
+  const releaseIds = [...attachedIds].filter((id) => !selectedSet.has(id));
+  const now = new Date().toISOString();
+
+  if (releaseIds.length > 0) {
+    const { error: releaseError } = await auth.supabase
+      .from("liquidatable_units")
+      .update({
+        status: "free",
+        liquidation_id: null,
+        updated_at: now,
+      })
+      .eq("workshop_id", auth.workshopId)
+      .in("id", releaseIds);
+
+    if (releaseError) {
+      return { error: copy.liquidations.errors.send };
+    }
+  }
+
+  const { error } = await auth.supabase
+    .from("liquidations")
+    .update({
+      status: "waiting_on_payment",
+      updated_at: now,
+    })
+    .eq("id", liquidationId)
+    .eq("workshop_id", auth.workshopId);
+
+  if (error) {
+    return { error: copy.liquidations.errors.send };
+  }
+
+  revalidateLiquidationPaths(liquidationId);
+  return { success: copy.liquidations.sent };
+}
+
+export async function reopenLiquidation(liquidationId: string) {
+  const auth = await requireWorkshopOwner();
+  if ("error" in auth) {
+    return { error: auth.error };
+  }
+
+  const { data: existing, error: existingError } = await auth.supabase
+    .from("liquidations")
+    .select("id, status, customer_id")
+    .eq("id", liquidationId)
+    .eq("workshop_id", auth.workshopId)
+    .maybeSingle();
+
+  if (existingError || !existing) {
+    return { error: copy.liquidations.errors.notFound };
+  }
+  if (existing.status !== "waiting_on_payment") {
+    return { error: copy.liquidations.errors.wrongStatus };
+  }
+
+  const { error } = await auth.supabase
+    .from("liquidations")
+    .update({
+      status: "in_progress",
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", liquidationId)
+    .eq("workshop_id", auth.workshopId);
+
+  if (error) {
+    return { error: copy.liquidations.errors.reopen };
+  }
+
+  try {
+    await attachFreeUnitsToLiquidation(auth.supabase, {
+      workshopId: auth.workshopId,
+      customerId: existing.customer_id as string,
+      liquidationId,
+    });
+  } catch (attachError) {
+    console.error(
+      "[liquidations] reattach after reopen failed:",
+      attachError instanceof Error ? attachError.message : attachError,
+    );
+  }
+
+  revalidateLiquidationPaths(liquidationId);
+  return { success: copy.liquidations.reopened };
+}
+
+export async function returnLiquidationToWaiting(liquidationId: string) {
+  const auth = await requireWorkshopOwner();
+  if ("error" in auth) {
+    return { error: auth.error };
+  }
+
+  const { data: existing, error: existingError } = await auth.supabase
+    .from("liquidations")
+    .select("id, status")
+    .eq("id", liquidationId)
+    .eq("workshop_id", auth.workshopId)
+    .maybeSingle();
+
+  if (existingError || !existing) {
+    return { error: copy.liquidations.errors.notFound };
+  }
+  if (existing.status !== "in_review") {
+    return { error: copy.liquidations.errors.wrongStatus };
+  }
+
+  const { error } = await auth.supabase
+    .from("liquidations")
+    .update({
+      status: "waiting_on_payment",
+      client_payment_method_id: null,
+      client_payment_method_kind: null,
+      client_payment_reference: null,
+      client_submitted_at: null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", liquidationId)
+    .eq("workshop_id", auth.workshopId);
+
+  if (error) {
+    return { error: copy.liquidations.errors.return };
+  }
+
+  revalidateLiquidationPaths(liquidationId);
+  return { success: copy.liquidations.returned };
+}
+
+export async function confirmLiquidation(
+  liquidationId: string,
+  input: unknown,
+) {
+  const auth = await requireWorkshopOwner();
+  if ("error" in auth) {
+    return { error: auth.error };
+  }
+
+  const parsed = confirmLiquidationSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      error:
+        parsed.error.issues[0]?.message ?? copy.liquidations.errors.confirm,
+    };
+  }
+
+  const { data: existing, error: existingError } = await auth.supabase
+    .from("liquidations")
+    .select("id, status")
+    .eq("id", liquidationId)
+    .eq("workshop_id", auth.workshopId)
+    .maybeSingle();
+
+  if (existingError || !existing) {
+    return { error: copy.liquidations.errors.notFound };
+  }
+  if (existing.status !== "in_review") {
+    return { error: copy.liquidations.errors.wrongStatus };
+  }
+
+  const { data: attached, error: unitsError } = await auth.supabase
+    .from("liquidatable_units")
+    .select("id, amount_cents")
+    .eq("workshop_id", auth.workshopId)
+    .eq("liquidation_id", liquidationId)
+    .eq("status", "attached");
+
+  if (unitsError) {
+    return { error: copy.liquidations.errors.confirm };
+  }
+
+  const attachedIds = new Set((attached ?? []).map((row) => row.id as string));
+  const selected = parsed.data.unitIds.filter((id) => attachedIds.has(id));
+  if (selected.length === 0) {
+    return { error: copy.liquidations.errors.selectUnits };
+  }
+
+  const selectedSet = new Set(selected);
+  const paidCents = (attached ?? [])
+    .filter((row) => selectedSet.has(row.id as string))
+    .reduce((sum, row) => sum + (row.amount_cents as number), 0);
+
+  const releaseIds = (attached ?? [])
+    .map((row) => row.id as string)
+    .filter((id) => !selectedSet.has(id));
+
+  const now = new Date().toISOString();
+
+  const { error: payError } = await auth.supabase
+    .from("liquidatable_units")
+    .update({
+      status: "liquidated",
+      updated_at: now,
+    })
+    .eq("workshop_id", auth.workshopId)
+    .eq("liquidation_id", liquidationId)
+    .in("id", selected);
+
+  if (payError) {
+    return { error: copy.liquidations.errors.confirm };
+  }
+
+  if (releaseIds.length > 0) {
+    const { error: releaseError } = await auth.supabase
+      .from("liquidatable_units")
+      .update({
+        status: "free",
+        liquidation_id: null,
+        updated_at: now,
+      })
+      .eq("workshop_id", auth.workshopId)
+      .in("id", releaseIds);
+
+    if (releaseError) {
+      return { error: copy.liquidations.errors.confirm };
+    }
+  }
+
+  const { error } = await auth.supabase
+    .from("liquidations")
+    .update({
+      status: "completed",
+      confirmed_at: now,
+      confirmed_by: auth.user.id,
+      total_cents: paidCents,
+      notes: parsed.data.notes?.trim() || null,
+      updated_at: now,
+    })
+    .eq("id", liquidationId)
+    .eq("workshop_id", auth.workshopId);
+
+  if (error) {
+    return { error: copy.liquidations.errors.confirm };
+  }
+
+  revalidateLiquidationPaths(liquidationId);
+  return { success: copy.liquidations.confirmed };
+}
+
+/**
+ * Owner self-reports payment while waiting on the client (skips in_review).
+ * Liquidates every attached unit and completes the liquidación.
+ */
+export async function reportManualPayment(
+  liquidationId: string,
+  input: unknown,
+) {
+  const auth = await requireWorkshopOwner();
+  if ("error" in auth) {
+    return { error: auth.error };
+  }
+
+  const parsed = reportManualPaymentSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      error:
+        parsed.error.issues[0]?.message ??
+        copy.liquidations.errors.reportManual,
+    };
+  }
+
+  const { data: existing, error: existingError } = await auth.supabase
+    .from("liquidations")
+    .select("id, status")
+    .eq("id", liquidationId)
+    .eq("workshop_id", auth.workshopId)
+    .maybeSingle();
+
+  if (existingError || !existing) {
+    return { error: copy.liquidations.errors.notFound };
+  }
+  if (existing.status !== "waiting_on_payment") {
+    return { error: copy.liquidations.errors.wrongStatus };
+  }
+
+  const { data: method, error: methodError } = await auth.supabase
+    .from("workshop_payment_methods")
+    .select("id, kind, enabled")
+    .eq("id", parsed.data.paymentMethodId)
+    .eq("workshop_id", auth.workshopId)
+    .maybeSingle();
+
+  if (methodError || !method || !method.enabled) {
+    return { error: copy.liquidations.public.errors.method_invalid };
+  }
+
+  const reference = parsed.data.paymentReference.trim();
+  if (method.kind !== "efectivo" && reference === "") {
+    return { error: copy.liquidations.public.errors.reference };
+  }
+
+  const { data: attached, error: unitsError } = await auth.supabase
+    .from("liquidatable_units")
+    .select("id, amount_cents")
+    .eq("workshop_id", auth.workshopId)
+    .eq("liquidation_id", liquidationId)
+    .eq("status", "attached");
+
+  if (unitsError) {
+    return { error: copy.liquidations.errors.reportManual };
+  }
+
+  const unitIds = (attached ?? []).map((row) => row.id as string);
+  if (unitIds.length === 0) {
+    return { error: copy.liquidations.errors.noUnits };
+  }
+
+  const paidCents = (attached ?? []).reduce(
+    (sum, row) => sum + (row.amount_cents as number),
+    0,
+  );
+  const now = new Date().toISOString();
+
+  const { error: payError } = await auth.supabase
+    .from("liquidatable_units")
+    .update({
+      status: "liquidated",
+      updated_at: now,
+    })
+    .eq("workshop_id", auth.workshopId)
+    .eq("liquidation_id", liquidationId)
+    .in("id", unitIds);
+
+  if (payError) {
+    return { error: copy.liquidations.errors.reportManual };
+  }
+
+  const { error } = await auth.supabase
+    .from("liquidations")
+    .update({
+      status: "completed",
+      client_payment_method_id: method.id as string,
+      client_payment_method_kind: method.kind as string,
+      client_payment_reference: reference || null,
+      client_submitted_at: now,
+      confirmed_at: now,
+      confirmed_by: auth.user.id,
+      total_cents: paidCents,
+      notes: parsed.data.notes?.trim() || null,
+      updated_at: now,
+    })
+    .eq("id", liquidationId)
+    .eq("workshop_id", auth.workshopId);
+
+  if (error) {
+    return { error: copy.liquidations.errors.reportManual };
+  }
+
+  revalidateLiquidationPaths(liquidationId);
+  return { success: copy.liquidations.reportedManual };
+}

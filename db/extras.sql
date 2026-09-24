@@ -169,6 +169,89 @@ begin
 
     grant select, insert, update, delete on table public.workshop_payment_methods to authenticated;
   end if;
+
+  -- Economics: liquidations — owner only (public access via RPCs below).
+  if to_regclass('public.liquidations') is not null then
+    alter table public.liquidations enable row level security;
+
+    drop policy if exists "liquidations_owner_select" on public.liquidations;
+    drop policy if exists "liquidations_owner_insert" on public.liquidations;
+    drop policy if exists "liquidations_owner_update" on public.liquidations;
+    drop policy if exists "liquidations_owner_delete" on public.liquidations;
+    drop policy if exists "liquidations_owner_all" on public.liquidations;
+
+    create policy "liquidations_owner_select"
+      on public.liquidations
+      for select
+      to authenticated
+      using (public.is_workshop_owner(workshop_id));
+
+    drop policy if exists "liquidations_member_select" on public.liquidations;
+    create policy "liquidations_member_select"
+      on public.liquidations
+      for select
+      to authenticated
+      using (public.is_workshop_member(workshop_id));
+
+    create policy "liquidations_owner_insert"
+      on public.liquidations
+      for insert
+      to authenticated
+      with check (public.is_workshop_owner(workshop_id) and created_by = auth.uid());
+
+    create policy "liquidations_owner_update"
+      on public.liquidations
+      for update
+      to authenticated
+      using (public.is_workshop_owner(workshop_id))
+      with check (public.is_workshop_owner(workshop_id));
+
+    create policy "liquidations_owner_delete"
+      on public.liquidations
+      for delete
+      to authenticated
+      using (public.is_workshop_owner(workshop_id));
+
+    grant select, insert, update, delete on table public.liquidations to authenticated;
+  end if;
+
+  -- Economics: liquidatable units — members sync from job edits.
+  if to_regclass('public.liquidatable_units') is not null then
+    alter table public.liquidatable_units enable row level security;
+
+    drop policy if exists "liquidatable_units_workshop_select" on public.liquidatable_units;
+    drop policy if exists "liquidatable_units_workshop_insert" on public.liquidatable_units;
+    drop policy if exists "liquidatable_units_workshop_update" on public.liquidatable_units;
+    drop policy if exists "liquidatable_units_workshop_delete" on public.liquidatable_units;
+    drop policy if exists "liquidatable_units_workshop_all" on public.liquidatable_units;
+
+    create policy "liquidatable_units_workshop_select"
+      on public.liquidatable_units
+      for select
+      to authenticated
+      using (public.is_workshop_member(workshop_id));
+
+    create policy "liquidatable_units_workshop_insert"
+      on public.liquidatable_units
+      for insert
+      to authenticated
+      with check (public.is_workshop_member(workshop_id) and created_by = auth.uid());
+
+    create policy "liquidatable_units_workshop_update"
+      on public.liquidatable_units
+      for update
+      to authenticated
+      using (public.is_workshop_member(workshop_id))
+      with check (public.is_workshop_member(workshop_id));
+
+    create policy "liquidatable_units_workshop_delete"
+      on public.liquidatable_units
+      for delete
+      to authenticated
+      using (public.is_workshop_member(workshop_id));
+
+    grant select, insert, update, delete on table public.liquidatable_units to authenticated;
+  end if;
 end;
 $$;
 
@@ -571,3 +654,145 @@ $$;
 
 revoke all on function public.get_shared_job(uuid) from public;
 grant execute on function public.get_shared_job(uuid) to anon, authenticated;
+
+-- Public liquidation payment page: load by share_token.
+create or replace function public.get_shared_liquidation(p_share_token uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  result jsonb;
+begin
+  if p_share_token is null then
+    return null;
+  end if;
+
+  select jsonb_build_object(
+    'id', l.id,
+    'share_token', l.share_token,
+    'status', l.status,
+    'workshop_name', w.name,
+    'customer_name', c.name,
+    'client_payment_method_kind', l.client_payment_method_kind,
+    'client_payment_reference', l.client_payment_reference,
+    'client_submitted_at', l.client_submitted_at,
+    'confirmed_at', l.confirmed_at,
+    'total_cents', l.total_cents,
+    'units', coalesce((
+      select jsonb_agg(
+        jsonb_build_object(
+          'id', u.id,
+          'kind', u.kind,
+          'label', u.label,
+          'amount_cents', u.amount_cents,
+          'status', u.status,
+          'job_title', mr.title,
+          'part_id', u.part_id,
+          'labor_entry_id', u.labor_entry_id
+        )
+        order by u.created_at
+      )
+      from public.liquidatable_units u
+      join public.maintenance_records mr on mr.id = u.maintenance_record_id
+      where u.liquidation_id = l.id
+        and u.status in ('attached', 'liquidated')
+    ), '[]'::jsonb),
+    'payment_methods', coalesce((
+      select jsonb_agg(
+        jsonb_build_object(
+          'id', pm.id,
+          'kind', pm.kind,
+          'banco', pm.banco,
+          'telefono', pm.telefono,
+          'cedula', pm.cedula,
+          'numero_cuenta', pm.numero_cuenta,
+          'email', pm.email,
+          'binance_id', pm.binance_id
+        )
+        order by pm.kind
+      )
+      from public.workshop_payment_methods pm
+      where pm.workshop_id = l.workshop_id
+        and pm.enabled = true
+    ), '[]'::jsonb)
+  )
+  into result
+  from public.liquidations l
+  join public.workshops w on w.id = l.workshop_id
+  join public.customers c on c.id = l.customer_id
+  where l.share_token = p_share_token;
+
+  return result;
+end;
+$$;
+
+revoke all on function public.get_shared_liquidation(uuid) from public;
+grant execute on function public.get_shared_liquidation(uuid) to anon, authenticated;
+
+-- Public client payment claim: waiting_on_payment → in_review.
+create or replace function public.submit_liquidation_payment(
+  p_share_token uuid,
+  p_payment_method_id uuid,
+  p_payment_reference text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  liq public.liquidations%rowtype;
+  method_kind public.payment_method_kind;
+  ref_text text;
+begin
+  if p_share_token is null or p_payment_method_id is null then
+    return jsonb_build_object('ok', false, 'error', 'invalid');
+  end if;
+
+  ref_text := nullif(btrim(coalesce(p_payment_reference, '')), '');
+
+  select * into liq
+  from public.liquidations
+  where share_token = p_share_token
+  for update;
+
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'not_found');
+  end if;
+
+  if liq.status <> 'waiting_on_payment' then
+    return jsonb_build_object('ok', false, 'error', 'not_accepting');
+  end if;
+
+  select kind into method_kind
+  from public.workshop_payment_methods
+  where id = p_payment_method_id
+    and workshop_id = liq.workshop_id
+    and enabled = true;
+
+  if method_kind is null then
+    return jsonb_build_object('ok', false, 'error', 'method');
+  end if;
+
+  if method_kind <> 'efectivo' and ref_text is null then
+    return jsonb_build_object('ok', false, 'error', 'reference');
+  end if;
+
+  update public.liquidations
+  set
+    status = 'in_review',
+    client_payment_method_id = p_payment_method_id,
+    client_payment_method_kind = method_kind,
+    client_payment_reference = ref_text,
+    client_submitted_at = now(),
+    updated_at = now()
+  where id = liq.id;
+
+  return jsonb_build_object('ok', true, 'status', 'in_review');
+end;
+$$;
+
+revoke all on function public.submit_liquidation_payment(uuid, uuid, text) from public;
+grant execute on function public.submit_liquidation_payment(uuid, uuid, text) to anon, authenticated;
