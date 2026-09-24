@@ -27,6 +27,8 @@ Until #116 lands a full matrix, treat these as **Accepted product behavior**:
 | Surface | Gate |
 | --- | --- |
 | Workshop economics / name settings | `requireWorkshopOwner` (`src/lib/actions/settings.ts`); UI owner-only in settings |
+| Payment methods (Ajustes → Pagos) | `requireWorkshopOwner`; see also ADR 0008 |
+| Liquidaciones (list/detail/confirm) | `requireWorkshopOwner`; public token path for customer payment (ADR 0008) |
 | Team list, invite create/revoke, member role changes | `requireWorkshopOwner` (`src/lib/actions/team.ts`) |
 | Labor entry create/update/delete on a job | `requireWorkshopOwner` (`src/lib/actions/labor.ts`); members get a read-only list of lines they are assigned to (no line money, no assignment widget) |
 | Labor assignment (worker share) create/update/delete on a job | `requireWorkshopOwner` (`src/lib/actions/labor-assignments.ts`); UI hides the assignment widget for members |

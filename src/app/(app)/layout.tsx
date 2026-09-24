@@ -13,6 +13,11 @@ export default async function AppGroupLayout({
   const profile = await getWorkshopProfile();
 
   return (
-    <AppShell workshopName={workshopDisplayName(profile)}>{children}</AppShell>
+    <AppShell
+      workshopName={workshopDisplayName(profile)}
+      isOwner={(profile?.role ?? "owner") === "owner"}
+    >
+      {children}
+    </AppShell>
   );
 }

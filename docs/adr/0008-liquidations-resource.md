@@ -1,0 +1,34 @@
+# ADR 0008: Liquidaciones as a client-bound resource + public payment page
+
+- **Status:** Accepted
+- **Date:** 2026-09-23
+- **Related:** [#139](https://github.com/juanzenn/baynote/issues/139); ADR 0002 (client money); ADR 0003 (public token); ADR 0004 (owner gates); next economics slices #140–#142
+
+## Context
+
+Workshop clients pay unevenly (subset of part sub-lines or labor). Early drafts treated this as a one-shot **batch**: owner multi-selects free units and immediately marks them liquidated. Product feedback reframed the need as a durable **Liquidación** resource with a **customer-facing payment order** (public page + form), not an owner-only clipboard action.
+
+## Decision
+
+1. **Name:** UI and domain stay **Liquidación** (Spanish product UI). Internally one `liquidations` row per working order — not `liquidation_batches`.
+2. **Lifecycle statuses:**
+   - `in_progress` — owner drafting; **auto-attach** free liquidatable units for that client.
+   - `waiting_on_payment` — owner sent the order; **frozen** (no new attach; attached lines stay held so another liquidación cannot take them); public share link is live.
+   - `in_review` — client submitted the public form (method + reference claim); still frozen; awaiting admin.
+   - `completed` — **admin confirms** (partial OK): paid units → `liquidated`, unpaid attached → `free`.
+3. **Cardinality:** at most **one non-completed** liquidación per `(workshop_id, customer_id)`.
+4. **Units:** part sub-lines `base` / `delivery` / `markup` and whole labor lines; whole cents only; statuses `free` | `attached` | `liquidated`.
+5. **Public access:** opaque `share_token` route `/t/l/[token]` via SECURITY DEFINER RPCs (same pattern as ADR 0003 job share). Form is **attestation** + destination instructions from Ajustes → Pagos — not Stripe or card capture.
+6. **Access:** workshop liquidaciones UI and confirm/send actions are **owner-only** (`requireWorkshopOwner`). Members may sync units while editing jobs (member RLS on `liquidatable_units`). Public path is unauthenticated token.
+
+## Consequences
+
+- Do not reintroduce one-shot “pick free lines → mark paid” as the primary model.
+- Do not auto-complete on client submit; confirm stays administrative.
+- Owner may reopen `waiting_on_payment` → `in_progress` (resume attach) or return `in_review` → `waiting_on_payment` (clear claim, keep freeze).
+- Bills/receipts (#140), payroll (#141), and money overview (#142) build on this resource later — they are out of scope here.
+- Update ADR 0004’s v0 owner-only table when this ships (liquidaciones + Pagos settings).
+
+## Implementation stack
+
+Landed as stacked PRs on top of payment-methods (`cursor/dump-billing-issues-40a3`): schema → calcs → sync → loaders → owner actions → public RPC client → list/create UI → detail UI → public page + nav gates.
