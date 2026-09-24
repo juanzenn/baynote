@@ -11,6 +11,7 @@ import {
   returnLiquidationToWaiting,
   sendLiquidationForPayment,
 } from "@/lib/actions/liquidations";
+import { LiquidationStatusBadge } from "@/components/liquidation-status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -164,10 +165,12 @@ export function LiquidationDetailClient({
           <h1 className="font-display text-2xl uppercase tracking-[0.06em] md:text-3xl">
             {liquidation.customerName}
           </h1>
-          <p className="text-sm text-muted-foreground">
-            {copy.liquidations.status[liquidation.status]} ·{" "}
-            {formatUsd(liquidation.attachedTotalCents)}
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <LiquidationStatusBadge status={liquidation.status} />
+            <span className="text-sm text-muted-foreground">
+              {formatUsd(liquidation.attachedTotalCents)}
+            </span>
+          </div>
         </div>
         <Button asChild variant="outline" className="h-9">
           <Link href={routes.liquidations}>{copy.liquidations.back}</Link>

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { EmptyState } from "@/components/empty-state";
+import { LiquidationStatusBadge } from "@/components/liquidation-status-badge";
 import { Button } from "@/components/ui/button";
 import { copy } from "@/lib/copy";
 import { listLiquidations } from "@/lib/liquidations";
@@ -47,12 +48,14 @@ export default async function LiquidacionesPage() {
                 href={routes.liquidation(row.id)}
                 className="flex flex-wrap items-center justify-between gap-3 border border-border px-4 py-3 hover:bg-muted/40"
               >
-                <div className="min-w-0">
+                <div className="grid min-w-0 gap-1.5">
                   <p className="truncate font-medium">{row.customerName}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {copy.liquidations.status[row.status]} · {row.unitCount}{" "}
-                    {copy.liquidations.lines.toLowerCase()}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <LiquidationStatusBadge status={row.status} />
+                    <span className="text-xs text-muted-foreground">
+                      {row.unitCount} {copy.liquidations.lines.toLowerCase()}
+                    </span>
+                  </div>
                 </div>
                 <p className="numeric text-sm">
                   $
