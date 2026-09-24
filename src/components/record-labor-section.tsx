@@ -246,6 +246,7 @@ export function RecordLaborSection({
   assignments,
   roles: initialRoles,
   members,
+  canManageAssignments = false,
 }: {
   recordId: string;
   entries: LaborRow[];
@@ -253,6 +254,7 @@ export function RecordLaborSection({
   assignments: LaborAssignmentRow[];
   roles: LaborRoleRow[];
   members: AssignmentMemberOption[];
+  canManageAssignments?: boolean;
 }) {
   const [mode, setMode] = useState<"list" | "add" | string>("list");
   const [createdRoles, setCreatedRoles] = useState<LaborRoleRow[]>([]);
@@ -374,6 +376,7 @@ export function RecordLaborSection({
                     roles={roles}
                     members={members}
                     laborLineCents={line}
+                    canManageAssignments={canManageAssignments}
                     onRoleCreated={handleRoleCreated}
                   />
                 ) : null}
