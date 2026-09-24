@@ -8,6 +8,7 @@ import { routes } from "@/lib/routes";
 import {
   confirmLiquidationSchema,
   createLiquidationSchema,
+  sendLiquidationSchema,
 } from "@/lib/validations/liquidations";
 import { requireWorkshopOwner } from "@/lib/workshop";
 
@@ -89,10 +90,21 @@ export async function createLiquidation(input: unknown) {
   return { id: data.id as string, success: copy.liquidations.created };
 }
 
-export async function sendLiquidationForPayment(liquidationId: string) {
+export async function sendLiquidationForPayment(
+  liquidationId: string,
+  input: unknown,
+) {
   const auth = await requireWorkshopOwner();
   if ("error" in auth) {
     return { error: auth.error };
+  }
+
+  const parsed = sendLiquidationSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      error:
+        parsed.error.issues[0]?.message ?? copy.liquidations.errors.selectUnits,
+    };
   }
 
   const { data: existing, error: existingError } = await auth.supabase
@@ -109,22 +121,48 @@ export async function sendLiquidationForPayment(liquidationId: string) {
     return { error: copy.liquidations.errors.wrongStatus };
   }
 
-  const { count } = await auth.supabase
+  const { data: attached, error: unitsError } = await auth.supabase
     .from("liquidatable_units")
-    .select("id", { count: "exact", head: true })
+    .select("id")
     .eq("workshop_id", auth.workshopId)
     .eq("liquidation_id", liquidationId)
     .eq("status", "attached");
 
-  if (!count || count < 1) {
-    return { error: copy.liquidations.errors.noUnits };
+  if (unitsError) {
+    return { error: copy.liquidations.errors.send };
+  }
+
+  const attachedIds = new Set((attached ?? []).map((row) => row.id as string));
+  const selected = parsed.data.unitIds.filter((id) => attachedIds.has(id));
+  if (selected.length === 0) {
+    return { error: copy.liquidations.errors.selectUnits };
+  }
+
+  const selectedSet = new Set(selected);
+  const releaseIds = [...attachedIds].filter((id) => !selectedSet.has(id));
+  const now = new Date().toISOString();
+
+  if (releaseIds.length > 0) {
+    const { error: releaseError } = await auth.supabase
+      .from("liquidatable_units")
+      .update({
+        status: "free",
+        liquidation_id: null,
+        updated_at: now,
+      })
+      .eq("workshop_id", auth.workshopId)
+      .in("id", releaseIds);
+
+    if (releaseError) {
+      return { error: copy.liquidations.errors.send };
+    }
   }
 
   const { error } = await auth.supabase
     .from("liquidations")
     .update({
       status: "waiting_on_payment",
-      updated_at: new Date().toISOString(),
+      updated_at: now,
     })
     .eq("id", liquidationId)
     .eq("workshop_id", auth.workshopId);

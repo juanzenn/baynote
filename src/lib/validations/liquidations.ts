@@ -17,6 +17,14 @@ export const confirmLiquidationSchema = z.object({
 
 export type ConfirmLiquidationValues = z.infer<typeof confirmLiquidationSchema>;
 
+export const sendLiquidationSchema = z.object({
+  unitIds: z
+    .array(z.string().uuid())
+    .min(1, copy.liquidations.errors.selectUnits),
+});
+
+export type SendLiquidationValues = z.infer<typeof sendLiquidationSchema>;
+
 export const publicPaymentSubmitSchema = z.object({
   paymentMethodId: z
     .string()
