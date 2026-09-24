@@ -14,7 +14,7 @@ Living guide for humans and agents. Product-load-bearing decisions live in [`adr
 - Reads: RSC + `src/lib/*` loaders with explicit `.eq("workshop_id", …)` plus RLS.
 - Prefer a shared workshop helper for loaders instead of repeating `createClient` → `getUser` → `lookupWorkshopId` (see Known debt).
 - Three access modes: **member session**, **owner action**, **public token** — see [ADR 0004](./adr/0004-data-access-architecture.md) and [ADR 0003](./adr/0003-public-job-share-and-client-quote.md).
-- Do not invent permissions against Deferred [ADR 0005](./adr/0005-permission-matrix.md) / #116. Obey v0 owner-only: workshop settings + team/invites + labor **assignment** mutations (labor **entries** remain member-writable).
+- Do not invent permissions against Deferred [ADR 0005](./adr/0005-permission-matrix.md) / #116. Obey v0 owner-only: workshop settings + team/invites + labor **entry** and labor **assignment** mutations. On the job hub, members see only labor lines they are assigned to (no line money / assignment widget); cost card is parts subtotal + commission only.
 - RLS lives in both `db/schema.ts` (Drizzle policies) and `db/extras.sql` (helpers, storage, RPC) — treat them as a paired surface. Service role (`createAdminClient`) is for seed/scripts only, not product CRUD.
 
 ## Money
