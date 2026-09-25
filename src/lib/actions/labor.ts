@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { updateWorkshopData } from "@/lib/cache-tags";
 import { copy } from "@/lib/copy";
 import { routes } from "@/lib/routes";
 import { createClient } from "@/lib/supabase/server";
@@ -40,6 +41,7 @@ async function loadOwnedRecord(
 }
 
 function revalidateLaborPaths(
+  workshopId: string,
   recordId: string,
   vehicleId: string,
   customerId?: string,
@@ -50,6 +52,7 @@ function revalidateLaborPaths(
   if (customerId) {
     revalidatePath(routes.customer(customerId));
   }
+  updateWorkshopData(workshopId, "recent-jobs");
 }
 
 export async function createLaborEntry(recordId: string, input: unknown) {
@@ -112,7 +115,12 @@ export async function createLaborEntry(recordId: string, input: unknown) {
     recordId,
   });
 
-  revalidateLaborPaths(recordId, record.vehicle_id, record.customer_id);
+  revalidateLaborPaths(
+    auth.workshopId,
+    recordId,
+    record.vehicle_id,
+    record.customer_id,
+  );
   return { id: data.id as string, success: copy.labor.saved };
 }
 
@@ -172,7 +180,12 @@ export async function updateLaborEntry(laborId: string, input: unknown) {
     recordId: record.id,
   });
 
-  revalidateLaborPaths(record.id, record.vehicle_id, record.customer_id);
+  revalidateLaborPaths(
+    auth.workshopId,
+    record.id,
+    record.vehicle_id,
+    record.customer_id,
+  );
   return { id: laborId, success: copy.labor.saved };
 }
 
@@ -221,6 +234,11 @@ export async function deleteLaborEntry(laborId: string) {
     recordId: record.id,
   });
 
-  revalidateLaborPaths(record.id, record.vehicle_id, record.customer_id);
+  revalidateLaborPaths(
+    auth.workshopId,
+    record.id,
+    record.vehicle_id,
+    record.customer_id,
+  );
   return { success: copy.labor.removed };
 }

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { jobsMonthKey, updateWorkshopData, type WorkshopDataKey } from "@/lib/cache-tags";
 import { copy } from "@/lib/copy";
 import { decideVehicleKmUpdate } from "@/lib/km";
 import { routes } from "@/lib/routes";
@@ -45,7 +46,7 @@ async function maybeBumpVehicleKm(opts: {
   vehicleKm: number;
   recordKm: number;
   status: string;
-}): Promise<{ warning?: string }> {
+}): Promise<{ warning?: string; bumped?: boolean }> {
   const decision = decideVehicleKmUpdate({
     status: opts.status,
     recordKm: opts.recordKm,
@@ -69,13 +70,15 @@ async function maybeBumpVehicleKm(opts: {
     .eq("id", opts.vehicleId)
     .eq("workshop_id", opts.workshopId);
 
-  return {};
+  return { bumped: true };
 }
 
 function revalidateWorkPaths(
+  workshopId: string,
   recordId: string,
   vehicleId: string,
   customerId?: string,
+  opts?: { vehicleKmChanged?: boolean },
 ) {
   revalidatePath(routes.addWork);
   revalidatePath(routes.work(recordId));
@@ -85,6 +88,15 @@ function revalidateWorkPaths(
   if (customerId) {
     revalidatePath(routes.customer(customerId));
   }
+  const tags: WorkshopDataKey[] = [
+    jobsMonthKey(),
+    "upcoming",
+    "recent-jobs",
+  ];
+  if (opts?.vehicleKmChanged) {
+    tags.push("vehicles");
+  }
+  updateWorkshopData(workshopId, ...tags);
 }
 
 export async function createMaintenanceRecord(input: unknown) {
@@ -134,7 +146,13 @@ export async function createMaintenanceRecord(input: unknown) {
     status: parsed.data.status,
   });
 
-  revalidateWorkPaths(data.id, vehicle.id, vehicle.customer_id);
+  revalidateWorkPaths(
+    auth.workshopId,
+    data.id,
+    vehicle.id,
+    vehicle.customer_id,
+    { vehicleKmChanged: Boolean(kmResult.bumped) },
+  );
 
   return {
     id: data.id as string,
@@ -212,7 +230,13 @@ export async function updateMaintenanceRecord(id: string, input: unknown) {
     status: parsed.data.status,
   });
 
-  revalidateWorkPaths(id, vehicle.id, vehicle.customer_id);
+  revalidateWorkPaths(
+    auth.workshopId,
+    id,
+    vehicle.id,
+    vehicle.customer_id,
+    { vehicleKmChanged: Boolean(kmResult.bumped) },
+  );
 
   return { id, warning: kmResult.warning };
 }
@@ -292,7 +316,13 @@ export async function updateMaintenanceRecordStatus(
     status: parsedStatus,
   });
 
-  revalidateWorkPaths(id, vehicle.id, vehicle.customer_id);
+  revalidateWorkPaths(
+    auth.workshopId,
+    id,
+    vehicle.id,
+    vehicle.customer_id,
+    { vehicleKmChanged: Boolean(kmResult.bumped) },
+  );
 
   return {
     id,
@@ -355,7 +385,12 @@ export async function discardDraftMaintenanceRecord(id: string) {
     ? vehicleJoin[0]?.customer_id
     : vehicleJoin?.customer_id;
 
-  revalidateWorkPaths(id, existing.vehicle_id, customerId);
+  revalidateWorkPaths(
+    auth.workshopId,
+    id,
+    existing.vehicle_id,
+    customerId,
+  );
   return {
     success: copy.maintenance.discarded,
     vehicleId: existing.vehicle_id as string,
