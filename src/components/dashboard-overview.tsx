@@ -1,19 +1,20 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 
 import { DashboardQuickActions } from "@/components/dashboard-quick-actions";
 import { EmptyState } from "@/components/empty-state";
 import { SkeletonRecentActivityRows } from "@/components/skeletons";
 import { Skeleton } from "@/components/ui/skeleton";
-import { StatStrip } from "@/components/stat-strip";
 import { copy } from "@/lib/copy";
 import {
+  getDashboardCounts,
   getDashboardRecent,
-  getDashboardStats,
+  getDashboardUpcomingDue,
+  type DashboardCounts,
   type DashboardRecentJob,
-  type DashboardStats,
 } from "@/lib/dashboard";
 import { routes } from "@/lib/routes";
+import { cn } from "@/lib/utils";
 import { formatDateDisplay } from "@/lib/validations/maintenance";
 
 export function DashboardShell({ children }: { children: ReactNode }) {
@@ -28,22 +29,67 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   );
 }
 
-const dashboardStatLabels = [
-  copy.dashboard.customers,
-  copy.dashboard.vehicles,
-  copy.dashboard.jobsThisMonth,
-  copy.dashboard.upcomingService,
-] as const;
+function StatCell({
+  label,
+  children,
+  className,
+}: {
+  label: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={cn("grid gap-2 bg-background px-4 py-4", className)}>
+      {children}
+      <p className="section-label">{label}</p>
+    </div>
+  );
+}
 
-export function DashboardStatsFallback() {
+function UpcomingStatFallback() {
+  return (
+    <StatCell label={copy.dashboard.upcomingService}>
+      <Skeleton className="h-10 w-16 md:h-12" />
+    </StatCell>
+  );
+}
+
+async function UpcomingStatCell() {
+  const upcomingDue = await getDashboardUpcomingDue();
+  return (
+    <StatCell label={copy.dashboard.upcomingService}>
+      <p className="stat-value text-4xl md:text-5xl">{upcomingDue}</p>
+    </StatCell>
+  );
+}
+
+/** Cheap counts awaited; only upcoming streams (heavy query). */
+export async function DashboardStatStrip() {
+  const counts = await getDashboardCounts();
+  return <DashboardStatStripView counts={counts} />;
+}
+
+function DashboardStatStripView({ counts }: { counts: DashboardCounts }) {
   return (
     <div className="tick-frame grid grid-cols-2 gap-px border border-border bg-border sm:grid-cols-4">
-      {dashboardStatLabels.map((label) => (
-        <div key={label} className="grid gap-2 bg-background px-4 py-4">
-          <Skeleton className="h-10 w-16 md:h-12" />
-          <p className="section-label">{label}</p>
-        </div>
-      ))}
+      <StatCell label={copy.dashboard.customers}>
+        <p className="stat-value text-4xl md:text-5xl">
+          {counts.activeCustomers}
+        </p>
+      </StatCell>
+      <StatCell label={copy.dashboard.vehicles}>
+        <p className="stat-value text-4xl md:text-5xl">
+          {counts.activeVehicles}
+        </p>
+      </StatCell>
+      <StatCell label={copy.dashboard.jobsThisMonth}>
+        <p className="stat-value text-4xl md:text-5xl">
+          {counts.completedThisMonth}
+        </p>
+      </StatCell>
+      <Suspense fallback={<UpcomingStatFallback />}>
+        <UpcomingStatCell />
+      </Suspense>
     </div>
   );
 }
@@ -59,25 +105,9 @@ export function DashboardRecentFallback() {
   );
 }
 
-export async function DashboardStatsSection() {
-  const data = await getDashboardStats();
-  return <DashboardStatsView data={data} />;
-}
-
 export async function DashboardRecentSection() {
   const recentCompleted = await getDashboardRecent();
   return <DashboardRecentView recentCompleted={recentCompleted} />;
-}
-
-function DashboardStatsView({ data }: { data: DashboardStats }) {
-  const stats = [
-    { label: copy.dashboard.customers, value: data.activeCustomers },
-    { label: copy.dashboard.vehicles, value: data.activeVehicles },
-    { label: copy.dashboard.jobsThisMonth, value: data.completedThisMonth },
-    { label: copy.dashboard.upcomingService, value: data.upcomingDue },
-  ];
-
-  return <StatStrip items={stats} />;
 }
 
 function DashboardRecentView({

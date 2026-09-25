@@ -24,10 +24,13 @@ export type DashboardRecentJob = {
   totalDisplay: string;
 };
 
-export type DashboardStats = {
+export type DashboardCounts = {
   activeCustomers: number;
   activeVehicles: number;
   completedThisMonth: number;
+};
+
+export type DashboardStats = DashboardCounts & {
   upcomingDue: number;
 };
 
@@ -64,10 +67,14 @@ function formatUsd(cents: number): string {
   return `$${centsToDollarString(cents)}`;
 }
 
-const emptyStats: DashboardStats = {
+const emptyCounts: DashboardCounts = {
   activeCustomers: 0,
   activeVehicles: 0,
   completedThisMonth: 0,
+};
+
+const emptyStats: DashboardStats = {
+  ...emptyCounts,
   upcomingDue: 0,
 };
 
@@ -352,7 +359,46 @@ function cachedRecentJobs(workshopId: string, accessToken: string) {
   )();
 }
 
-/** Stat strip aggregates for Inicio (tagged Data Cache). */
+/** Cheap Inicio counts (customers / vehicles / jobs this month). */
+export async function getDashboardCounts(
+  todayIso = new Date().toISOString().slice(0, 10),
+): Promise<DashboardCounts> {
+  const session = await getWorkshopLoaderSession();
+  if (!session) {
+    return emptyCounts;
+  }
+
+  const { workshopId, accessToken } = session;
+  const [activeCustomers, activeVehicles, completedThisMonth] =
+    await Promise.all([
+      cachedCustomerCount(workshopId, accessToken),
+      cachedActiveVehicleCount(workshopId, accessToken),
+      cachedJobsThisMonth(workshopId, accessToken, todayIso),
+    ]);
+
+  return {
+    activeCustomers,
+    activeVehicles,
+    completedThisMonth,
+  };
+}
+
+/** Heavy upcoming-due count (all completed next-service rows). */
+export async function getDashboardUpcomingDue(
+  todayIso = new Date().toISOString().slice(0, 10),
+): Promise<number> {
+  const session = await getWorkshopLoaderSession();
+  if (!session) {
+    return 0;
+  }
+  return cachedUpcomingDue(
+    session.workshopId,
+    session.accessToken,
+    todayIso,
+  );
+}
+
+/** Full stat strip (counts + upcoming). Prefer split loaders on Inicio. */
 export async function getDashboardStats(
   todayIso = new Date().toISOString().slice(0, 10),
 ): Promise<DashboardStats> {

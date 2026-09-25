@@ -4,19 +4,20 @@ import {
   DashboardRecentFallback,
   DashboardRecentSection,
   DashboardShell,
-  DashboardStatsFallback,
-  DashboardStatsSection,
+  DashboardStatStrip,
 } from "@/components/dashboard-overview";
 import { copy } from "@/lib/copy";
 
 export const metadata = { title: copy.dashboard.title };
 
+/**
+ * Title + quick actions sync. Cheap counts await with the page shell.
+ * Suspense only for upcoming (heavy) and recent activity.
+ */
 export default function InicioPage() {
   return (
     <DashboardShell>
-      <Suspense fallback={<DashboardStatsFallback />}>
-        <DashboardStatsSection />
-      </Suspense>
+      <DashboardStatStrip />
       <Suspense fallback={<DashboardRecentFallback />}>
         <DashboardRecentSection />
       </Suspense>

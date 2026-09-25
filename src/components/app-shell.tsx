@@ -8,41 +8,22 @@ import type { ReactNode } from "react";
 import { ShellClock } from "@/components/shell-clock";
 import { Button } from "@/components/ui/button";
 import { copy } from "@/lib/copy";
+import type { ShellNavItem } from "@/lib/shell-nav";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
-
-type NavItem = { href: string; label: string };
-
-export function buildPrimaryNav(isOwner: boolean): NavItem[] {
-  const items: NavItem[] = [
-    { href: routes.home, label: copy.nav.home },
-    { href: routes.customers, label: copy.nav.customers },
-    { href: routes.vehicles, label: copy.nav.vehicles },
-    { href: routes.works, label: copy.nav.jobs },
-  ];
-  if (isOwner) {
-    items.push({
-      href: routes.liquidations,
-      label: copy.nav.liquidations,
-    });
-  }
-  items.push({ href: routes.settings, label: copy.nav.settings });
-  return items;
-}
 
 function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+/** Renders server-provided nav items; no role / auth knowledge. */
 export function ShellPrimaryNav({
-  isOwner,
+  items,
   variant,
 }: {
-  isOwner: boolean;
+  items: ShellNavItem[];
   variant: "desktop" | "mobile";
 }) {
-  const items = buildPrimaryNav(isOwner);
-
   if (variant === "desktop") {
     return (
       <nav className="hidden md:block">
@@ -61,7 +42,7 @@ export function ShellPrimaryNav({
     <ul
       className={cn(
         "grid gap-1",
-        isOwner ? "grid-cols-6" : "grid-cols-5",
+        items.length >= 6 ? "grid-cols-6" : "grid-cols-5",
       )}
     >
       {items.map((item) => (
@@ -76,19 +57,13 @@ export function ShellPrimaryNav({
   );
 }
 
-/**
- * Chrome is sync. Workshop name and nav are slots so the layout can Suspense
- * profile without blocking page children (Inicio shell paints immediately).
- */
 export function AppShell({
   workshopName,
-  desktopNav,
-  mobileNav,
+  navItems,
   children,
 }: {
-  workshopName: ReactNode;
-  desktopNav: ReactNode;
-  mobileNav: ReactNode;
+  workshopName: string;
+  navItems: ShellNavItem[];
   children: ReactNode;
 }) {
   return (
@@ -107,7 +82,7 @@ export function AppShell({
       <header className="shrink-0 border-b border-border print:hidden">
         <div className="flex items-center justify-between gap-4 px-4 py-3 md:px-5">
           <Brand workshopName={workshopName} />
-          {desktopNav}
+          <ShellPrimaryNav items={navItems} variant="desktop" />
           <div className="flex shrink-0 items-center gap-3">
             <ShellClock className="numeric hidden text-[11px] text-muted-foreground lg:inline" />
             <Button asChild className="hidden h-8 md:inline-flex">
@@ -131,13 +106,13 @@ export function AppShell({
       </main>
 
       <nav className="shrink-0 border-t border-border bg-background p-2 print:hidden md:hidden">
-        {mobileNav}
+        <ShellPrimaryNav items={navItems} variant="mobile" />
       </nav>
     </div>
   );
 }
 
-function Brand({ workshopName }: { workshopName: ReactNode }) {
+function Brand({ workshopName }: { workshopName: string }) {
   return (
     <Link href={routes.home} className="flex min-w-0 items-baseline gap-2">
       <span className="font-display text-base uppercase tracking-[0.12em] md:text-lg">

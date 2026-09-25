@@ -1,60 +1,29 @@
-import { Suspense, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
-import { AppShell, ShellPrimaryNav } from "@/components/app-shell";
-import { copy } from "@/lib/copy";
+import { AppShell } from "@/components/app-shell";
 import { getWorkshopProfile, workshopDisplayName } from "@/lib/profile";
+import { buildPrimaryNav } from "@/lib/shell-nav";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Chrome paints immediately. Profile (name + owner nav) streams in via Suspense
- * so page children (e.g. Inicio quick actions) are not blocked on membership.
+ * Await membership once (~cheap), then paint final chrome. No Suspense for
+ * auth/nav — keep streaming for slow page data only.
  */
-export default function AppGroupLayout({
+export default async function AppGroupLayout({
   children,
 }: {
   children: ReactNode;
 }) {
+  const profile = await getWorkshopProfile();
+  const isOwner = (profile?.role ?? "owner") === "owner";
+
   return (
     <AppShell
-      workshopName={
-        <Suspense fallback={copy.nav.untitledWorkshop}>
-          <WorkshopName />
-        </Suspense>
-      }
-      desktopNav={
-        <Suspense
-          fallback={<ShellPrimaryNav isOwner={false} variant="desktop" />}
-        >
-          <WorkshopDesktopNav />
-        </Suspense>
-      }
-      mobileNav={
-        <Suspense
-          fallback={<ShellPrimaryNav isOwner={false} variant="mobile" />}
-        >
-          <WorkshopMobileNav />
-        </Suspense>
-      }
+      workshopName={workshopDisplayName(profile)}
+      navItems={buildPrimaryNav(isOwner)}
     >
       {children}
     </AppShell>
   );
-}
-
-async function WorkshopName() {
-  const profile = await getWorkshopProfile();
-  return <>{workshopDisplayName(profile)}</>;
-}
-
-async function WorkshopDesktopNav() {
-  const profile = await getWorkshopProfile();
-  const isOwner = (profile?.role ?? "owner") === "owner";
-  return <ShellPrimaryNav isOwner={isOwner} variant="desktop" />;
-}
-
-async function WorkshopMobileNav() {
-  const profile = await getWorkshopProfile();
-  const isOwner = (profile?.role ?? "owner") === "owner";
-  return <ShellPrimaryNav isOwner={isOwner} variant="mobile" />;
 }
