@@ -112,10 +112,6 @@ async function loadMembershipBundle(
   };
 }
 
-/**
- * Per-request memo of auth + membership. Shared by layout, loaders, and
- * requireWorkshop so Suspense siblings do not re-hit Auth.
- */
 const getRequestWorkshopAuth = cache(async () => {
   if (!getSupabasePublicEnv()) {
     return { kind: "no-env" as const };
@@ -211,7 +207,6 @@ export async function getSessionUser() {
   return auth.user;
 }
 
-/** Workshop id + JWT for Data Cache misses (RLS). Null when unsigned or no membership. */
 export async function getWorkshopLoaderSession(): Promise<{
   workshopId: string;
   accessToken: string;

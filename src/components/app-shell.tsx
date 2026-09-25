@@ -16,7 +16,6 @@ function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-/** Renders server-provided nav items; no role / auth knowledge. */
 export function ShellPrimaryNav({
   items,
   variant,

@@ -3,7 +3,6 @@ import { routes } from "@/lib/routes";
 
 export type ShellNavItem = { href: string; label: string };
 
-/** Primary app nav links. Role is decided on the server before passing items down. */
 export function buildPrimaryNav(isOwner: boolean): ShellNavItem[] {
   const items: ShellNavItem[] = [
     { href: routes.home, label: copy.nav.home },

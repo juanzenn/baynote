@@ -63,7 +63,6 @@ async function UpcomingStatCell() {
   );
 }
 
-/** Cheap counts awaited; only upcoming streams (heavy query). */
 export async function DashboardStatStrip() {
   const counts = await getDashboardCounts();
   return <DashboardStatStripView counts={counts} />;

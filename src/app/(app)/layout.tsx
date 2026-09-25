@@ -6,10 +6,6 @@ import { buildPrimaryNav } from "@/lib/shell-nav";
 
 export const dynamic = "force-dynamic";
 
-/**
- * Await membership once (~cheap), then paint final chrome. No Suspense for
- * auth/nav — keep streaming for slow page data only.
- */
 export default async function AppGroupLayout({
   children,
 }: {

@@ -1,6 +1,5 @@
 import { copy } from "@/lib/copy";
 
-/** Matches `app/icon.svg` — notebook mark on Baynote green. */
 function BaynoteMark({ className }: { className?: string }) {
   return (
     <svg
@@ -28,10 +27,6 @@ function BaynoteMark({ className }: { className?: string }) {
   );
 }
 
-/**
- * Root loading: brand + circular progress only.
- * Avoids PageSkeleton layout shift against real app chrome.
- */
 export default function Loading() {
   return (
     <div

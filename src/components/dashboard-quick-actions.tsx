@@ -22,11 +22,6 @@ const actions = [
   },
 ] as const;
 
-/**
- * Large thumb-friendly entry points on Inicio. Solid bordered tiles (not the
- * old header outline/primary buttons) so cliente / vehículo / trabajo are easy
- * to hit on a phone.
- */
 export function DashboardQuickActions({ className }: { className?: string }) {
   return (
     <section
