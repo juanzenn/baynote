@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Wallet } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -124,7 +124,7 @@ export function PublicLiquidationClient({
     copy.liquidations.public.workshopFallback;
 
   return (
-    <Card className="shadow-sm">
+    <Card className="mb-6 shadow-sm md:mb-8">
       <CardHeader className="border-b border-border pb-4">
         <p className="section-label">{workshopName}</p>
         <CardTitle className="font-display text-2xl uppercase tracking-[0.06em] md:text-3xl">
@@ -204,82 +204,92 @@ export function PublicLiquidationClient({
               });
             }}
           >
-            <div className="grid gap-1.5">
-              <Label htmlFor="method">{copy.liquidations.public.method}</Label>
-              <Select value={methodId} onValueChange={setMethodId}>
-                <SelectTrigger id="method" className="h-10 w-full bg-field">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {liquidation.paymentMethods.map((method) => (
-                    <SelectItem key={method.id} value={method.id}>
-                      {copy.paymentMethods.kinds[method.kind]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+            <div className="grid gap-4">
+              <div className="overflow-hidden rounded-xl border border-border bg-card">
+                <div className="grid gap-1.5 p-3">
+                  <Label htmlFor="method">{copy.liquidations.public.method}</Label>
+                  <Select value={methodId} onValueChange={setMethodId}>
+                    <SelectTrigger id="method" className="h-10 w-full bg-field">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {liquidation.paymentMethods.map((method) => (
+                        <SelectItem key={method.id} value={method.id}>
+                          {copy.paymentMethods.kinds[method.kind]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {selectedMethod ? (
+                  <div className="grid gap-1.5 border-t border-border bg-muted/40 px-3 py-2.5 text-sm text-muted-foreground">
+                    <p className="flex items-center gap-1.5 section-label text-foreground">
+                      <Wallet className="size-3.5 shrink-0" aria-hidden />
+                      {copy.liquidations.public.destinations}
+                    </p>
+                    {selectedMethod.banco ? (
+                      <p>
+                        {copy.paymentMethods.banco}: {selectedMethod.banco}
+                      </p>
+                    ) : null}
+                    {selectedMethod.telefono ? (
+                      <p>
+                        {copy.paymentMethods.telefono}: {selectedMethod.telefono}
+                      </p>
+                    ) : null}
+                    {selectedMethod.cedula ? (
+                      <p>
+                        {copy.paymentMethods.cedula}: {selectedMethod.cedula}
+                      </p>
+                    ) : null}
+                    {selectedMethod.numeroCuenta ? (
+                      <p>
+                        {copy.paymentMethods.numeroCuenta}:{" "}
+                        {selectedMethod.numeroCuenta}
+                      </p>
+                    ) : null}
+                    {selectedMethod.email ? (
+                      <p>
+                        {copy.paymentMethods.email}: {selectedMethod.email}
+                      </p>
+                    ) : null}
+                    {selectedMethod.binanceId ? (
+                      <p>
+                        {copy.paymentMethods.binanceId}:{" "}
+                        {selectedMethod.binanceId}
+                      </p>
+                    ) : null}
+                    {selectedMethod.kind === "efectivo" ? (
+                      <p>{copy.paymentMethods.efectivoHint}</p>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+
+              {selectedMethod?.kind !== "efectivo" ? (
+                <div className="grid gap-1.5">
+                  <Label htmlFor="reference">
+                    {copy.liquidations.public.reference}
+                  </Label>
+                  <Input
+                    id="reference"
+                    className="h-10 bg-field"
+                    value={reference}
+                    onChange={(event) => setReference(event.target.value)}
+                    placeholder={copy.liquidations.public.referenceHint}
+                  />
+                </div>
+              ) : null}
+
+              <Button
+                type="submit"
+                className="h-10 w-full sm:w-fit"
+                disabled={pending}
+              >
+                {pending ? copy.common.loading : copy.liquidations.public.pay}
+              </Button>
             </div>
-
-            {selectedMethod ? (
-              <div className="grid gap-1.5 rounded-lg border border-border bg-card px-3 py-2.5 text-sm text-muted-foreground">
-                <p className="section-label text-foreground">
-                  {copy.liquidations.public.destinations}
-                </p>
-                {selectedMethod.banco ? (
-                  <p>
-                    {copy.paymentMethods.banco}: {selectedMethod.banco}
-                  </p>
-                ) : null}
-                {selectedMethod.telefono ? (
-                  <p>
-                    {copy.paymentMethods.telefono}: {selectedMethod.telefono}
-                  </p>
-                ) : null}
-                {selectedMethod.cedula ? (
-                  <p>
-                    {copy.paymentMethods.cedula}: {selectedMethod.cedula}
-                  </p>
-                ) : null}
-                {selectedMethod.numeroCuenta ? (
-                  <p>
-                    {copy.paymentMethods.numeroCuenta}:{" "}
-                    {selectedMethod.numeroCuenta}
-                  </p>
-                ) : null}
-                {selectedMethod.email ? (
-                  <p>
-                    {copy.paymentMethods.email}: {selectedMethod.email}
-                  </p>
-                ) : null}
-                {selectedMethod.binanceId ? (
-                  <p>
-                    {copy.paymentMethods.binanceId}: {selectedMethod.binanceId}
-                  </p>
-                ) : null}
-                {selectedMethod.kind === "efectivo" ? (
-                  <p>{copy.paymentMethods.efectivoHint}</p>
-                ) : null}
-              </div>
-            ) : null}
-
-            {selectedMethod?.kind !== "efectivo" ? (
-              <div className="grid gap-1.5">
-                <Label htmlFor="reference">
-                  {copy.liquidations.public.reference}
-                </Label>
-                <Input
-                  id="reference"
-                  className="h-10 bg-field"
-                  value={reference}
-                  onChange={(event) => setReference(event.target.value)}
-                  placeholder={copy.liquidations.public.referenceHint}
-                />
-              </div>
-            ) : null}
-
-            <Button type="submit" className="h-10 w-full sm:w-fit" disabled={pending}>
-              {pending ? copy.common.loading : copy.liquidations.public.pay}
-            </Button>
           </form>
         ) : null}
       </CardContent>
