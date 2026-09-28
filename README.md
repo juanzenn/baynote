@@ -58,6 +58,7 @@ Authentication → Providers → **Email**:
 - **Disable magic links**
 - For local development, turn **off** “Confirm email” so sign-up creates a session immediately (or keep it on and confirm from the inbox)
 - Optional: customize the email templates to Spanish (`tú`)
+- Redirect allowlist must include your app origin (see [`docs/deploy.md`](./docs/deploy.md)). Password recovery emails land on `/auth/callback` then `/nueva-contrasena`.
 
 Copy into `.env`:
 

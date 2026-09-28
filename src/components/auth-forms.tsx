@@ -15,14 +15,18 @@ import {
 import { InlineError } from "@/components/ui/inline-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { signIn, signUp } from "@/lib/actions/auth";
+import { signIn, signUp, requestPasswordReset, updatePasswordFromRecovery } from "@/lib/actions/auth";
 import { copy } from "@/lib/copy";
 import { routes } from "@/lib/routes";
 import {
+  forgotPasswordSchema,
   signInSchema,
   signUpSchema,
+  updatePasswordSchema,
+  type ForgotPasswordValues,
   type SignInValues,
   type SignUpValues,
+  type UpdatePasswordValues,
 } from "@/lib/validations/auth";
 
 const inputClass = "h-10 text-base";
@@ -86,6 +90,14 @@ export function SignInForm() {
             {...form.register("password")}
           />
         </Field>
+        <p className="text-right text-sm">
+          <Link
+            className="font-medium text-primary underline-offset-4 hover:underline"
+            href={routes.forgotPassword}
+          >
+            {copy.auth.forgotPassword}
+          </Link>
+        </p>
         <InlineError>{formError}</InlineError>
         <Button type="submit" className="h-10" disabled={pending}>
           {pending ? copy.common.loading : copy.auth.submitSignIn}
@@ -254,6 +266,146 @@ export function SignUpForm() {
         {info ? <p className="text-sm text-primary">{info}</p> : null}
         <Button type="submit" className="h-10" disabled={pending}>
           {pending ? copy.common.loading : copy.auth.submitSignUp}
+        </Button>
+      </form>
+    </AuthCard>
+  );
+}
+
+export function ForgotPasswordForm({
+  initialError,
+}: {
+  initialError?: string | null;
+}) {
+  const [formError, setFormError] = useState<string | null>(initialError ?? null);
+  const [info, setInfo] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const form = useForm<ForgotPasswordValues>({
+    resolver: zodResolver(forgotPasswordSchema),
+    defaultValues: { email: "" },
+  });
+
+  return (
+    <AuthCard
+      title={copy.auth.forgotPasswordTitle}
+      description={copy.auth.forgotPasswordDescription}
+      footer={
+        <p>
+          <Link
+            className="font-medium text-primary underline-offset-4 hover:underline"
+            href={routes.signIn}
+          >
+            {copy.auth.backToSignIn}
+          </Link>
+        </p>
+      }
+    >
+      {info ? (
+        <p className="text-sm text-primary">{info}</p>
+      ) : (
+        <form
+          className="grid gap-4"
+          onSubmit={form.handleSubmit((values) => {
+            setFormError(null);
+            setInfo(null);
+            startTransition(async () => {
+              const result = await requestPasswordReset(values);
+              if (result?.error) {
+                setFormError(result.error);
+              }
+              if (result?.info) {
+                setInfo(result.info);
+              }
+            });
+          })}
+        >
+          <Field
+            id="email"
+            label={copy.auth.email}
+            error={form.formState.errors.email?.message}
+          >
+            <Input
+              id="email"
+              type="email"
+              autoComplete="email"
+              className={inputClass}
+              {...form.register("email")}
+            />
+          </Field>
+          <InlineError>{formError}</InlineError>
+          <Button type="submit" className="h-10" disabled={pending}>
+            {pending ? copy.common.loading : copy.auth.forgotPasswordSubmit}
+          </Button>
+        </form>
+      )}
+    </AuthCard>
+  );
+}
+
+export function UpdatePasswordForm() {
+  const [formError, setFormError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const form = useForm<UpdatePasswordValues>({
+    resolver: zodResolver(updatePasswordSchema),
+    defaultValues: { password: "", confirmPassword: "" },
+  });
+
+  return (
+    <AuthCard
+      title={copy.auth.updatePasswordTitle}
+      description={copy.auth.updatePasswordDescription}
+      footer={
+        <p>
+          <Link
+            className="font-medium text-primary underline-offset-4 hover:underline"
+            href={routes.signIn}
+          >
+            {copy.auth.backToSignIn}
+          </Link>
+        </p>
+      }
+    >
+      <form
+        className="grid gap-4"
+        onSubmit={form.handleSubmit((values) => {
+          setFormError(null);
+          startTransition(async () => {
+            const result = await updatePasswordFromRecovery(values);
+            if (result?.error) {
+              setFormError(result.error);
+            }
+          });
+        })}
+      >
+        <Field
+          id="password"
+          label={copy.auth.password}
+          error={form.formState.errors.password?.message}
+        >
+          <Input
+            id="password"
+            type="password"
+            autoComplete="new-password"
+            className={inputClass}
+            {...form.register("password")}
+          />
+        </Field>
+        <Field
+          id="confirmPassword"
+          label={copy.auth.confirmPassword}
+          error={form.formState.errors.confirmPassword?.message}
+        >
+          <Input
+            id="confirmPassword"
+            type="password"
+            autoComplete="new-password"
+            className={inputClass}
+            {...form.register("confirmPassword")}
+          />
+        </Field>
+        <InlineError>{formError}</InlineError>
+        <Button type="submit" className="h-10" disabled={pending}>
+          {pending ? copy.common.loading : copy.auth.updatePasswordSubmit}
         </Button>
       </form>
     </AuthCard>

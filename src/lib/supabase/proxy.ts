@@ -2,7 +2,12 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { getSupabasePublicEnv } from "@/lib/env";
-import { authRoutes, defaultSignedInRoute, routes } from "@/lib/routes";
+import {
+  authExchangeRoutes,
+  authRoutes,
+  defaultSignedInRoute,
+  routes,
+} from "@/lib/routes";
 
 /** Public client share links (`/t/<token>` job, `/t/l/<token>` liquidation). */
 function isPublicSharePath(pathname: string) {
@@ -12,6 +17,10 @@ function isPublicSharePath(pathname: string) {
 /** Workshop invite accept (`/invitar/<token>`) is reachable logged out. */
 function isInvitePath(pathname: string) {
   return /^\/invitar\/[^/]+$/.test(pathname);
+}
+
+function isAuthExchangePath(pathname: string) {
+  return authExchangeRoutes.some((route) => pathname === route);
 }
 
 export async function updateSession(request: NextRequest) {
@@ -47,7 +56,8 @@ export async function updateSession(request: NextRequest) {
   const isAuthRoute = authRoutes.some((route) => pathname === route);
   const isPublicShare = isPublicSharePath(pathname);
   const isInvite = isInvitePath(pathname);
-  const isPublicUnauthed = isPublicShare || isInvite;
+  const isAuthExchange = isAuthExchangePath(pathname);
+  const isPublicUnauthed = isPublicShare || isInvite || isAuthExchange;
 
   if (pathname === routes.root) {
     const url = request.nextUrl.clone();

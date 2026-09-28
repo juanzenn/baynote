@@ -34,6 +34,20 @@ export const signInSchema = z.object({
   password: z.string().min(1, copy.auth.errors.required),
 });
 
+export const forgotPasswordSchema = z.object({
+  email: emailField,
+});
+
+export const updatePasswordSchema = z
+  .object({
+    password: passwordField,
+    confirmPassword: z.string().min(1, copy.auth.errors.required),
+  })
+  .refine((value) => value.password === value.confirmPassword, {
+    message: copy.auth.errors.mismatch,
+    path: ["confirmPassword"],
+  });
+
 export const signUpSchema = signupWorkshopFields
   .extend({
     displayName: displayNameSchema,
@@ -86,6 +100,8 @@ export const updateDisplayNameSchema = z.object({
 
 export type SignInValues = z.infer<typeof signInSchema>;
 export type SignUpValues = z.infer<typeof signUpSchema>;
+export type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
+export type UpdatePasswordValues = z.infer<typeof updatePasswordSchema>;
 export type InviteSignUpValues = z.infer<typeof inviteSignUpSchema>;
 export type InviteSignInValues = z.infer<typeof inviteSignInSchema>;
 export type ChangePasswordValues = z.infer<typeof changePasswordSchema>;

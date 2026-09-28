@@ -2,6 +2,14 @@ export const routes = {
   root: "/",
   signIn: "/iniciar-sesion",
   signUp: "/crear-cuenta",
+  /** Request a password-reset email (logged out). */
+  forgotPassword: "/olvidar-contrasena",
+  /** Set a new password after opening the recovery email link. */
+  updatePassword: "/nueva-contrasena",
+  /** PKCE code exchange for email links (recovery / confirm). */
+  authCallback: "/auth/callback",
+  /** Token-hash exchange when Auth email templates use `token_hash`. */
+  authConfirm: "/auth/confirm",
   home: "/inicio",
   customers: "/clientes",
   customerNew: "/clientes/nuevo",
@@ -46,7 +54,31 @@ export const routes = {
 /** Query value used when navigating list → job detail (back-to-list affordance). */
 export const workFromListParam = "list" as const;
 
-export const authRoutes = [routes.signIn, routes.signUp] as const;
+export const authRoutes = [
+  routes.signIn,
+  routes.signUp,
+  routes.forgotPassword,
+] as const;
+
+/** Unauthenticated Auth handlers (email link exchange). */
+export const authExchangeRoutes = [
+  routes.authCallback,
+  routes.authConfirm,
+] as const;
+
+/**
+ * Allow only same-origin relative paths for `next` after Auth redirects.
+ * Rejects protocol-relative (`//evil`) and absolute URLs.
+ */
+export function safeAuthNextPath(
+  next: string | null | undefined,
+  fallback: string,
+): string {
+  if (!next || !next.startsWith("/") || next.startsWith("//")) {
+    return fallback;
+  }
+  return next;
+}
 
 export const appRoutes = [
   routes.home,
