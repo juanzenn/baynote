@@ -671,19 +671,17 @@ function GroupRows({
   onToggleGroup: (group: LiquidationLineGroup, checked: boolean) => void;
   onToggleUnit: (unitId: string, checked: boolean) => void;
 }) {
-  const jobMeta = (
-    <div className="grid gap-0.5">
-      {linkToJob && group.maintenanceRecordId ? (
-        <Link
-          href={routes.work(group.maintenanceRecordId)}
-          className="text-xs font-medium text-foreground underline underline-offset-2"
-        >
-          {copy.liquidations.openJob}
-        </Link>
-      ) : null}
-      <p className="text-xs text-muted-foreground">{group.jobTitle}</p>
-    </div>
-  );
+  const conceptTitle =
+    linkToJob && group.maintenanceRecordId ? (
+      <Link
+        href={routes.work(group.maintenanceRecordId)}
+        className="font-medium text-foreground underline underline-offset-2"
+      >
+        {group.label}
+      </Link>
+    ) : (
+      <p className="font-medium">{group.label}</p>
+    );
 
   if (isLaborOnly) {
     const unit = group.units[0]!;
@@ -704,8 +702,8 @@ function GroupRows({
           </TableCell>
         ) : null}
         <TableCell>
-          <p className="font-medium">{group.label}</p>
-          {jobMeta}
+          {conceptTitle}
+          <p className="text-xs text-muted-foreground">{group.jobTitle}</p>
         </TableCell>
         <TableCell className="hidden sm:table-cell">
           {kindLabel(unit.kind)}
@@ -731,8 +729,8 @@ function GroupRows({
           </TableCell>
         ) : null}
         <TableCell colSpan={2}>
-          <p className="font-medium">{group.label}</p>
-          {jobMeta}
+          {conceptTitle}
+          <p className="text-xs text-muted-foreground">{group.jobTitle}</p>
         </TableCell>
         <TableCell className="numeric text-right font-medium">
           {formatUsd(group.totalCents)}
