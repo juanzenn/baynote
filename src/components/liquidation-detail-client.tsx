@@ -672,6 +672,8 @@ function GroupRows({
   onToggleGroup: (group: LiquidationLineGroup, checked: boolean) => void;
   onToggleUnit: (unitId: string, checked: boolean) => void;
 }) {
+  const [open, setOpen] = useState(false);
+
   const jobTitle =
     linkToJob && group.maintenanceRecordId ? (
       <Link
@@ -730,42 +732,72 @@ function GroupRows({
           </TableCell>
         ) : null}
         <TableCell colSpan={2}>
-          <p className="font-medium">{group.label}</p>
-          {jobTitle}
+          <div className="flex items-start gap-1.5">
+            <button
+              type="button"
+              className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+              aria-expanded={open}
+              aria-label={
+                open
+                  ? copy.liquidations.collapseLine
+                  : copy.liquidations.expandLine
+              }
+              onClick={() => setOpen((value) => !value)}
+            >
+              <ChevronDown
+                className={cn(
+                  "size-4 transition-transform",
+                  open ? "rotate-0" : "-rotate-90",
+                )}
+                aria-hidden
+              />
+            </button>
+            <div className="min-w-0 grid gap-0.5">
+              <p className="font-medium">{group.label}</p>
+              {jobTitle}
+            </div>
+          </div>
         </TableCell>
         <TableCell className="numeric text-right font-medium">
           {formatUsd(group.totalCents)}
         </TableCell>
       </TableRow>
-      {group.units.map((unit) => (
-        <TableRow key={unit.id}>
-          {canSelect ? (
-            <TableCell>
-              <input
-                type="checkbox"
-                className="size-4 border border-border"
-                checked={selected.has(unit.id)}
-                disabled={unit.status === "liquidated"}
-                aria-label={`${group.label} ${kindLabel(unit.kind)}`}
-                onChange={(event) =>
-                  onToggleUnit(unit.id, event.target.checked)
-                }
-              />
-            </TableCell>
-          ) : null}
-          <TableCell>
-            <p className={cn("text-sm text-muted-foreground", canSelect && "pl-4")}>
-              {kindLabel(unit.kind)}
-            </p>
-          </TableCell>
-          <TableCell className="hidden sm:table-cell text-muted-foreground">
-            {kindLabel(unit.kind)}
-          </TableCell>
-          <TableCell className="numeric text-right">
-            {formatUsd(unit.amountCents)}
-          </TableCell>
-        </TableRow>
-      ))}
+      {open
+        ? group.units.map((unit) => (
+            <TableRow key={unit.id}>
+              {canSelect ? (
+                <TableCell>
+                  <input
+                    type="checkbox"
+                    className="size-4 border border-border"
+                    checked={selected.has(unit.id)}
+                    disabled={unit.status === "liquidated"}
+                    aria-label={`${group.label} ${kindLabel(unit.kind)}`}
+                    onChange={(event) =>
+                      onToggleUnit(unit.id, event.target.checked)
+                    }
+                  />
+                </TableCell>
+              ) : null}
+              <TableCell>
+                <p
+                  className={cn(
+                    "pl-8 text-sm text-muted-foreground",
+                    canSelect && "sm:pl-8",
+                  )}
+                >
+                  {kindLabel(unit.kind)}
+                </p>
+              </TableCell>
+              <TableCell className="hidden sm:table-cell text-muted-foreground">
+                {kindLabel(unit.kind)}
+              </TableCell>
+              <TableCell className="numeric text-right">
+                {formatUsd(unit.amountCents)}
+              </TableCell>
+            </TableRow>
+          ))
+        : null}
     </>
   );
 }
