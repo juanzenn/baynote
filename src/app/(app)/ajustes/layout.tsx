@@ -4,9 +4,12 @@ import { SettingsNav } from "@/components/settings-nav";
 import { copy } from "@/lib/copy";
 import { getSessionUser, getWorkshopProfile } from "@/lib/profile";
 
-export const metadata = { title: copy.settings.title };
-export const dynamic = "force-dynamic";
+// @next-codemod-ignore Cache Components adoption: this segment temporarily allows blocking.
+// Remove this opt-out after verifying the segment passes validation without it.
+// See: https://nextjs.org/docs/app/guides/migrating-to-cache-components
+export const instant = false;
 
+export const metadata = { title: copy.settings.title };
 export default async function SettingsLayout({
   children,
 }: {

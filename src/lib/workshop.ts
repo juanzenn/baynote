@@ -126,17 +126,12 @@ const getRequestWorkshopAuth = cache(async () => {
     return { kind: "no-user" as const, supabase };
   }
 
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
-
   const membership = await loadMembershipBundle(supabase, user.id);
 
   return {
     kind: "ok" as const,
     supabase,
     user,
-    accessToken: session?.access_token ?? null,
     membership,
   };
 });
@@ -207,18 +202,28 @@ export async function getSessionUser() {
   return auth.user;
 }
 
-export async function getWorkshopLoaderSession(): Promise<{
+export type WorkshopLoaderSession = {
   workshopId: string;
-  accessToken: string;
-} | null> {
+};
+
+export async function getWorkshopLoaderSession(): Promise<WorkshopLoaderSession | null> {
   const auth = await getRequestWorkshopAuth();
-  if (auth.kind !== "ok" || !auth.membership || !auth.accessToken) {
+  if (auth.kind !== "ok" || !auth.membership) {
     return null;
   }
   return {
     workshopId: auth.membership.workshopId,
-    accessToken: auth.accessToken,
   };
+}
+
+export async function withWorkshopSession<T>(
+  fn: (session: WorkshopLoaderSession) => Promise<T>,
+): Promise<T | null> {
+  const session = await getWorkshopLoaderSession();
+  if (!session) {
+    return null;
+  }
+  return fn(session);
 }
 
 export async function getWorkshopProfile(): Promise<WorkshopProfile | null> {

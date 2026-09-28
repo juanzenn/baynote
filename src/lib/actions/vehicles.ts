@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 
-import { updateWorkshopData } from "@/lib/cache-tags";
 import { copy } from "@/lib/copy";
 import { routes } from "@/lib/routes";
 import {
@@ -74,7 +73,6 @@ export async function createVehicle(customerId: string, input: unknown) {
     };
   }
 
-  updateWorkshopData(auth.workshopId, "vehicles", "upcoming");
   revalidatePath(routes.customers);
   revalidatePath(routes.customer(customerId));
   revalidatePath(routes.vehicles);
@@ -121,7 +119,6 @@ export async function updateVehicle(id: string, input: unknown) {
     };
   }
 
-  updateWorkshopData(auth.workshopId, "vehicles", "upcoming");
   revalidatePath(routes.vehicles);
   revalidatePath(routes.vehicle(id));
   revalidatePath(routes.vehicleEdit(id));
@@ -247,7 +244,6 @@ export async function archiveVehicle(id: string) {
     return { error: copy.vehicles.errors.archive };
   }
 
-  updateWorkshopData(auth.workshopId, "vehicles", "upcoming");
   revalidatePath(routes.vehicles);
   revalidatePath(routes.vehicle(id));
   revalidatePath(routes.customer(existing.customer_id));
@@ -285,7 +281,6 @@ export async function restoreVehicle(id: string) {
     return { error: copy.vehicles.errors.restore };
   }
 
-  updateWorkshopData(auth.workshopId, "vehicles", "upcoming");
   revalidatePath(routes.vehicles);
   revalidatePath(routes.vehicle(id));
   revalidatePath(routes.customer(existing.customer_id));
