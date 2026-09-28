@@ -3,6 +3,7 @@ import "server-only";
 import { partSublineCents } from "@/lib/calculations/part-sublines";
 import { laborLineCents } from "@/lib/calculations/labor";
 import type { LiquidatableKind } from "@/lib/economics-types";
+import { isDraftingAttachedUnit } from "@/lib/job-line-lock-status";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 type DesiredUnit = {
@@ -14,6 +15,12 @@ type DesiredUnit = {
   customerId: string;
 };
 
+type MutableUnit = {
+  id: string;
+  amount_cents: number;
+  label: string;
+};
+
 function unitKey(unit: {
   partId: string | null;
   laborEntryId: string | null;
@@ -23,6 +30,35 @@ function unitKey(unit: {
     return `part:${unit.partId}:${unit.kind}`;
   }
   return `labor:${unit.laborEntryId}`;
+}
+
+async function mirrorUnit(
+  supabase: SupabaseClient,
+  workshopId: string,
+  unit: MutableUnit,
+  desired: DesiredUnit,
+  status: "free" | "attached",
+) {
+  if (
+    unit.amount_cents === desired.amountCents &&
+    unit.label === desired.label
+  ) {
+    return;
+  }
+  const { error } = await supabase
+    .from("liquidatable_units")
+    .update({
+      amount_cents: desired.amountCents,
+      label: desired.label,
+      customer_id: desired.customerId,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", unit.id)
+    .eq("workshop_id", workshopId)
+    .eq("status", status);
+  if (error) {
+    throw new Error(error.message);
+  }
 }
 
 async function findDraftingLiquidationId(
@@ -44,10 +80,6 @@ async function findDraftingLiquidationId(
   return (data?.id as string | undefined) ?? null;
 }
 
-/**
- * Attach free units for a customer onto an in_progress liquidation.
- * Safe to call from owner actions (create) where liquidations are readable.
- */
 export async function attachFreeUnitsToLiquidation(
   supabase: SupabaseClient,
   args: {
@@ -109,7 +141,6 @@ async function syncRecordLiquidatableUnitsUnsafe(
   const syncable = status === "in_progress" || status === "completed";
 
   if (!syncable || !customerId) {
-    // Drop free units for this job. Attached on frozen liquidations stay.
     const { data: attachedRows } = await supabase
       .from("liquidatable_units")
       .select("id, liquidation_id, liquidations(status)")
@@ -117,17 +148,17 @@ async function syncRecordLiquidatableUnitsUnsafe(
       .eq("maintenance_record_id", recordId)
       .eq("status", "attached");
 
-    const dropAttachedIds: string[] = [];
-    for (const row of attachedRows ?? []) {
-      const liq = row.liquidations as
-        | { status: string }
-        | { status: string }[]
-        | null;
-      const liqStatus = Array.isArray(liq) ? liq[0]?.status : liq?.status;
-      if (liqStatus === "in_progress" || !liqStatus) {
-        dropAttachedIds.push(row.id as string);
-      }
-    }
+    const dropAttachedIds = (attachedRows ?? [])
+      .filter((row) =>
+        isDraftingAttachedUnit({
+          status: "attached",
+          liquidations: row.liquidations as
+            | { status: string }
+            | { status: string }[]
+            | null,
+        }),
+      )
+      .map((row) => row.id as string);
 
     const { error: deleteFreeError } = await supabase
       .from("liquidatable_units")
@@ -232,18 +263,7 @@ async function syncRecordLiquidatableUnitsUnsafe(
     throw new Error(existingError.message);
   }
 
-  type MutableUnit = {
-    id: string;
-    amount_cents: number;
-    label: string;
-  };
-
-  /** Free rows: update amounts and optionally auto-attach. */
   const freeByKey = new Map<string, MutableUnit>();
-  /**
-   * Attached on an in_progress liquidación: still mirror job line amounts.
-   * Frozen (waiting_on_payment / in_review) and liquidated stay held.
-   */
   const draftingAttachedByKey = new Map<string, MutableUnit>();
   const heldKeys = new Set<string>();
 
@@ -264,27 +284,17 @@ async function syncRecordLiquidatableUnitsUnsafe(
       continue;
     }
 
-    if (row.status === "liquidated") {
-      heldKeys.add(key);
-      continue;
-    }
-
-    if (row.status === "attached") {
-      const liq = row.liquidations as
-        | { status: string }
-        | { status: string }[]
-        | null;
-      const liqStatus = Array.isArray(liq) ? liq[0]?.status : liq?.status;
-      if (
-        liqStatus === "waiting_on_payment" ||
-        liqStatus === "in_review"
-      ) {
-        heldKeys.add(key);
-      } else if (liqStatus === "in_progress" || !liqStatus) {
-        draftingAttachedByKey.set(key, mutable);
-      } else {
-        heldKeys.add(key);
-      }
+    if (
+      row.status === "attached" &&
+      isDraftingAttachedUnit({
+        status: row.status as string,
+        liquidations: row.liquidations as
+          | { status: string }
+          | { status: string }[]
+          | null,
+      })
+    ) {
+      draftingAttachedByKey.set(key, mutable);
       continue;
     }
 
@@ -309,49 +319,19 @@ async function syncRecordLiquidatableUnitsUnsafe(
 
     const draftingAttached = draftingAttachedByKey.get(key);
     if (draftingAttached) {
-      if (
-        draftingAttached.amount_cents !== unit.amountCents ||
-        draftingAttached.label !== unit.label
-      ) {
-        const { error } = await supabase
-          .from("liquidatable_units")
-          .update({
-            amount_cents: unit.amountCents,
-            label: unit.label,
-            customer_id: unit.customerId,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", draftingAttached.id)
-          .eq("workshop_id", workshopId)
-          .eq("status", "attached");
-        if (error) {
-          throw new Error(error.message);
-        }
-      }
+      await mirrorUnit(
+        supabase,
+        workshopId,
+        draftingAttached,
+        unit,
+        "attached",
+      );
       continue;
     }
 
     const current = freeByKey.get(key);
     if (current) {
-      if (
-        current.amount_cents !== unit.amountCents ||
-        current.label !== unit.label
-      ) {
-        const { error } = await supabase
-          .from("liquidatable_units")
-          .update({
-            amount_cents: unit.amountCents,
-            label: unit.label,
-            customer_id: unit.customerId,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", current.id)
-          .eq("workshop_id", workshopId)
-          .eq("status", "free");
-        if (error) {
-          throw new Error(error.message);
-        }
-      }
+      await mirrorUnit(supabase, workshopId, current, unit, "free");
 
       if (draftingLiquidationId) {
         const { error } = await supabase
@@ -409,10 +389,6 @@ async function syncRecordLiquidatableUnitsUnsafe(
   }
 }
 
-/**
- * Sync free liquidatable units for a maintenance record.
- * Never throws — part/labor/status saves must not fail if economics RLS is broken.
- */
 export async function syncRecordLiquidatableUnits(
   supabase: SupabaseClient,
   args: {

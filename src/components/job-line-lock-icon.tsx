@@ -21,20 +21,10 @@ export function JobLineLockIcon({
   kind: "part" | "labor";
   className?: string;
 }) {
-  const label =
-    status === "paid"
-      ? kind === "part"
-        ? copy.parts.lineLock.paid
-        : copy.labor.lineLock.paid
-      : kind === "part"
-        ? copy.parts.lineLock.waitingOnPayment
-        : copy.labor.lineLock.waitingOnPayment;
-
-  const Icon = status === "paid" ? BanknoteCheck : BanknoteArrowUp;
-  const tone =
-    status === "paid"
-      ? "text-emerald-600 hover:text-emerald-700"
-      : "text-orange-600 hover:text-orange-700";
+  const locks = kind === "part" ? copy.parts.lineLock : copy.labor.lineLock;
+  const paid = status === "paid";
+  const label = paid ? locks.paid : locks.waitingOnPayment;
+  const Icon = paid ? BanknoteCheck : BanknoteArrowUp;
 
   return (
     <TooltipProvider delayDuration={0}>
@@ -44,7 +34,9 @@ export function JobLineLockIcon({
             type="button"
             className={cn(
               "inline-flex size-8 shrink-0 items-center justify-center rounded-lg hover:bg-muted",
-              tone,
+              paid
+                ? "text-emerald-600 hover:text-emerald-700"
+                : "text-orange-600 hover:text-orange-700",
               className,
             )}
             aria-label={label}

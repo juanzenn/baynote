@@ -5,7 +5,6 @@ import { getSupabasePublicEnv } from "@/lib/env";
 import {
   buildJobLineLocks,
   isDraftingAttachedUnit,
-  lockStatusFromUnit,
   type JobLineLocks,
   type UnitLockInput,
 } from "@/lib/job-line-lock-status";
@@ -18,21 +17,15 @@ export { buildJobLineLocks, lockStatusFromUnit } from "@/lib/job-line-lock-statu
 
 type UnitLockRow = UnitLockInput & { id?: string };
 
-function liqStatusOf(row: UnitLockInput): string | null {
-  const liq = row.liquidations;
-  if (Array.isArray(liq)) {
-    return liq[0]?.status ?? null;
-  }
-  return liq?.status ?? null;
-}
+type LineArgs = {
+  workshopId: string;
+  partId?: string;
+  laborEntryId?: string;
+};
 
 async function loadUnitsForLine(
   supabase: SupabaseClient,
-  args: {
-    workshopId: string;
-    partId?: string;
-    laborEntryId?: string;
-  },
+  args: LineArgs,
 ): Promise<UnitLockRow[]> {
   let query = supabase
     .from("liquidatable_units")
@@ -54,80 +47,47 @@ async function loadUnitsForLine(
   return (data ?? []) as UnitLockRow[];
 }
 
-/**
- * Block update/delete when any unit is paid or on a sent payment order.
- * Returns a Spanish error string, or null when mutable.
- */
-export async function assertJobLineMutable(
-  supabase: SupabaseClient,
-  args: {
-    workshopId: string;
-    partId?: string;
-    laborEntryId?: string;
-  },
-): Promise<string | null> {
-  const rows = await loadUnitsForLine(supabase, args);
-  let paid = false;
-  let waiting = false;
-
-  for (const row of rows) {
-    const status = lockStatusFromUnit({
-      status: row.status,
-      liquidationStatus: liqStatusOf(row),
-    });
-    if (status === "paid") {
-      paid = true;
-    } else if (status === "waiting_on_payment") {
-      waiting = true;
-    }
-  }
-
-  if (paid) {
+function lockedCopy(
+  args: LineArgs,
+  status: "paid" | "waiting_on_payment",
+): string {
+  if (status === "paid") {
     return args.partId
       ? copy.parts.errors.lockedPaid
       : copy.labor.errors.lockedPaid;
   }
-  if (waiting) {
-    return args.partId
-      ? copy.parts.errors.lockedWaiting
-      : copy.labor.errors.lockedWaiting;
-  }
-  return null;
+  return args.partId
+    ? copy.parts.errors.lockedWaiting
+    : copy.labor.errors.lockedWaiting;
 }
 
-/**
- * Delete free and drafting-attached units for a line so the part/labor row
- * can be removed without violating liquidatable_units_source_xor.
- * Call only after assertJobLineMutable succeeds.
- */
+export async function assertJobLineMutable(
+  supabase: SupabaseClient,
+  args: LineArgs,
+): Promise<string | null> {
+  const locks = buildJobLineLocks(await loadUnitsForLine(supabase, args));
+  const status = args.partId
+    ? locks.parts[args.partId]
+    : args.laborEntryId
+      ? locks.labor[args.laborEntryId]
+      : undefined;
+  if (!status) {
+    return null;
+  }
+  return lockedCopy(args, status);
+}
+
 export async function deleteMutableUnitsForLine(
   supabase: SupabaseClient,
-  args: {
-    workshopId: string;
-    partId?: string;
-    laborEntryId?: string;
-  },
+  args: LineArgs,
 ): Promise<void> {
-  const rows = await loadUnitsForLine(supabase, args);
-  const deletableIds: string[] = [];
-
-  for (const row of rows) {
-    if (!row.id) {
-      continue;
-    }
-    if (row.status === "free") {
-      deletableIds.push(row.id);
-      continue;
-    }
-    if (
-      isDraftingAttachedUnit({
-        status: row.status,
-        liquidationStatus: liqStatusOf(row),
-      })
-    ) {
-      deletableIds.push(row.id);
-    }
-  }
+  const deletableIds = (await loadUnitsForLine(supabase, args))
+    .filter(
+      (row): row is UnitLockRow & { id: string } =>
+        Boolean(row.id) &&
+        (row.status === "free" || isDraftingAttachedUnit(row)),
+    )
+    .map((row) => row.id);
 
   if (deletableIds.length === 0) {
     return;

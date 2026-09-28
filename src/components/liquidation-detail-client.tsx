@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -13,7 +12,9 @@ import {
   returnLiquidationToWaiting,
   sendLiquidationForPayment,
 } from "@/lib/actions/liquidations";
+import { CollapseChevron } from "@/components/collapse-chevron";
 import { LiquidationStatusBadge } from "@/components/liquidation-status-badge";
+import { PaymentMethodDestinations } from "@/components/payment-method-destinations";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -47,7 +48,6 @@ import {
 import type { LiquidationDetail } from "@/lib/liquidations";
 import { centsToDollarString } from "@/lib/money";
 import { routes } from "@/lib/routes";
-import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 10;
 
@@ -109,11 +109,7 @@ export function LiquidationDetailClient({
   const [reference, setReference] = useState("");
 
   const hasEnabledMethods = paymentMethods.length > 0;
-
-  /** Line selection only while arming the order; later statuses are read-only. */
   const canSelect = liquidation.status === "in_progress";
-
-  /** Client claim confirm — only after public submit (in_review). */
   const canConfirm = liquidation.status === "in_review";
 
   const selectedMethod = useMemo(
@@ -523,40 +519,7 @@ export function LiquidationDetailClient({
                 <p className="text-xs font-bold uppercase tracking-[0.08em] text-foreground">
                   {copy.liquidations.public.destinations}
                 </p>
-                {selectedMethod.banco ? (
-                  <p>
-                    {copy.paymentMethods.banco}: {selectedMethod.banco}
-                  </p>
-                ) : null}
-                {selectedMethod.telefono ? (
-                  <p>
-                    {copy.paymentMethods.telefono}: {selectedMethod.telefono}
-                  </p>
-                ) : null}
-                {selectedMethod.cedula ? (
-                  <p>
-                    {copy.paymentMethods.cedula}: {selectedMethod.cedula}
-                  </p>
-                ) : null}
-                {selectedMethod.numeroCuenta ? (
-                  <p>
-                    {copy.paymentMethods.numeroCuenta}:{" "}
-                    {selectedMethod.numeroCuenta}
-                  </p>
-                ) : null}
-                {selectedMethod.email ? (
-                  <p>
-                    {copy.paymentMethods.email}: {selectedMethod.email}
-                  </p>
-                ) : null}
-                {selectedMethod.binanceId ? (
-                  <p>
-                    {copy.paymentMethods.binanceId}: {selectedMethod.binanceId}
-                  </p>
-                ) : null}
-                {selectedMethod.kind === "efectivo" ? (
-                  <p>{copy.paymentMethods.efectivoHint}</p>
-                ) : null}
+                <PaymentMethodDestinations method={selectedMethod} />
               </div>
             ) : null}
 
@@ -651,23 +614,17 @@ function JobLinesTable({
     <div className="grid gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1.5">
-          <button
-            type="button"
-            className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-            aria-expanded={open}
-            aria-label={
-              open ? copy.liquidations.collapseJob : copy.liquidations.expandJob
-            }
-            onClick={() => setOpen((value) => !value)}
-          >
-            <ChevronDown
-              className={cn(
-                "size-4 transition-transform",
-                open ? "rotate-0" : "-rotate-90",
-              )}
-              aria-hidden
-            />
-          </button>
+            <button
+              type="button"
+              className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+              aria-expanded={open}
+              aria-label={
+                open ? copy.liquidations.collapseJob : copy.liquidations.expandJob
+              }
+              onClick={() => setOpen((value) => !value)}
+            >
+              <CollapseChevron open={open} />
+            </button>
           {jobHref ? (
             <Link
               href={jobHref}
@@ -800,13 +757,7 @@ function GroupRows({
               }
               onClick={() => setOpen((value) => !value)}
             >
-              <ChevronDown
-                className={cn(
-                  "size-4 transition-transform",
-                  open ? "rotate-0" : "-rotate-90",
-                )}
-                aria-hidden
-              />
+              <CollapseChevron open={open} />
             </button>
             <p className="font-medium">{group.label}</p>
           </div>

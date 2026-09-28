@@ -1,6 +1,5 @@
 import type { LiquidatableKind } from "@/lib/economics-types";
 
-/** Raw unit from get_shared_liquidation (may include workshop sub-lines). */
 export type PublicLiquidationUnitRaw = {
   id: string;
   kind: LiquidatableKind;
@@ -13,10 +12,6 @@ export type PublicLiquidationUnitRaw = {
 
 export type PublicLiquidationLineGroup = "part" | "labor";
 
-/**
- * Client-facing line on the public payment page.
- * Part base/markup/delivery are folded into one row per part (ADR 0002).
- */
 export type PublicLiquidationDisplayLine = {
   key: string;
   group: PublicLiquidationLineGroup;
@@ -40,16 +35,13 @@ function isPartKind(kind: LiquidatableKind): boolean {
   );
 }
 
-function sortByLabel(a: PublicLiquidationDisplayLine, b: PublicLiquidationDisplayLine) {
+function sortByLabel(
+  a: PublicLiquidationDisplayLine,
+  b: PublicLiquidationDisplayLine,
+) {
   return a.label.localeCompare(b.label, "es");
 }
 
-/**
- * Fold liquidatable units for customer display: one line per partId
- * (sum of base + markup + delivery), labor stays one line each.
- * Never exposes kind labels (recargo / entrega) to the client.
- * Parts and labor are returned as separate contiguous groups.
- */
 export function foldPublicLiquidationLines(
   units: PublicLiquidationUnitRaw[],
 ): PublicLiquidationDisplayLine[] {
@@ -91,7 +83,6 @@ export function foldPublicLiquidationLines(
   ];
 }
 
-/** Nest folded public lines under each job title. */
 export function groupPublicLiquidationLinesByJob(
   lines: PublicLiquidationDisplayLine[],
 ): PublicLiquidationJobGroup[] {
@@ -107,15 +98,12 @@ export function groupPublicLiquidationLinesByJob(
     }
   }
 
-  const jobs: PublicLiquidationJobGroup[] = [];
-  for (const [jobTitle, jobLines] of byJob) {
-    jobs.push({
+  return [...byJob.entries()]
+    .map(([jobTitle, jobLines]) => ({
       key: jobTitle,
       jobTitle,
       lines: jobLines,
       totalCents: jobLines.reduce((sum, line) => sum + line.amountCents, 0),
-    });
-  }
-
-  return jobs.sort((a, b) => a.jobTitle.localeCompare(b.jobTitle, "es"));
+    }))
+    .sort((a, b) => a.jobTitle.localeCompare(b.jobTitle, "es"));
 }

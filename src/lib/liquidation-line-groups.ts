@@ -43,9 +43,6 @@ function sortUnits(units: LiquidatableUnitRow[]): LiquidatableUnitRow[] {
   );
 }
 
-/**
- * Group attached/liquidated units by part or labor source for the detail table.
- */
 export function groupLiquidationUnits(
   units: LiquidatableUnitRow[],
 ): LiquidationLineGroup[] {
@@ -81,16 +78,12 @@ export function groupLiquidationUnits(
   return groups.sort((a, b) => a.label.localeCompare(b.label, "es"));
 }
 
-/**
- * Nest part/labor line groups under each maintenance job.
- */
 export function groupLiquidationUnitsByJob(
   units: LiquidatableUnitRow[],
 ): LiquidationJobGroup[] {
-  const lines = groupLiquidationUnits(units);
   const byJob = new Map<string, LiquidationLineGroup[]>();
 
-  for (const line of lines) {
+  for (const line of groupLiquidationUnits(units)) {
     const key = line.maintenanceRecordId || `title:${line.jobTitle}`;
     const list = byJob.get(key);
     if (list) {

@@ -1,10 +1,12 @@
 "use client";
 
-import { ChevronDown, Wallet } from "lucide-react";
+import { Wallet } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { CollapseChevron } from "@/components/collapse-chevron";
+import { PaymentMethodDestinations } from "@/components/payment-method-destinations";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -27,7 +29,6 @@ import { groupPublicLiquidationLinesByJob } from "@/lib/calculations/public-liqu
 import { copy } from "@/lib/copy";
 import type { PublicSharedLiquidation } from "@/lib/public-liquidation";
 import { centsToDollarString } from "@/lib/money";
-import { cn } from "@/lib/utils";
 
 function formatUsd(cents: number) {
   return `$${centsToDollarString(cents)}`;
@@ -45,10 +46,10 @@ function PublicJobSection({
   const [open, setOpen] = useState(true);
 
   return (
-    <section className="overflow-hidden rounded-xl border border-border bg-muted/40">
+    <section className="overflow-hidden rounded-xl border border-border">
       <button
         type="button"
-        className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left hover:bg-muted/60"
+        className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left hover:bg-muted/50"
         aria-expanded={open}
         aria-label={
           open ? copy.liquidations.collapseJob : copy.liquidations.expandJob
@@ -56,13 +57,7 @@ function PublicJobSection({
         onClick={() => setOpen((value) => !value)}
       >
         <span className="flex min-w-0 items-center gap-2">
-          <ChevronDown
-            className={cn(
-              "size-4 shrink-0 text-muted-foreground transition-transform",
-              open ? "rotate-0" : "-rotate-90",
-            )}
-            aria-hidden
-          />
+          <CollapseChevron open={open} />
           <span className="truncate text-sm font-medium">{jobTitle}</span>
         </span>
         <span className="numeric shrink-0 text-sm font-medium">
@@ -71,7 +66,7 @@ function PublicJobSection({
       </button>
 
       {open ? (
-        <ul className="grid gap-0 border-t border-border bg-card px-1 py-1">
+        <ul className="grid gap-0 border-t border-border px-1 py-1">
           {lines.map((line) => (
             <li
               key={line.key}
@@ -89,6 +84,19 @@ function PublicJobSection({
       ) : null}
     </section>
   );
+}
+
+function statusBanner(status: PublicSharedLiquidation["status"]) {
+  if (status === "in_review") {
+    return copy.liquidations.public.paidThanks;
+  }
+  if (status === "completed") {
+    return copy.liquidations.public.completed;
+  }
+  if (status !== "waiting_on_payment") {
+    return copy.liquidations.public.notAccepting;
+  }
+  return null;
 }
 
 export function PublicLiquidationClient({
@@ -119,6 +127,7 @@ export function PublicLiquidationClient({
   );
 
   const accepting = liquidation.status === "waiting_on_payment";
+  const banner = statusBanner(liquidation.status);
   const workshopName =
     liquidation.workshopName?.trim() ||
     copy.liquidations.public.workshopFallback;
@@ -151,23 +160,9 @@ export function PublicLiquidationClient({
           ))}
         </div>
 
-        {liquidation.status === "in_review" ? (
+        {banner ? (
           <p className="rounded-xl border border-border bg-muted/50 px-4 py-3 text-sm">
-            {copy.liquidations.public.paidThanks}
-          </p>
-        ) : null}
-
-        {liquidation.status === "completed" ? (
-          <p className="rounded-xl border border-border bg-muted/50 px-4 py-3 text-sm">
-            {copy.liquidations.public.completed}
-          </p>
-        ) : null}
-
-        {!accepting &&
-        liquidation.status !== "in_review" &&
-        liquidation.status !== "completed" ? (
-          <p className="rounded-xl border border-border bg-muted/50 px-4 py-3 text-sm">
-            {copy.liquidations.public.notAccepting}
+            {banner}
           </p>
         ) : null}
 
@@ -227,41 +222,7 @@ export function PublicLiquidationClient({
                     <Wallet className="size-3.5 shrink-0" aria-hidden />
                     {copy.liquidations.public.destinations}
                   </p>
-                  {selectedMethod.banco ? (
-                    <p>
-                      {copy.paymentMethods.banco}: {selectedMethod.banco}
-                    </p>
-                  ) : null}
-                  {selectedMethod.telefono ? (
-                    <p>
-                      {copy.paymentMethods.telefono}: {selectedMethod.telefono}
-                    </p>
-                  ) : null}
-                  {selectedMethod.cedula ? (
-                    <p>
-                      {copy.paymentMethods.cedula}: {selectedMethod.cedula}
-                    </p>
-                  ) : null}
-                  {selectedMethod.numeroCuenta ? (
-                    <p>
-                      {copy.paymentMethods.numeroCuenta}:{" "}
-                      {selectedMethod.numeroCuenta}
-                    </p>
-                  ) : null}
-                  {selectedMethod.email ? (
-                    <p>
-                      {copy.paymentMethods.email}: {selectedMethod.email}
-                    </p>
-                  ) : null}
-                  {selectedMethod.binanceId ? (
-                    <p>
-                      {copy.paymentMethods.binanceId}:{" "}
-                      {selectedMethod.binanceId}
-                    </p>
-                  ) : null}
-                  {selectedMethod.kind === "efectivo" ? (
-                    <p>{copy.paymentMethods.efectivoHint}</p>
-                  ) : null}
+                  <PaymentMethodDestinations method={selectedMethod} />
                 </div>
               ) : null}
             </div>
