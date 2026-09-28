@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { copy } from "@/lib/copy";
-import { changePasswordSchema, signInSchema, signUpSchema } from "@/lib/validations/auth";
+import { routes, safeAuthNextPath } from "@/lib/routes";
+import {
+  changePasswordSchema,
+  forgotPasswordSchema,
+  signInSchema,
+  signUpSchema,
+  updatePasswordSchema,
+} from "@/lib/validations/auth";
 
 const validWorkshop = {
   displayName: "Ana",
@@ -36,6 +43,55 @@ describe("sign-in schema", () => {
       password: "",
     });
     expect(result.success).toBe(false);
+  });
+});
+
+describe("forgot-password schema", () => {
+  it("accepts a valid email", () => {
+    const result = forgotPasswordSchema.safeParse({
+      email: "taller@example.com",
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("rejects an empty email", () => {
+    const result = forgotPasswordSchema.safeParse({ email: "" });
+    expect(result.success).toBe(false);
+  });
+});
+
+describe("update-password schema", () => {
+  it("requires matching passwords of at least 8 characters", () => {
+    const result = updatePasswordSchema.safeParse({
+      password: "secreto1",
+      confirmPassword: "secreto1",
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("rejects mismatched passwords", () => {
+    const result = updatePasswordSchema.safeParse({
+      password: "secreto1",
+      confirmPassword: "secreto2",
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0]?.message).toBe(copy.auth.errors.mismatch);
+    }
+  });
+});
+
+describe("safeAuthNextPath", () => {
+  it("keeps same-origin relative paths", () => {
+    expect(safeAuthNextPath(routes.updatePassword, routes.home)).toBe(
+      routes.updatePassword,
+    );
+  });
+
+  it("rejects absolute and protocol-relative URLs", () => {
+    expect(safeAuthNextPath("https://evil.example", routes.home)).toBe(routes.home);
+    expect(safeAuthNextPath("//evil.example", routes.home)).toBe(routes.home);
+    expect(safeAuthNextPath(null, routes.home)).toBe(routes.home);
   });
 });
 

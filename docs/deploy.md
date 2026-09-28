@@ -36,6 +36,8 @@ In Supabase → **Authentication → URL configuration**:
 
 Password auth uses cookie sessions via `@supabase/ssr`; keep these origins aligned so sign-in and email links (if confirm is on) land on the right host.
 
+Password recovery uses `resetPasswordForEmail` with `redirectTo` → `/auth/callback?next=/nueva-contrasena`. Allowlist that callback (and `/auth/confirm` if you customize the recovery email template to use `token_hash`).
+
 ## 4. Storage (private bucket + signed URLs)
 
 Bucket `workshop-media` is **private**. The app displays covers and job photos with **signed URLs**, not public object URLs.

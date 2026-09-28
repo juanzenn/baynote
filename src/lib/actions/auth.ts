@@ -9,12 +9,15 @@ import { mapAuthError } from "@/lib/auth-errors";
 import { copy } from "@/lib/copy";
 import { getSupabasePublicEnv } from "@/lib/env";
 import { routes } from "@/lib/routes";
+import { siteOrigin } from "@/lib/site-url";
 import { createClient } from "@/lib/supabase/server";
 import {
   changePasswordSchema,
+  forgotPasswordSchema,
   signInSchema,
   signUpSchema,
   updateDisplayNameSchema,
+  updatePasswordSchema,
 } from "@/lib/validations/auth";
 import { settingsToColumns } from "@/lib/validations/settings";
 import { requireUser } from "@/lib/workshop";
@@ -179,6 +182,63 @@ export async function signOut() {
   await supabase.auth.signOut();
   revalidatePath("/", "layout");
   redirect(routes.signIn);
+}
+
+export async function requestPasswordReset(input: unknown) {
+  if (!getSupabasePublicEnv()) {
+    return { error: copy.auth.errors.missingConfig };
+  }
+
+  const parsed = forgotPasswordSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? copy.auth.errors.generic };
+  }
+
+  const redirectTo = new URL(routes.authCallback, siteOrigin());
+  redirectTo.searchParams.set("next", routes.updatePassword);
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
+    redirectTo: redirectTo.toString(),
+  });
+
+  if (error) {
+    return { error: mapAuthError(error.message) };
+  }
+
+  // Do not reveal whether the email is registered (Supabase enumeration protection).
+  return { info: copy.auth.forgotPasswordSent };
+}
+
+export async function updatePasswordFromRecovery(input: unknown) {
+  if (!getSupabasePublicEnv()) {
+    return { error: copy.auth.errors.missingConfig };
+  }
+
+  const parsed = updatePasswordSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? copy.auth.errors.generic };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: copy.auth.errors.recoveryLink };
+  }
+
+  const { error } = await supabase.auth.updateUser({
+    password: parsed.data.password,
+  });
+
+  if (error) {
+    return { error: mapAuthError(error.message) };
+  }
+
+  revalidatePath("/", "layout");
+  redirect(routes.home);
 }
 
 export async function changePassword(input: unknown) {

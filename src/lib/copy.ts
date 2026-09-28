@@ -30,6 +30,18 @@ export const copy = {
     displayNameHint: "Así te verán en el equipo del taller.",
     noAccount: "¿No tienes cuenta?",
     hasAccount: "¿Ya tienes cuenta?",
+    forgotPassword: "¿Olvidaste tu contraseña?",
+    forgotPasswordTitle: "Recuperar contraseña",
+    forgotPasswordDescription:
+      "Escribe tu correo y te enviamos un enlace para elegir una nueva contraseña.",
+    forgotPasswordSubmit: "Enviar enlace",
+    forgotPasswordSent:
+      "Si ese correo tiene una cuenta, te enviamos un enlace para restablecer la contraseña.",
+    updatePasswordTitle: "Nueva contraseña",
+    updatePasswordDescription: "Elige una contraseña nueva para tu cuenta.",
+    updatePasswordSubmit: "Guardar contraseña",
+    updatePasswordSuccess: "Contraseña actualizada.",
+    backToSignIn: "Volver a iniciar sesión",
     submitSignIn: "Entrar",
     submitSignUp: "Crear mi cuenta",
     workshopSection: "Tu taller",
@@ -52,6 +64,8 @@ export const copy = {
       profileSave:
         "La cuenta se creó, pero no se pudo guardar el taller. Completa los datos en Ajustes.",
       noWorkshop: "No encontramos tu taller. Cierra sesión e inténtalo de nuevo.",
+      recoveryLink:
+        "El enlace no es válido o ya expiró. Solicita uno nuevo.",
       generic: "No se pudo completar. Inténtalo de nuevo.",
     },
   },
