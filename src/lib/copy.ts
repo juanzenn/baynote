@@ -176,6 +176,8 @@ export const copy = {
       labor: "Mano de obra",
     },
     lines: "Líneas",
+    expandLine: "Mostrar desglose",
+    collapseLine: "Ocultar desglose",
     total: "Total",
     selectedTotal: "Total seleccionado",
     selectedCount: (count: number) =>
