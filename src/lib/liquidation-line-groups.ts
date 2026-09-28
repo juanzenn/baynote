@@ -7,6 +7,7 @@ export type LiquidationLineGroup = {
   key: string;
   label: string;
   jobTitle: string;
+  maintenanceRecordId: string;
   units: LiquidatableUnitRow[];
   totalCents: number;
 };
@@ -63,6 +64,7 @@ export function groupLiquidationUnits(
       key,
       label: first.label,
       jobTitle: first.jobTitle,
+      maintenanceRecordId: first.maintenanceRecordId,
       units: sorted,
       totalCents: sorted.reduce((sum, unit) => sum + unit.amountCents, 0),
     });

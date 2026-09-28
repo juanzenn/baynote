@@ -305,6 +305,7 @@ export function LiquidationDetailClient({
                     group={group}
                     state={state}
                     canSelect={canSelect}
+                    linkToJob={liquidation.status === "waiting_on_payment"}
                     isLaborOnly={isLaborOnly}
                     selected={selected}
                     onToggleGroup={toggleGroup}
@@ -387,9 +388,14 @@ export function LiquidationDetailClient({
 
         {liquidation.status === "waiting_on_payment" ? (
           <>
+            {!hasEnabledMethods ? (
+              <p className="basis-full text-sm text-muted-foreground">
+                {copy.liquidations.noMethods}
+              </p>
+            ) : null}
             <Button
               type="button"
-              disabled={pending || !hasEnabledMethods}
+              disabled={pending}
               onClick={() => {
                 if (!hasEnabledMethods) {
                   toast.error(copy.liquidations.noMethods);
@@ -650,6 +656,7 @@ function GroupRows({
   group,
   state,
   canSelect,
+  linkToJob,
   isLaborOnly,
   selected,
   onToggleGroup,
@@ -658,11 +665,26 @@ function GroupRows({
   group: LiquidationLineGroup;
   state: "all" | "some" | "none";
   canSelect: boolean;
+  linkToJob: boolean;
   isLaborOnly: boolean;
   selected: Set<string>;
   onToggleGroup: (group: LiquidationLineGroup, checked: boolean) => void;
   onToggleUnit: (unitId: string, checked: boolean) => void;
 }) {
+  const jobMeta = (
+    <div className="grid gap-0.5">
+      {linkToJob && group.maintenanceRecordId ? (
+        <Link
+          href={routes.work(group.maintenanceRecordId)}
+          className="text-xs font-medium text-foreground underline underline-offset-2"
+        >
+          {copy.liquidations.openJob}
+        </Link>
+      ) : null}
+      <p className="text-xs text-muted-foreground">{group.jobTitle}</p>
+    </div>
+  );
+
   if (isLaborOnly) {
     const unit = group.units[0]!;
     return (
@@ -683,7 +705,7 @@ function GroupRows({
         ) : null}
         <TableCell>
           <p className="font-medium">{group.label}</p>
-          <p className="text-xs text-muted-foreground">{group.jobTitle}</p>
+          {jobMeta}
         </TableCell>
         <TableCell className="hidden sm:table-cell">
           {kindLabel(unit.kind)}
@@ -710,7 +732,7 @@ function GroupRows({
         ) : null}
         <TableCell colSpan={2}>
           <p className="font-medium">{group.label}</p>
-          <p className="text-xs text-muted-foreground">{group.jobTitle}</p>
+          {jobMeta}
         </TableCell>
         <TableCell className="numeric text-right font-medium">
           {formatUsd(group.totalCents)}

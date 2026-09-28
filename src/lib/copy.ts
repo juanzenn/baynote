@@ -184,6 +184,7 @@ export const copy = {
     columnKind: "Tipo",
     columnAmount: "Monto",
     job: "Trabajo",
+    openJob: "Ver trabajo",
     send: "Enviar orden de pago",
     sendHint:
       "Marcá las líneas que van en la orden. El resto vuelve a quedar libre para otra liquidación.",
