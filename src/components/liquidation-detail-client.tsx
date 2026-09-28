@@ -671,16 +671,16 @@ function GroupRows({
   onToggleGroup: (group: LiquidationLineGroup, checked: boolean) => void;
   onToggleUnit: (unitId: string, checked: boolean) => void;
 }) {
-  const conceptTitle =
+  const jobTitle =
     linkToJob && group.maintenanceRecordId ? (
       <Link
         href={routes.work(group.maintenanceRecordId)}
-        className="font-medium text-foreground underline underline-offset-2"
+        className="text-xs text-muted-foreground underline underline-offset-2"
       >
-        {group.label}
+        {group.jobTitle}
       </Link>
     ) : (
-      <p className="font-medium">{group.label}</p>
+      <p className="text-xs text-muted-foreground">{group.jobTitle}</p>
     );
 
   if (isLaborOnly) {
@@ -702,8 +702,8 @@ function GroupRows({
           </TableCell>
         ) : null}
         <TableCell>
-          {conceptTitle}
-          <p className="text-xs text-muted-foreground">{group.jobTitle}</p>
+          <p className="font-medium">{group.label}</p>
+          {jobTitle}
         </TableCell>
         <TableCell className="hidden sm:table-cell">
           {kindLabel(unit.kind)}
@@ -729,8 +729,8 @@ function GroupRows({
           </TableCell>
         ) : null}
         <TableCell colSpan={2}>
-          {conceptTitle}
-          <p className="text-xs text-muted-foreground">{group.jobTitle}</p>
+          <p className="font-medium">{group.label}</p>
+          {jobTitle}
         </TableCell>
         <TableCell className="numeric text-right font-medium">
           {formatUsd(group.totalCents)}
