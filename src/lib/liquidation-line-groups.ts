@@ -12,6 +12,14 @@ export type LiquidationLineGroup = {
   totalCents: number;
 };
 
+export type LiquidationJobGroup = {
+  key: string;
+  maintenanceRecordId: string;
+  jobTitle: string;
+  lines: LiquidationLineGroup[];
+  totalCents: number;
+};
+
 const KIND_ORDER: Record<LiquidatableKind, number> = {
   part_base: 0,
   part_markup: 1,
@@ -71,6 +79,43 @@ export function groupLiquidationUnits(
   }
 
   return groups.sort((a, b) => a.label.localeCompare(b.label, "es"));
+}
+
+/**
+ * Nest part/labor line groups under each maintenance job.
+ */
+export function groupLiquidationUnitsByJob(
+  units: LiquidatableUnitRow[],
+): LiquidationJobGroup[] {
+  const lines = groupLiquidationUnits(units);
+  const byJob = new Map<string, LiquidationLineGroup[]>();
+
+  for (const line of lines) {
+    const key = line.maintenanceRecordId || `title:${line.jobTitle}`;
+    const list = byJob.get(key);
+    if (list) {
+      list.push(line);
+    } else {
+      byJob.set(key, [line]);
+    }
+  }
+
+  const jobs: LiquidationJobGroup[] = [];
+  for (const [key, jobLines] of byJob) {
+    const first = jobLines[0];
+    if (!first) {
+      continue;
+    }
+    jobs.push({
+      key,
+      maintenanceRecordId: first.maintenanceRecordId,
+      jobTitle: first.jobTitle,
+      lines: jobLines,
+      totalCents: jobLines.reduce((sum, line) => sum + line.totalCents, 0),
+    });
+  }
+
+  return jobs.sort((a, b) => a.jobTitle.localeCompare(b.jobTitle, "es"));
 }
 
 export function groupSelectionState(

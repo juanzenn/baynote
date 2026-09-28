@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   groupLiquidationUnits,
+  groupLiquidationUnitsByJob,
   groupSelectionState,
 } from "@/lib/liquidation-line-groups";
 import type { LiquidatableUnitRow } from "@/lib/economics-types";
@@ -65,6 +66,46 @@ describe("groupLiquidationUnits", () => {
     ]);
     expect(groups[0]?.totalCents).toBe(1220);
     expect(groups[1]?.label).toBe("Mano de obra");
+  });
+});
+
+describe("groupLiquidationUnitsByJob", () => {
+  it("nests line groups under each maintenance job", () => {
+    const jobs = groupLiquidationUnitsByJob([
+      unit({
+        id: "1",
+        partId: "p1",
+        kind: "part_base",
+        label: "Filtro",
+        amountCents: 1000,
+        maintenanceRecordId: "job-a",
+        jobTitle: "Frenos",
+      }),
+      unit({
+        id: "2",
+        laborEntryId: "lab1",
+        kind: "labor",
+        label: "Mano de obra",
+        amountCents: 500,
+        maintenanceRecordId: "job-a",
+        jobTitle: "Frenos",
+      }),
+      unit({
+        id: "3",
+        partId: "p2",
+        kind: "part_base",
+        label: "Aceite",
+        amountCents: 200,
+        maintenanceRecordId: "job-b",
+        jobTitle: "Aceite",
+      }),
+    ]);
+
+    expect(jobs).toHaveLength(2);
+    expect(jobs.map((job) => job.jobTitle)).toEqual(["Aceite", "Frenos"]);
+    expect(jobs[1]?.lines).toHaveLength(2);
+    expect(jobs[1]?.totalCents).toBe(1500);
+    expect(jobs[0]?.totalCents).toBe(200);
   });
 });
 

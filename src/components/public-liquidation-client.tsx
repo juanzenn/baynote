@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -8,12 +9,68 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { submitLiquidationPaymentPublic } from "@/lib/actions/public-liquidation";
+import { groupPublicLiquidationLinesByJob } from "@/lib/calculations/public-liquidation-lines";
 import { copy } from "@/lib/copy";
 import type { PublicSharedLiquidation } from "@/lib/public-liquidation";
 import { centsToDollarString } from "@/lib/money";
+import { cn } from "@/lib/utils";
 
 function formatUsd(cents: number) {
   return `$${centsToDollarString(cents)}`;
+}
+
+function PublicJobSection({
+  jobTitle,
+  totalCents,
+  lines,
+}: {
+  jobTitle: string;
+  totalCents: number;
+  lines: PublicSharedLiquidation["lines"];
+}) {
+  const [open, setOpen] = useState(true);
+
+  return (
+    <section className="grid gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <button
+            type="button"
+            className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+            aria-expanded={open}
+            aria-label={
+              open ? copy.liquidations.collapseJob : copy.liquidations.expandJob
+            }
+            onClick={() => setOpen((value) => !value)}
+          >
+            <ChevronDown
+              className={cn(
+                "size-4 transition-transform",
+                open ? "rotate-0" : "-rotate-90",
+              )}
+              aria-hidden
+            />
+          </button>
+          <p className="truncate text-sm font-medium">{jobTitle}</p>
+        </div>
+        <p className="numeric text-sm font-medium">{formatUsd(totalCents)}</p>
+      </div>
+
+      {open ? (
+        <ul className="grid gap-2 border border-border p-2">
+          {lines.map((line) => (
+            <li
+              key={line.key}
+              className="flex items-center justify-between gap-3 px-2 py-1.5"
+            >
+              <p className="truncate text-sm">{line.label}</p>
+              <p className="numeric text-sm">{formatUsd(line.amountCents)}</p>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  );
 }
 
 export function PublicLiquidationClient({
@@ -31,6 +88,11 @@ export function PublicLiquidationClient({
   const selectedMethod = useMemo(
     () => liquidation.paymentMethods.find((method) => method.id === methodId),
     [liquidation.paymentMethods, methodId],
+  );
+
+  const jobs = useMemo(
+    () => groupPublicLiquidationLinesByJob(liquidation.lines),
+    [liquidation.lines],
   );
 
   const total = liquidation.lines.reduce(
@@ -58,41 +120,15 @@ export function PublicLiquidationClient({
         </p>
       </div>
 
-      <div className="grid gap-5">
-        {(["part", "labor"] as const).map((group) => {
-          const lines = liquidation.lines.filter((line) => line.group === group);
-          if (lines.length === 0) return null;
-          return (
-            <section key={group} className="grid gap-2">
-              <p className="section-label">
-                {group === "part"
-                  ? copy.liquidations.public.partsSection
-                  : copy.liquidations.public.laborSection}
-              </p>
-              <ul className="grid gap-2">
-                {lines.map((line) => (
-                  <li
-                    key={line.key}
-                    className="flex items-center justify-between gap-3 border border-border px-3 py-2"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">{line.label}</p>
-                      {line.jobTitle.trim() !== "" &&
-                      line.jobTitle !== line.label ? (
-                        <p className="text-xs text-muted-foreground">
-                          {line.jobTitle}
-                        </p>
-                      ) : null}
-                    </div>
-                    <p className="numeric text-sm">
-                      {formatUsd(line.amountCents)}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          );
-        })}
+      <div className="grid gap-4">
+        {jobs.map((job) => (
+          <PublicJobSection
+            key={job.key}
+            jobTitle={job.jobTitle}
+            totalCents={job.totalCents}
+            lines={job.lines}
+          />
+        ))}
       </div>
 
       {liquidation.status === "in_review" ? (

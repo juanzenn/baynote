@@ -25,6 +25,13 @@ export type PublicLiquidationDisplayLine = {
   amountCents: number;
 };
 
+export type PublicLiquidationJobGroup = {
+  key: string;
+  jobTitle: string;
+  lines: PublicLiquidationDisplayLine[];
+  totalCents: number;
+};
+
 function isPartKind(kind: LiquidatableKind): boolean {
   return (
     kind === "part_base" ||
@@ -82,4 +89,33 @@ export function foldPublicLiquidationLines(
     ...[...partLines.values()].sort(sortByLabel),
     ...laborLines.sort(sortByLabel),
   ];
+}
+
+/** Nest folded public lines under each job title. */
+export function groupPublicLiquidationLinesByJob(
+  lines: PublicLiquidationDisplayLine[],
+): PublicLiquidationJobGroup[] {
+  const byJob = new Map<string, PublicLiquidationDisplayLine[]>();
+
+  for (const line of lines) {
+    const key = line.jobTitle.trim() || "—";
+    const list = byJob.get(key);
+    if (list) {
+      list.push(line);
+    } else {
+      byJob.set(key, [line]);
+    }
+  }
+
+  const jobs: PublicLiquidationJobGroup[] = [];
+  for (const [jobTitle, jobLines] of byJob) {
+    jobs.push({
+      key: jobTitle,
+      jobTitle,
+      lines: jobLines,
+      totalCents: jobLines.reduce((sum, line) => sum + line.amountCents, 0),
+    });
+  }
+
+  return jobs.sort((a, b) => a.jobTitle.localeCompare(b.jobTitle, "es"));
 }
