@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 
 import {
+  DashboardStatStripFallback,
   DashboardRecentFallback,
   DashboardRecentSection,
   DashboardShell,
@@ -13,7 +14,9 @@ export const metadata = { title: copy.dashboard.title };
 export default function InicioPage() {
   return (
     <DashboardShell>
-      <DashboardStatStrip />
+      <Suspense fallback={<DashboardStatStripFallback />}>
+        <DashboardStatStrip />
+      </Suspense>
       <Suspense fallback={<DashboardRecentFallback />}>
         <DashboardRecentSection />
       </Suspense>

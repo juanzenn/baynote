@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 
-import { updateWorkshopData } from "@/lib/cache-tags";
 import { copy } from "@/lib/copy";
 import { routes } from "@/lib/routes";
 import { createClient } from "@/lib/supabase/server";
@@ -66,7 +65,6 @@ async function loadOwnedLaborEntry(
 }
 
 function revalidateAssignmentPaths(
-  workshopId: string,
   recordId: string,
   vehicleId: string,
   customerId?: string,
@@ -77,7 +75,6 @@ function revalidateAssignmentPaths(
   if (customerId) {
     revalidatePath(routes.customer(customerId));
   }
-  updateWorkshopData(workshopId, "recent-jobs");
 }
 
 export type AssignmentMemberOption = {
@@ -213,7 +210,6 @@ export async function createLaborAssignment(
   }
 
   revalidateAssignmentPaths(
-    auth.workshopId,
     record.id,
     record.vehicle_id,
     record.customer_id,
@@ -301,7 +297,6 @@ export async function updateLaborAssignment(
   }
 
   revalidateAssignmentPaths(
-    auth.workshopId,
     record.id,
     record.vehicle_id,
     record.customer_id,
@@ -346,7 +341,6 @@ export async function deleteLaborAssignment(assignmentId: string) {
   }
 
   revalidateAssignmentPaths(
-    auth.workshopId,
     record.id,
     record.vehicle_id,
     record.customer_id,

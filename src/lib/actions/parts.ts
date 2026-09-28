@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 
-import { updateWorkshopData } from "@/lib/cache-tags";
 import { copy } from "@/lib/copy";
 import { routes } from "@/lib/routes";
 import { createClient } from "@/lib/supabase/server";
@@ -41,7 +40,6 @@ async function loadOwnedRecord(
 }
 
 function revalidatePartPaths(
-  workshopId: string,
   recordId: string,
   vehicleId: string,
   customerId?: string,
@@ -52,7 +50,6 @@ function revalidatePartPaths(
   if (customerId) {
     revalidatePath(routes.customer(customerId));
   }
-  updateWorkshopData(workshopId, "recent-jobs");
 }
 
 export async function createPart(recordId: string, input: unknown) {
@@ -115,12 +112,7 @@ export async function createPart(recordId: string, input: unknown) {
     recordId,
   });
 
-  revalidatePartPaths(
-    auth.workshopId,
-    recordId,
-    record.vehicle_id,
-    record.customer_id,
-  );
+  revalidatePartPaths(recordId, record.vehicle_id, record.customer_id);
   return { id: data.id as string, success: copy.parts.saved };
 }
 
@@ -180,12 +172,7 @@ export async function updatePart(partId: string, input: unknown) {
     recordId: record.id,
   });
 
-  revalidatePartPaths(
-    auth.workshopId,
-    record.id,
-    record.vehicle_id,
-    record.customer_id,
-  );
+  revalidatePartPaths(record.id, record.vehicle_id, record.customer_id);
   return { id: partId, success: copy.parts.saved };
 }
 
@@ -234,11 +221,6 @@ export async function deletePart(partId: string) {
     recordId: record.id,
   });
 
-  revalidatePartPaths(
-    auth.workshopId,
-    record.id,
-    record.vehicle_id,
-    record.customer_id,
-  );
+  revalidatePartPaths(record.id, record.vehicle_id, record.customer_id);
   return { success: copy.parts.removed };
 }

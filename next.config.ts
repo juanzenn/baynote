@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   agentRules: false,
   allowedDevOrigins: ["192.168.68.55", "127.0.0.1", "localhost"],
+  cacheComponents: true,
   experimental: {
     // Default Server Action body limit is 1MB. The client pipeline caps photos
     // at 2MB; iPhone HEIC→JPEG often lands in the 1–2MB range. Next then throws

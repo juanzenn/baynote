@@ -6,9 +6,12 @@ import { getSignedMediaUrl } from "@/lib/media";
 import { routes } from "@/lib/routes";
 import { getVehicle } from "@/lib/vehicles";
 
-export const metadata = { title: copy.vehicles.edit };
-export const dynamic = "force-dynamic";
+// @next-codemod-ignore Cache Components adoption: this segment temporarily allows blocking.
+// Remove this opt-out after verifying the segment passes validation without it.
+// See: https://nextjs.org/docs/app/guides/migrating-to-cache-components
+export const instant = false;
 
+export const metadata = { title: copy.vehicles.edit };
 export default async function EditarVehiculoPage({
   params,
 }: {
