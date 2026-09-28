@@ -176,6 +176,10 @@ export const copy = {
       labor: "Mano de obra",
     },
     lines: "Líneas",
+    expandLine: "Mostrar desglose",
+    collapseLine: "Ocultar desglose",
+    expandJob: "Mostrar líneas del trabajo",
+    collapseJob: "Ocultar líneas del trabajo",
     total: "Total",
     selectedTotal: "Total seleccionado",
     selectedCount: (count: number) =>
@@ -658,6 +662,13 @@ export const copy = {
       save: "No se pudo guardar la mano de obra.",
       notFound: "No encontramos esa entrada de mano de obra.",
       remove: "No se pudo quitar la mano de obra.",
+      lockedPaid: "Esta mano de obra ya fue liquidada y no se puede modificar.",
+      lockedWaiting:
+        "Esta mano de obra está en una orden de pago y no se puede modificar.",
+    },
+    lineLock: {
+      paid: "Pagado",
+      waitingOnPayment: "En espera de pago",
     },
   },
 
@@ -694,6 +705,13 @@ export const copy = {
       save: "No se pudo guardar el repuesto.",
       notFound: "No encontramos ese repuesto.",
       remove: "No se pudo quitar el repuesto.",
+      lockedPaid: "Este repuesto ya fue liquidado y no se puede modificar.",
+      lockedWaiting:
+        "Este repuesto está en una orden de pago y no se puede modificar.",
+    },
+    lineLock: {
+      paid: "Pagado",
+      waitingOnPayment: "En espera de pago",
     },
   },
 

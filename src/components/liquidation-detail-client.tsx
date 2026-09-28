@@ -12,7 +12,9 @@ import {
   returnLiquidationToWaiting,
   sendLiquidationForPayment,
 } from "@/lib/actions/liquidations";
+import { CollapseChevron } from "@/components/collapse-chevron";
 import { LiquidationStatusBadge } from "@/components/liquidation-status-badge";
+import { PaymentMethodDestinations } from "@/components/payment-method-destinations";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -38,14 +40,14 @@ import type {
   WorkshopPaymentMethodRow,
 } from "@/lib/economics-types";
 import {
-  groupLiquidationUnits,
+  groupLiquidationUnitsByJob,
   groupSelectionState,
+  type LiquidationJobGroup,
   type LiquidationLineGroup,
 } from "@/lib/liquidation-line-groups";
 import type { LiquidationDetail } from "@/lib/liquidations";
 import { centsToDollarString } from "@/lib/money";
 import { routes } from "@/lib/routes";
-import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 10;
 
@@ -107,11 +109,7 @@ export function LiquidationDetailClient({
   const [reference, setReference] = useState("");
 
   const hasEnabledMethods = paymentMethods.length > 0;
-
-  /** Line selection only while arming the order; later statuses are read-only. */
   const canSelect = liquidation.status === "in_progress";
-
-  /** Client claim confirm — only after public submit (in_review). */
   const canConfirm = liquidation.status === "in_review";
 
   const selectedMethod = useMemo(
@@ -119,14 +117,14 @@ export function LiquidationDetailClient({
     [paymentMethods, methodId],
   );
 
-  const groups = useMemo(
-    () => groupLiquidationUnits(liquidation.units),
+  const jobs = useMemo(
+    () => groupLiquidationUnitsByJob(liquidation.units),
     [liquidation.units],
   );
 
-  const totalPages = Math.max(1, Math.ceil(groups.length / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(jobs.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages - 1);
-  const pageGroups = groups.slice(
+  const pageJobs = jobs.slice(
     safePage * PAGE_SIZE,
     safePage * PAGE_SIZE + PAGE_SIZE,
   );
@@ -279,44 +277,20 @@ export function LiquidationDetailClient({
           </p>
         ) : null}
 
-        <div className="border border-border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                {canSelect ? <TableHead className="w-10" /> : null}
-                <TableHead>{copy.liquidations.columnConcept}</TableHead>
-                <TableHead className="hidden sm:table-cell">
-                  {copy.liquidations.columnKind}
-                </TableHead>
-                <TableHead className="text-right">
-                  {copy.liquidations.columnAmount}
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {pageGroups.map((group) => {
-                const state = groupSelectionState(group, selected);
-                const isLaborOnly =
-                  group.units.length === 1 && group.units[0]?.kind === "labor";
-
-                return (
-                  <GroupRows
-                    key={group.key}
-                    group={group}
-                    state={state}
-                    canSelect={canSelect}
-                    isLaborOnly={isLaborOnly}
-                    selected={selected}
-                    onToggleGroup={toggleGroup}
-                    onToggleUnit={toggleUnit}
-                  />
-                );
-              })}
-            </TableBody>
-          </Table>
+        <div className="grid gap-4">
+          {pageJobs.map((job) => (
+            <JobLinesTable
+              key={job.key}
+              job={job}
+              canSelect={canSelect}
+              selected={selected}
+              onToggleGroup={toggleGroup}
+              onToggleUnit={toggleUnit}
+            />
+          ))}
         </div>
 
-        {groups.length > PAGE_SIZE ? (
+        {jobs.length > PAGE_SIZE ? (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-muted-foreground">
               {copy.liquidations.pageStatus(safePage + 1, totalPages)}
@@ -387,6 +361,11 @@ export function LiquidationDetailClient({
 
         {liquidation.status === "waiting_on_payment" ? (
           <>
+            {!hasEnabledMethods ? (
+              <p className="basis-full text-sm text-muted-foreground">
+                {copy.liquidations.noMethods}
+              </p>
+            ) : null}
             <Button
               type="button"
               disabled={pending || !hasEnabledMethods}
@@ -540,40 +519,7 @@ export function LiquidationDetailClient({
                 <p className="text-xs font-bold uppercase tracking-[0.08em] text-foreground">
                   {copy.liquidations.public.destinations}
                 </p>
-                {selectedMethod.banco ? (
-                  <p>
-                    {copy.paymentMethods.banco}: {selectedMethod.banco}
-                  </p>
-                ) : null}
-                {selectedMethod.telefono ? (
-                  <p>
-                    {copy.paymentMethods.telefono}: {selectedMethod.telefono}
-                  </p>
-                ) : null}
-                {selectedMethod.cedula ? (
-                  <p>
-                    {copy.paymentMethods.cedula}: {selectedMethod.cedula}
-                  </p>
-                ) : null}
-                {selectedMethod.numeroCuenta ? (
-                  <p>
-                    {copy.paymentMethods.numeroCuenta}:{" "}
-                    {selectedMethod.numeroCuenta}
-                  </p>
-                ) : null}
-                {selectedMethod.email ? (
-                  <p>
-                    {copy.paymentMethods.email}: {selectedMethod.email}
-                  </p>
-                ) : null}
-                {selectedMethod.binanceId ? (
-                  <p>
-                    {copy.paymentMethods.binanceId}: {selectedMethod.binanceId}
-                  </p>
-                ) : null}
-                {selectedMethod.kind === "efectivo" ? (
-                  <p>{copy.paymentMethods.efectivoHint}</p>
-                ) : null}
+                <PaymentMethodDestinations method={selectedMethod} />
               </div>
             ) : null}
 
@@ -646,6 +592,95 @@ export function LiquidationDetailClient({
   );
 }
 
+function JobLinesTable({
+  job,
+  canSelect,
+  selected,
+  onToggleGroup,
+  onToggleUnit,
+}: {
+  job: LiquidationJobGroup;
+  canSelect: boolean;
+  selected: Set<string>;
+  onToggleGroup: (group: LiquidationLineGroup, checked: boolean) => void;
+  onToggleUnit: (unitId: string, checked: boolean) => void;
+}) {
+  const [open, setOpen] = useState(true);
+  const jobHref = job.maintenanceRecordId
+    ? routes.work(job.maintenanceRecordId)
+    : null;
+
+  return (
+    <div className="grid gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-1.5">
+            <button
+              type="button"
+              className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+              aria-expanded={open}
+              aria-label={
+                open ? copy.liquidations.collapseJob : copy.liquidations.expandJob
+              }
+              onClick={() => setOpen((value) => !value)}
+            >
+              <CollapseChevron open={open} />
+            </button>
+          {jobHref ? (
+            <Link
+              href={jobHref}
+              className="truncate text-sm font-medium underline underline-offset-2"
+            >
+              {job.jobTitle}
+            </Link>
+          ) : (
+            <p className="truncate text-sm font-medium">{job.jobTitle}</p>
+          )}
+        </div>
+        <p className="numeric text-sm font-medium">{formatUsd(job.totalCents)}</p>
+      </div>
+
+      {open ? (
+        <div className="border border-border">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                {canSelect ? <TableHead className="w-10" /> : null}
+                <TableHead>{copy.liquidations.columnConcept}</TableHead>
+                <TableHead className="hidden sm:table-cell">
+                  {copy.liquidations.columnKind}
+                </TableHead>
+                <TableHead className="text-right">
+                  {copy.liquidations.columnAmount}
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {job.lines.map((group) => {
+                const state = groupSelectionState(group, selected);
+                const isLaborOnly =
+                  group.units.length === 1 && group.units[0]?.kind === "labor";
+
+                return (
+                  <GroupRows
+                    key={group.key}
+                    group={group}
+                    state={state}
+                    canSelect={canSelect}
+                    isLaborOnly={isLaborOnly}
+                    selected={selected}
+                    onToggleGroup={onToggleGroup}
+                    onToggleUnit={onToggleUnit}
+                  />
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function GroupRows({
   group,
   state,
@@ -663,6 +698,8 @@ function GroupRows({
   onToggleGroup: (group: LiquidationLineGroup, checked: boolean) => void;
   onToggleUnit: (unitId: string, checked: boolean) => void;
 }) {
+  const [open, setOpen] = useState(false);
+
   if (isLaborOnly) {
     const unit = group.units[0]!;
     return (
@@ -683,7 +720,6 @@ function GroupRows({
         ) : null}
         <TableCell>
           <p className="font-medium">{group.label}</p>
-          <p className="text-xs text-muted-foreground">{group.jobTitle}</p>
         </TableCell>
         <TableCell className="hidden sm:table-cell">
           {kindLabel(unit.kind)}
@@ -709,42 +745,58 @@ function GroupRows({
           </TableCell>
         ) : null}
         <TableCell colSpan={2}>
-          <p className="font-medium">{group.label}</p>
-          <p className="text-xs text-muted-foreground">{group.jobTitle}</p>
+          <div className="flex items-start gap-1.5">
+            <button
+              type="button"
+              className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+              aria-expanded={open}
+              aria-label={
+                open
+                  ? copy.liquidations.collapseLine
+                  : copy.liquidations.expandLine
+              }
+              onClick={() => setOpen((value) => !value)}
+            >
+              <CollapseChevron open={open} />
+            </button>
+            <p className="font-medium">{group.label}</p>
+          </div>
         </TableCell>
         <TableCell className="numeric text-right font-medium">
           {formatUsd(group.totalCents)}
         </TableCell>
       </TableRow>
-      {group.units.map((unit) => (
-        <TableRow key={unit.id}>
-          {canSelect ? (
-            <TableCell>
-              <input
-                type="checkbox"
-                className="size-4 border border-border"
-                checked={selected.has(unit.id)}
-                disabled={unit.status === "liquidated"}
-                aria-label={`${group.label} ${kindLabel(unit.kind)}`}
-                onChange={(event) =>
-                  onToggleUnit(unit.id, event.target.checked)
-                }
-              />
-            </TableCell>
-          ) : null}
-          <TableCell>
-            <p className={cn("text-sm text-muted-foreground", canSelect && "pl-4")}>
-              {kindLabel(unit.kind)}
-            </p>
-          </TableCell>
-          <TableCell className="hidden sm:table-cell text-muted-foreground">
-            {kindLabel(unit.kind)}
-          </TableCell>
-          <TableCell className="numeric text-right">
-            {formatUsd(unit.amountCents)}
-          </TableCell>
-        </TableRow>
-      ))}
+      {open
+        ? group.units.map((unit) => (
+            <TableRow key={unit.id}>
+              {canSelect ? (
+                <TableCell>
+                  <input
+                    type="checkbox"
+                    className="size-4 border border-border"
+                    checked={selected.has(unit.id)}
+                    disabled={unit.status === "liquidated"}
+                    aria-label={`${group.label} ${kindLabel(unit.kind)}`}
+                    onChange={(event) =>
+                      onToggleUnit(unit.id, event.target.checked)
+                    }
+                  />
+                </TableCell>
+              ) : null}
+              <TableCell>
+                <p className="pl-8 text-sm text-muted-foreground">
+                  {kindLabel(unit.kind)}
+                </p>
+              </TableCell>
+              <TableCell className="hidden sm:table-cell text-muted-foreground">
+                {kindLabel(unit.kind)}
+              </TableCell>
+              <TableCell className="numeric text-right">
+                {formatUsd(unit.amountCents)}
+              </TableCell>
+            </TableRow>
+          ))
+        : null}
     </>
   );
 }

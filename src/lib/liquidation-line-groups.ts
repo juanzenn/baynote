@@ -7,7 +7,16 @@ export type LiquidationLineGroup = {
   key: string;
   label: string;
   jobTitle: string;
+  maintenanceRecordId: string;
   units: LiquidatableUnitRow[];
+  totalCents: number;
+};
+
+export type LiquidationJobGroup = {
+  key: string;
+  maintenanceRecordId: string;
+  jobTitle: string;
+  lines: LiquidationLineGroup[];
   totalCents: number;
 };
 
@@ -34,9 +43,6 @@ function sortUnits(units: LiquidatableUnitRow[]): LiquidatableUnitRow[] {
   );
 }
 
-/**
- * Group attached/liquidated units by part or labor source for the detail table.
- */
 export function groupLiquidationUnits(
   units: LiquidatableUnitRow[],
 ): LiquidationLineGroup[] {
@@ -63,12 +69,46 @@ export function groupLiquidationUnits(
       key,
       label: first.label,
       jobTitle: first.jobTitle,
+      maintenanceRecordId: first.maintenanceRecordId,
       units: sorted,
       totalCents: sorted.reduce((sum, unit) => sum + unit.amountCents, 0),
     });
   }
 
   return groups.sort((a, b) => a.label.localeCompare(b.label, "es"));
+}
+
+export function groupLiquidationUnitsByJob(
+  units: LiquidatableUnitRow[],
+): LiquidationJobGroup[] {
+  const byJob = new Map<string, LiquidationLineGroup[]>();
+
+  for (const line of groupLiquidationUnits(units)) {
+    const key = line.maintenanceRecordId || `title:${line.jobTitle}`;
+    const list = byJob.get(key);
+    if (list) {
+      list.push(line);
+    } else {
+      byJob.set(key, [line]);
+    }
+  }
+
+  const jobs: LiquidationJobGroup[] = [];
+  for (const [key, jobLines] of byJob) {
+    const first = jobLines[0];
+    if (!first) {
+      continue;
+    }
+    jobs.push({
+      key,
+      maintenanceRecordId: first.maintenanceRecordId,
+      jobTitle: first.jobTitle,
+      lines: jobLines,
+      totalCents: jobLines.reduce((sum, line) => sum + line.totalCents, 0),
+    });
+  }
+
+  return jobs.sort((a, b) => a.jobTitle.localeCompare(b.jobTitle, "es"));
 }
 
 export function groupSelectionState(

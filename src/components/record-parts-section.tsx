@@ -28,9 +28,11 @@ import { InlineError } from "@/components/ui/inline-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { JobLineLockIcon } from "@/components/job-line-lock-icon";
 import { createPart, deletePart, updatePart } from "@/lib/actions/parts";
 import { partLineCents } from "@/lib/calculations/parts";
 import { copy } from "@/lib/copy";
+import type { JobLineLockStatus } from "@/lib/job-line-lock-status";
 import { bpsToPercentString, centsToDollarString } from "@/lib/money";
 import type { PartRow } from "@/lib/parts";
 import {
@@ -332,10 +334,12 @@ export function RecordPartsSection({
   recordId,
   parts,
   defaultMarkupBps,
+  lineLocks = {},
 }: {
   recordId: string;
   parts: PartRow[];
   defaultMarkupBps: number;
+  lineLocks?: Record<string, JobLineLockStatus>;
 }) {
   const [mode, setMode] = useState<"list" | "add" | string>("list");
 
@@ -375,7 +379,8 @@ export function RecordPartsSection({
               part.markupBps,
               part.deliveryCostCents,
             );
-            if (mode === part.id) {
+            const lock = lineLocks[part.id];
+            if (mode === part.id && !lock) {
               return (
                 <li key={part.id}>
                   <PartForm
@@ -394,7 +399,12 @@ export function RecordPartsSection({
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="grid gap-1">
-                    <p className="font-medium">{part.name}</p>
+                    <div className="flex flex-wrap items-center gap-1">
+                      <p className="font-medium">{part.name}</p>
+                      {lock ? (
+                        <JobLineLockIcon status={lock} kind="part" />
+                      ) : null}
+                    </div>
                     <p className="text-muted-foreground">
                       {[part.brand, part.partNumber].filter(Boolean).join(" · ") ||
                         null}
@@ -439,7 +449,7 @@ export function RecordPartsSection({
                     {part.notes}
                   </p>
                 ) : null}
-                {mode === "list" ? (
+                {mode === "list" && !lock ? (
                   <div className="flex flex-wrap gap-1">
                     <Button
                       type="button"
