@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
+import { JobLineLockIcon } from "@/components/job-line-lock-icon";
 import { LaborEntryAssignments } from "@/components/record-labor-assignments";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,6 +28,7 @@ import {
 } from "@/lib/actions/labor";
 import { laborLineCents } from "@/lib/calculations/labor";
 import { copy } from "@/lib/copy";
+import type { JobLineLockStatus } from "@/lib/job-line-lock-status";
 import {
   groupAssignmentsByLaborEntry,
   type LaborAssignmentRow,
@@ -247,6 +249,7 @@ export function RecordLaborSection({
   roles: initialRoles,
   members,
   canManageAssignments = false,
+  lineLocks = {},
 }: {
   recordId: string;
   entries: LaborRow[];
@@ -255,6 +258,7 @@ export function RecordLaborSection({
   roles: LaborRoleRow[];
   members: AssignmentMemberOption[];
   canManageAssignments?: boolean;
+  lineLocks?: Record<string, JobLineLockStatus>;
 }) {
   const [mode, setMode] = useState<"list" | "add" | string>("list");
   const [createdRoles, setCreatedRoles] = useState<LaborRoleRow[]>([]);
@@ -310,7 +314,8 @@ export function RecordLaborSection({
               entry.durationMinutes,
               entry.hourlyRateCents,
             );
-            if (mode === entry.id) {
+            const lock = lineLocks[entry.id];
+            if (mode === entry.id && !lock) {
               return (
                 <li key={entry.id}>
                   <LaborForm
@@ -328,7 +333,12 @@ export function RecordLaborSection({
                 className="grid gap-2 rounded-lg border border-border p-3 text-sm"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <p className="font-medium">{entry.description}</p>
+                  <div className="flex flex-wrap items-center gap-1">
+                    <p className="font-medium">{entry.description}</p>
+                    {lock ? (
+                      <JobLineLockIcon status={lock} kind="labor" />
+                    ) : null}
+                  </div>
                   <p className="numeric font-medium">{formatUsd(line)}</p>
                 </div>
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
@@ -356,7 +366,7 @@ export function RecordLaborSection({
                     {entry.notes}
                   </p>
                 ) : null}
-                {mode === "list" ? (
+                {mode === "list" && !lock ? (
                   <div className="flex flex-wrap gap-1">
                     <Button
                       type="button"
@@ -376,7 +386,7 @@ export function RecordLaborSection({
                     roles={roles}
                     members={members}
                     laborLineCents={line}
-                    canManageAssignments={canManageAssignments}
+                    canManageAssignments={canManageAssignments && !lock}
                     onRoleCreated={handleRoleCreated}
                   />
                 ) : null}

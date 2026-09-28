@@ -149,6 +149,17 @@ export async function updateLaborEntry(laborId: string, input: unknown) {
     return { error: copy.maintenance.errors.notFound };
   }
 
+  const {
+    assertJobLineMutable,
+  } = await import("@/lib/job-line-locks");
+  const lockError = await assertJobLineMutable(auth.supabase, {
+    workshopId: auth.workshopId,
+    laborEntryId: laborId,
+  });
+  if (lockError) {
+    return { error: lockError };
+  }
+
   const columns = laborToColumns(parsed.data);
   const { error } = await auth.supabase
     .from("labor_entries")
@@ -200,6 +211,27 @@ export async function deleteLaborEntry(laborId: string) {
   );
   if (!record) {
     return { error: copy.maintenance.errors.notFound };
+  }
+
+  const {
+    assertJobLineMutable,
+    deleteMutableUnitsForLine,
+  } = await import("@/lib/job-line-locks");
+  const lockError = await assertJobLineMutable(auth.supabase, {
+    workshopId: auth.workshopId,
+    laborEntryId: laborId,
+  });
+  if (lockError) {
+    return { error: lockError };
+  }
+
+  try {
+    await deleteMutableUnitsForLine(auth.supabase, {
+      workshopId: auth.workshopId,
+      laborEntryId: laborId,
+    });
+  } catch {
+    return { error: copy.labor.errors.remove };
   }
 
   const { error } = await auth.supabase

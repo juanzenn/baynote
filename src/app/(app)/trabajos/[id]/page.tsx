@@ -33,6 +33,7 @@ import { listRecordLabor } from "@/lib/labor";
 import { listRecordLaborAssignments } from "@/lib/labor-assignments";
 import { filterLaborAssignedToMember } from "@/lib/labor-member-visibility";
 import { listLaborRoles } from "@/lib/labor-roles";
+import { listRecordJobLineLocks } from "@/lib/job-line-locks";
 import { getMaintenanceRecord } from "@/lib/maintenance";
 import { listRecordParts } from "@/lib/parts";
 import { listRecordPhotos } from "@/lib/photos";
@@ -73,7 +74,7 @@ export default async function TrabajoDetailPage({
     notFound();
   }
 
-  const [photos, parts, labor, profile, assignments, roles, membersResult] =
+  const [photos, parts, labor, profile, assignments, roles, membersResult, lineLocks] =
     await Promise.all([
       listRecordPhotos(record.id),
       listRecordParts(record.id),
@@ -82,6 +83,7 @@ export default async function TrabajoDetailPage({
       listRecordLaborAssignments(record.id),
       listLaborRoles(),
       listAssignmentMembers(),
+      listRecordJobLineLocks(record.id),
     ]);
   const canAddPhotos =
     record.status === "draft" || record.status === "in_progress";
@@ -252,6 +254,7 @@ export default async function TrabajoDetailPage({
           recordId={record.id}
           parts={parts}
           defaultMarkupBps={markupBps}
+          lineLocks={lineLocks.parts}
         />
 
         {isOwner ? (
@@ -263,6 +266,7 @@ export default async function TrabajoDetailPage({
             roles={roles}
             members={assignmentMembers}
             canManageAssignments
+            lineLocks={lineLocks.labor}
           />
         ) : (
           <MemberRecordLaborSection entries={memberLabor} />

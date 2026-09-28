@@ -223,7 +223,7 @@ async function syncRecordLiquidatableUnitsUnsafe(
   const { data: existing, error: existingError } = await supabase
     .from("liquidatable_units")
     .select(
-      "id, part_id, labor_entry_id, kind, status, amount_cents, label, liquidation_id",
+      "id, part_id, labor_entry_id, kind, status, amount_cents, label, liquidation_id, liquidations(status)",
     )
     .eq("workshop_id", workshopId)
     .eq("maintenance_record_id", recordId);
@@ -232,15 +232,19 @@ async function syncRecordLiquidatableUnitsUnsafe(
     throw new Error(existingError.message);
   }
 
-  /** Only mutate free rows; attached/liquidated are frozen history or held orders. */
-  const freeByKey = new Map<
-    string,
-    {
-      id: string;
-      amount_cents: number;
-      label: string;
-    }
-  >();
+  type MutableUnit = {
+    id: string;
+    amount_cents: number;
+    label: string;
+  };
+
+  /** Free rows: update amounts and optionally auto-attach. */
+  const freeByKey = new Map<string, MutableUnit>();
+  /**
+   * Attached on an in_progress liquidación: still mirror job line amounts.
+   * Frozen (waiting_on_payment / in_review) and liquidated stay held.
+   */
+  const draftingAttachedByKey = new Map<string, MutableUnit>();
   const heldKeys = new Set<string>();
 
   for (const row of existing ?? []) {
@@ -249,15 +253,42 @@ async function syncRecordLiquidatableUnitsUnsafe(
       laborEntryId: row.labor_entry_id as string | null,
       kind: row.kind as string,
     });
+    const mutable: MutableUnit = {
+      id: row.id as string,
+      amount_cents: row.amount_cents as number,
+      label: row.label as string,
+    };
+
     if (row.status === "free") {
-      freeByKey.set(key, {
-        id: row.id as string,
-        amount_cents: row.amount_cents as number,
-        label: row.label as string,
-      });
-    } else {
-      heldKeys.add(key);
+      freeByKey.set(key, mutable);
+      continue;
     }
+
+    if (row.status === "liquidated") {
+      heldKeys.add(key);
+      continue;
+    }
+
+    if (row.status === "attached") {
+      const liq = row.liquidations as
+        | { status: string }
+        | { status: string }[]
+        | null;
+      const liqStatus = Array.isArray(liq) ? liq[0]?.status : liq?.status;
+      if (
+        liqStatus === "waiting_on_payment" ||
+        liqStatus === "in_review"
+      ) {
+        heldKeys.add(key);
+      } else if (liqStatus === "in_progress" || !liqStatus) {
+        draftingAttachedByKey.set(key, mutable);
+      } else {
+        heldKeys.add(key);
+      }
+      continue;
+    }
+
+    heldKeys.add(key);
   }
 
   const draftingLiquidationId = await findDraftingLiquidationId(
@@ -273,6 +304,30 @@ async function syncRecordLiquidatableUnitsUnsafe(
     seen.add(key);
 
     if (heldKeys.has(key)) {
+      continue;
+    }
+
+    const draftingAttached = draftingAttachedByKey.get(key);
+    if (draftingAttached) {
+      if (
+        draftingAttached.amount_cents !== unit.amountCents ||
+        draftingAttached.label !== unit.label
+      ) {
+        const { error } = await supabase
+          .from("liquidatable_units")
+          .update({
+            amount_cents: unit.amountCents,
+            label: unit.label,
+            customer_id: unit.customerId,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", draftingAttached.id)
+          .eq("workshop_id", workshopId)
+          .eq("status", "attached");
+        if (error) {
+          throw new Error(error.message);
+        }
+      }
       continue;
     }
 
@@ -334,16 +389,19 @@ async function syncRecordLiquidatableUnitsUnsafe(
     }
   }
 
-  const staleIds = [...freeByKey.entries()]
+  const staleFreeIds = [...freeByKey.entries()]
     .filter(([key]) => !seen.has(key))
     .map(([, row]) => row.id);
+  const staleDraftingIds = [...draftingAttachedByKey.entries()]
+    .filter(([key]) => !seen.has(key))
+    .map(([, row]) => row.id);
+  const staleIds = [...staleFreeIds, ...staleDraftingIds];
 
   if (staleIds.length > 0) {
     const { error } = await supabase
       .from("liquidatable_units")
       .delete()
       .eq("workshop_id", workshopId)
-      .eq("status", "free")
       .in("id", staleIds);
     if (error) {
       throw new Error(error.message);

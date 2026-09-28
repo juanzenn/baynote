@@ -20,12 +20,21 @@ Workshop clients pay unevenly (subset of part sub-lines or labor). Early drafts 
 4. **Units:** part sub-lines `base` / `delivery` / `markup` and whole labor lines; whole cents only; statuses `free` | `attached` | `liquidated`.
 5. **Public access:** opaque `share_token` route `/t/l/[token]` via SECURITY DEFINER RPCs (same pattern as ADR 0003 job share). Form is **attestation** + destination instructions from Ajustes → Pagos — not Stripe or card capture.
 6. **Access:** workshop liquidaciones UI and confirm/send actions are **owner-only** (`requireWorkshopOwner`). Members may sync units while editing jobs (member RLS on `liquidatable_units`). Public path is unauthenticated token.
+7. **Job line ↔ unit mirror / freeze:**
+   - Job `draft`: no liquidatable units (sync drops free / drafting-attached).
+   - Job `in_progress` / `completed`: sync creates/updates units from part/labor economics.
+   - Unit `free`: mirrors the job line; edit/delete allowed.
+   - Unit `attached` on liquidación `in_progress`: **keeps mirroring** amount/label on job-line edit; edit/delete of the job line still allowed (delete removes those drafting-attached units). Liquidación UI may still add/remove lines.
+   - Unit `attached` on `waiting_on_payment` / `in_review`: snapshot; **job-line update/delete blocked** (UI + server).
+   - Unit `liquidated`: history; **job-line update/delete blocked forever**.
+   - After partial confirm, unpaid units released to `free` are mutable again and may join another liquidación.
+   - Lock precedence on a line with mixed units: `liquidated` (paid) wins over waiting.
 
 ## Consequences
 
 - Do not reintroduce one-shot “pick free lines → mark paid” as the primary model.
 - Do not auto-complete on client submit; confirm stays administrative.
-- Owner may reopen `waiting_on_payment` → `in_progress` (resume attach) or return `in_review` → `waiting_on_payment` (clear claim, keep freeze).
+- Owner may reopen `waiting_on_payment` → `in_progress` (resume attach + live mirror) or return `in_review` → `waiting_on_payment` (clear claim, keep freeze).
 - Bills/receipts (#140), payroll (#141), and money overview (#142) build on this resource later — they are out of scope here.
 - Update ADR 0004’s v0 owner-only table when this ships (liquidaciones + Pagos settings).
 
