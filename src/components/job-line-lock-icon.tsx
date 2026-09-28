@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleCheck, Clock } from "lucide-react";
+import { BanknoteArrowUp, BanknoteCheck } from "lucide-react";
 
 import {
   Tooltip,
@@ -30,7 +30,11 @@ export function JobLineLockIcon({
         ? copy.parts.lineLock.waitingOnPayment
         : copy.labor.lineLock.waitingOnPayment;
 
-  const Icon = status === "paid" ? CircleCheck : Clock;
+  const Icon = status === "paid" ? BanknoteCheck : BanknoteArrowUp;
+  const tone =
+    status === "paid"
+      ? "text-emerald-600 hover:text-emerald-700"
+      : "text-orange-600 hover:text-orange-700";
 
   return (
     <TooltipProvider delayDuration={0}>
@@ -39,7 +43,8 @@ export function JobLineLockIcon({
           <button
             type="button"
             className={cn(
-              "inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground",
+              "inline-flex size-8 shrink-0 items-center justify-center rounded-lg hover:bg-muted",
+              tone,
               className,
             )}
             aria-label={label}

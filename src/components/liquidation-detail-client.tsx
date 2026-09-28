@@ -395,7 +395,7 @@ export function LiquidationDetailClient({
             ) : null}
             <Button
               type="button"
-              disabled={pending}
+              disabled={pending || !hasEnabledMethods}
               onClick={() => {
                 if (!hasEnabledMethods) {
                   toast.error(copy.liquidations.noMethods);
