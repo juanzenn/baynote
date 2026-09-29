@@ -696,9 +696,9 @@ function JobLinesTable({
     : null;
 
   return (
-    <div className="grid gap-2">
-      <div className="flex min-w-0 items-center gap-2">
-        <div className="flex min-w-0 flex-1 items-center gap-1.5">
+    <div className="grid min-w-0 gap-2">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+        <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
           <button
             type="button"
             className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -713,23 +713,21 @@ function JobLinesTable({
           {jobHref ? (
             <Link
               href={jobHref}
-              className="min-w-0 flex-1 truncate py-1 text-sm font-medium underline underline-offset-2"
+              className="truncate py-1 text-sm font-medium underline underline-offset-2"
             >
               {job.jobTitle}
             </Link>
           ) : (
-            <p className="min-w-0 flex-1 truncate py-1 text-sm font-medium">
-              {job.jobTitle}
-            </p>
+            <p className="truncate py-1 text-sm font-medium">{job.jobTitle}</p>
           )}
         </div>
-        <p className="numeric shrink-0 whitespace-nowrap text-sm font-medium">
+        <p className="numeric whitespace-nowrap text-sm font-medium">
           {formatUsd(job.totalCents)}
         </p>
       </div>
 
       {open ? (
-        <div className="overflow-x-auto border border-border">
+        <div className="min-w-0 overflow-x-auto border border-border">
           <Table className="min-w-[20rem]">
             <TableHeader>
               <TableRow>
