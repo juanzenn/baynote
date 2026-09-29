@@ -39,7 +39,6 @@ import {
 } from "@/lib/images/process";
 import { centsToDollarString } from "@/lib/money";
 import type { PublicSharedLiquidation } from "@/lib/public-liquidation";
-import { routes } from "@/lib/routes";
 
 function formatUsd(cents: number) {
   return `$${centsToDollarString(cents)}`;
