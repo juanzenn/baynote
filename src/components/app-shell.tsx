@@ -1,6 +1,17 @@
 "use client";
 
-import { ChevronUp, Plus } from "lucide-react";
+import {
+  Car,
+  ClipboardList,
+  Home,
+  Menu,
+  Plus,
+  Settings,
+  Users,
+  Wallet,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -17,14 +28,26 @@ import {
 import { copy } from "@/lib/copy";
 import {
   flattenShellNav,
+  isMobileMenuActive,
   isNavHrefActive,
-  isSectionActive,
+  mobileMenuEntries,
+  mobilePrimaryLinks,
   type ShellNavEntry,
   type ShellNavLink,
   type ShellNavSection,
 } from "@/lib/shell-nav";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
+
+const NAV_ICONS: Record<string, LucideIcon> = {
+  home: Home,
+  customers: Users,
+  vehicles: Car,
+  jobs: ClipboardList,
+  finances: Wallet,
+  settings: Settings,
+  liquidations: Wallet,
+};
 
 export function ShellDesktopNav({ entries }: { entries: ShellNavEntry[] }) {
   const items = flattenShellNav(entries);
@@ -34,11 +57,7 @@ export function ShellDesktopNav({ entries }: { entries: ShellNavEntry[] }) {
       <ul className="flex items-center gap-1">
         {items.map((item) => (
           <li key={item.id}>
-            <NavLinkBox
-              href={item.href}
-              label={item.label}
-              className="px-3 py-1.5 tracking-[0.1em]"
-            />
+            <DesktopNavLink item={item} />
           </li>
         ))}
       </ul>
@@ -48,58 +67,47 @@ export function ShellDesktopNav({ entries }: { entries: ShellNavEntry[] }) {
 
 export function ShellMobileNav({ entries }: { entries: ShellNavEntry[] }) {
   const pathname = usePathname();
-  const [openSectionId, setOpenSectionId] = useState<string | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const primary = mobilePrimaryLinks(entries);
+  const menuEntries = mobileMenuEntries(entries);
+  const menuActive = isMobileMenuActive(pathname, menuEntries);
 
   useEffect(() => {
-    setOpenSectionId(null);
+    setMenuOpen(false);
   }, [pathname]);
-
-  const openSection =
-    entries.find(
-      (entry): entry is ShellNavSection =>
-        entry.kind === "section" && entry.id === openSectionId,
-    ) ?? null;
 
   return (
     <>
       <nav
-        className="shrink-0 border-t border-border bg-background p-2 print:hidden md:hidden"
+        className="shrink-0 border-t border-border bg-background pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 print:hidden md:hidden"
         aria-label={copy.nav.primaryLabel}
       >
-        <ul
-          className={cn(
-            "grid gap-1",
-            entries.length >= 6 ? "grid-cols-6" : "grid-cols-5",
-          )}
-        >
-          {entries.map((entry) => (
-            <li key={entry.id}>
-              {entry.kind === "link" ? (
-                <NavLinkBox
-                  href={entry.href}
-                  label={entry.label}
-                  className="w-full justify-center px-1.5 py-2 tracking-[0.08em]"
-                />
-              ) : (
-                <SectionTrigger
-                  section={entry}
-                  open={openSectionId === entry.id}
-                  onOpenChange={(open) =>
-                    setOpenSectionId(open ? entry.id : null)
-                  }
-                />
-              )}
+        <ul className="grid grid-cols-4">
+          {primary.map((item) => (
+            <li key={item.id} className="min-w-0">
+              <MobileTabLink item={item} />
             </li>
           ))}
+          <li className="min-w-0">
+            <MobileTabButton
+              id="more"
+              label={copy.nav.more}
+              icon={Menu}
+              active={menuActive || menuOpen}
+              pressed={menuOpen}
+              ariaLabel={
+                menuOpen ? copy.nav.closeMenu : copy.nav.openMenu
+              }
+              onClick={() => setMenuOpen((open) => !open)}
+            />
+          </li>
         </ul>
       </nav>
 
-      <SectionDrawer
-        section={openSection}
-        open={openSection !== null}
-        onOpenChange={(open) => {
-          if (!open) setOpenSectionId(null);
-        }}
+      <MobileMenuDrawer
+        entries={menuEntries}
+        open={menuOpen}
+        onOpenChange={setMenuOpen}
       />
     </>
   );
@@ -171,73 +179,108 @@ function Brand({ workshopName }: { workshopName: string }) {
   );
 }
 
-function NavLinkBox({
-  href,
-  label,
-  className,
-  onNavigate,
-}: {
-  href: string;
-  label: string;
-  className?: string;
-  onNavigate?: () => void;
-}) {
+function DesktopNavLink({ item }: { item: ShellNavLink }) {
   const pathname = usePathname();
-  const active = isNavHrefActive(pathname, href);
+  const active = isNavHrefActive(pathname, item.href);
 
   return (
     <Link
-      href={href}
+      href={item.href}
       aria-current={active ? "page" : undefined}
-      onClick={onNavigate}
       className={cn(
-        "inline-flex items-center text-[10px] font-bold uppercase transition-colors",
+        "inline-flex items-center px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.1em] transition-colors",
         active
           ? "bg-foreground text-background"
           : "text-muted-foreground hover:text-foreground",
-        className,
       )}
     >
-      {label}
+      {item.label}
     </Link>
   );
 }
 
-function SectionTrigger({
-  section,
-  open,
-  onOpenChange,
-}: {
-  section: ShellNavSection;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
+function MobileTabLink({ item }: { item: ShellNavLink }) {
   const pathname = usePathname();
-  const active = isSectionActive(pathname, section) || open;
+  const active = isNavHrefActive(pathname, item.href);
+  const Icon = NAV_ICONS[item.id] ?? ClipboardList;
 
+  return (
+    <Link
+      href={item.href}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "flex h-14 w-full min-w-0 flex-col items-center justify-center gap-1 px-1 transition-colors",
+        active
+          ? "text-foreground"
+          : "text-muted-foreground active:text-foreground",
+      )}
+    >
+      <Icon
+        className={cn("size-5 shrink-0", active && "stroke-[2.25]")}
+        aria-hidden
+      />
+      <span
+        className={cn(
+          "max-w-full truncate text-[9px] font-bold uppercase tracking-[0.06em]",
+          active && "text-foreground",
+        )}
+      >
+        {item.label}
+      </span>
+      <span
+        className={cn(
+          "h-0.5 w-5 rounded-none transition-colors",
+          active ? "bg-primary" : "bg-transparent",
+        )}
+        aria-hidden
+      />
+    </Link>
+  );
+}
+
+function MobileTabButton({
+  id,
+  label,
+  icon: Icon,
+  active,
+  pressed,
+  ariaLabel,
+  onClick,
+}: {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  active: boolean;
+  pressed: boolean;
+  ariaLabel: string;
+  onClick: () => void;
+}) {
   return (
     <button
       type="button"
-      aria-expanded={open}
+      data-nav-id={id}
+      aria-label={ariaLabel}
+      aria-expanded={pressed}
       aria-haspopup="dialog"
-      aria-label={
-        open
-          ? copy.nav.closeSection(section.label)
-          : copy.nav.openSection(section.label)
-      }
-      onClick={() => onOpenChange(!open)}
+      onClick={onClick}
       className={cn(
-        "inline-flex w-full items-center justify-center gap-0.5 px-1.5 py-2 text-[10px] font-bold uppercase tracking-[0.08em] transition-colors",
+        "flex h-14 w-full min-w-0 flex-col items-center justify-center gap-1 px-1 transition-colors",
         active
-          ? "bg-foreground text-background"
-          : "text-muted-foreground hover:text-foreground",
+          ? "text-foreground"
+          : "text-muted-foreground active:text-foreground",
       )}
     >
-      <span>{section.label}</span>
-      <ChevronUp
+      <Icon
+        className={cn("size-5 shrink-0", active && "stroke-[2.25]")}
+        aria-hidden
+      />
+      <span className="max-w-full truncate text-[9px] font-bold uppercase tracking-[0.06em]">
+        {label}
+      </span>
+      <span
         className={cn(
-          "size-3 shrink-0 transition-transform duration-200",
-          open ? "rotate-0" : "rotate-180",
+          "h-0.5 w-5 rounded-none transition-colors",
+          active ? "bg-primary" : "bg-transparent",
         )}
         aria-hidden
       />
@@ -245,55 +288,127 @@ function SectionTrigger({
   );
 }
 
-function SectionDrawer({
-  section,
+function MobileMenuDrawer({
+  entries,
   open,
   onOpenChange,
 }: {
-  section: ShellNavSection | null;
+  entries: ShellNavEntry[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const label = section?.label ?? copy.nav.finances;
-
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="bottom"
         showCloseButton={false}
-        className="gap-0 border-border bg-background p-0 shadow-none md:hidden"
+        className="max-h-[85dvh] gap-0 overflow-y-auto border-border bg-background p-0 shadow-none md:hidden"
       >
-        <SheetHeader className="border-b border-border px-4 py-3">
-          <SheetTitle className="font-sans text-[11px] font-bold uppercase tracking-[0.14em]">
-            {label}
-          </SheetTitle>
-          <SheetDescription className="sr-only">
-            {copy.nav.sectionNavLabel(label)}
-          </SheetDescription>
+        <SheetHeader className="flex-row items-center justify-between space-y-0 border-b border-border px-4 py-3 text-left">
+          <div>
+            <SheetTitle className="font-sans text-[11px] font-bold uppercase tracking-[0.16em]">
+              {copy.nav.menuTitle}
+            </SheetTitle>
+            <SheetDescription className="sr-only">
+              {copy.nav.primaryLabel}
+            </SheetDescription>
+          </div>
+          <button
+            type="button"
+            onClick={() => onOpenChange(false)}
+            className="inline-flex size-9 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
+            aria-label={copy.nav.closeMenu}
+          >
+            <X className="size-4" />
+          </button>
         </SheetHeader>
 
-        {section ? (
-          <ul
-            className="flex flex-col p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
-            aria-label={copy.nav.sectionNavLabel(section.label)}
-          >
-            {section.items.map((item, index) => (
-              <li key={item.id}>
-                <SectionDrawerLink
-                  item={item}
-                  index={index}
-                  onNavigate={() => onOpenChange(false)}
-                />
-              </li>
-            ))}
-          </ul>
-        ) : null}
+        <div className="flex flex-col gap-5 px-3 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          {entries.map((entry) =>
+            entry.kind === "section" ? (
+              <MenuSection
+                key={entry.id}
+                section={entry}
+                onNavigate={() => onOpenChange(false)}
+              />
+            ) : (
+              <MenuLeafLink
+                key={entry.id}
+                item={entry}
+                onNavigate={() => onOpenChange(false)}
+              />
+            ),
+          )}
+        </div>
       </SheetContent>
     </Sheet>
   );
 }
 
-function SectionDrawerLink({
+function MenuSection({
+  section,
+  onNavigate,
+}: {
+  section: ShellNavSection;
+  onNavigate: () => void;
+}) {
+  const Icon = NAV_ICONS[section.id] ?? Wallet;
+
+  return (
+    <section aria-label={copy.nav.sectionNavLabel(section.label)}>
+      <div className="mb-2 flex items-center gap-2 px-1">
+        <Icon className="size-3.5 text-muted-foreground" aria-hidden />
+        <h2 className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+          {section.label}
+        </h2>
+      </div>
+      <ul className="border border-border">
+        {section.items.map((item, index) => (
+          <li key={item.id} className="border-b border-border last:border-b-0">
+            <DrawerLink
+              item={item}
+              index={index}
+              onNavigate={onNavigate}
+            />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function MenuLeafLink({
+  item,
+  onNavigate,
+}: {
+  item: ShellNavLink;
+  onNavigate: () => void;
+}) {
+  const pathname = usePathname();
+  const active = isNavHrefActive(pathname, item.href);
+  const Icon = NAV_ICONS[item.id] ?? Settings;
+
+  return (
+    <Link
+      href={item.href}
+      aria-current={active ? "page" : undefined}
+      onClick={onNavigate}
+      className={cn(
+        "flex items-center gap-3 border border-border px-3 py-3.5 transition-colors",
+        active
+          ? "bg-primary text-primary-foreground"
+          : "text-foreground hover:bg-muted",
+      )}
+    >
+      <Icon className="size-4 shrink-0" aria-hidden />
+      <span className="text-[12px] font-bold uppercase tracking-[0.12em]">
+        {item.label}
+      </span>
+    </Link>
+  );
+}
+
+function DrawerLink({
   item,
   index,
   onNavigate,
@@ -312,7 +427,7 @@ function SectionDrawerLink({
       aria-current={active ? "page" : undefined}
       onClick={onNavigate}
       className={cn(
-        "flex items-baseline gap-3 border-b border-border px-3 py-3.5 text-[12px] font-bold uppercase tracking-[0.12em] transition-colors last:border-b-0",
+        "flex items-baseline gap-3 px-3 py-3.5 text-[12px] font-bold uppercase tracking-[0.12em] transition-colors",
         active
           ? "bg-primary text-primary-foreground"
           : "text-foreground hover:bg-muted",

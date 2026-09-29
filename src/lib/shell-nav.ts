@@ -17,10 +17,13 @@ export type ShellNavSection = {
 
 export type ShellNavEntry = ShellNavLink | ShellNavSection;
 
+/** Three core destinations on the mobile bottom bar (+ Más). */
+export const MOBILE_PRIMARY_IDS = ["home", "customers", "jobs"] as const;
+
 /**
  * App shell IA: leaf links plus named sections.
- * Sections (e.g. Finanzas) open a mobile drawer of multiple destinations so
- * the bottom bar stays stable as economics modules grow (#140–#142).
+ * Mobile bar: Inicio · Clientes · Trabajos · Más. Vehículos, owner Finanzas
+ * (Liquidaciones + future #140–#142), and Ajustes live in the Más drawer.
  */
 export function buildShellNav(isOwner: boolean): ShellNavEntry[] {
   const entries: ShellNavEntry[] = [
@@ -89,4 +92,31 @@ export function isNavHrefActive(pathname: string, href: string) {
 
 export function isSectionActive(pathname: string, section: ShellNavSection) {
   return section.items.some((item) => isNavHrefActive(pathname, item.href));
+}
+
+export function mobilePrimaryLinks(entries: ShellNavEntry[]): ShellNavLink[] {
+  const primary = new Set<string>(MOBILE_PRIMARY_IDS);
+  return entries.filter(
+    (entry): entry is ShellNavLink =>
+      entry.kind === "link" && primary.has(entry.id),
+  );
+}
+
+/** Sections + secondary links shown inside the mobile Más drawer. */
+export function mobileMenuEntries(entries: ShellNavEntry[]): ShellNavEntry[] {
+  const primary = new Set<string>(MOBILE_PRIMARY_IDS);
+  return entries.filter(
+    (entry) => entry.kind === "section" || !primary.has(entry.id),
+  );
+}
+
+export function isMobileMenuActive(
+  pathname: string,
+  menuEntries: ShellNavEntry[],
+) {
+  return menuEntries.some((entry) =>
+    entry.kind === "link"
+      ? isNavHrefActive(pathname, entry.href)
+      : isSectionActive(pathname, entry),
+  );
 }

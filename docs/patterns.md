@@ -33,8 +33,8 @@ Living guide for humans and agents. Product-load-bearing decisions live in [`adr
 ## Forms and navigation
 
 - React Hook Form + Zod resolver + sonner toasts for in-page flows.
-- Full-page forms for entity create/edit. Sheet is a product pattern for **shell section drawers** on mobile (`app-shell` + `shell-nav`); do not invent Sheet for entity create/edit.
-- **App shell:** `buildShellNav` returns leaf links plus named **sections** (owner **Finanzas** → Liquidaciones today; room for #140–#142). Desktop flattens sections into the top bar. Mobile keeps one bottom-bar slot per section and opens a bottom Sheet of numbered links.
+- Full-page forms for entity create/edit. Sheet is a product pattern for the mobile **Más** menu / section drawers (`app-shell` + `shell-nav`); do not invent Sheet for entity create/edit.
+- **App shell:** `buildShellNav` returns leaf links plus named **sections** (owner **Finanzas** → Liquidaciones today; room for #140–#142). Desktop flattens sections into the top bar. Mobile bottom bar is **Inicio · Clientes · Trabajos · Más**; Vehículos, Finanzas, and Ajustes live in the Más Sheet.
 - **Settings (`/ajustes`):** nested sections under `/ajustes/[section]` with internal nav (`settings-nav`, `settings-sections`) — intentional IA (#119). Owner sees taller/pagos/equipo/cuenta; members see cuenta.
 - List chrome (e.g. `ListToolbar` / archive filter on clientes/vehículos) is optional per surface — do not force-clone onto `trabajos` unless product wants it.
 

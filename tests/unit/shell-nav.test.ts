@@ -7,6 +7,8 @@ import {
   flattenShellNav,
   isNavHrefActive,
   isSectionActive,
+  mobileMenuEntries,
+  mobilePrimaryLinks,
 } from "@/lib/shell-nav";
 
 describe("buildShellNav", () => {
@@ -46,6 +48,31 @@ describe("buildShellNav", () => {
       routes.liquidations,
       routes.settings,
     ]);
+  });
+});
+
+describe("mobile bar vs Más menu", () => {
+  it("keeps three core tabs on the bar", () => {
+    const primary = mobilePrimaryLinks(buildShellNav(true));
+    expect(primary.map((item) => item.id)).toEqual([
+      "home",
+      "customers",
+      "jobs",
+    ]);
+  });
+
+  it("puts Vehículos, Finanzas, and Ajustes in Más for owners", () => {
+    const menu = mobileMenuEntries(buildShellNav(true));
+    expect(menu.map((entry) => entry.id)).toEqual([
+      "vehicles",
+      "finances",
+      "settings",
+    ]);
+  });
+
+  it("puts Vehículos and Ajustes in Más for members (no Finanzas)", () => {
+    const menu = mobileMenuEntries(buildShellNav(false));
+    expect(menu.map((entry) => entry.id)).toEqual(["vehicles", "settings"]);
   });
 });
 
