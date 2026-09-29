@@ -86,77 +86,79 @@ export function AssignOweLineCard({
       </div>
 
       <div className="mt-auto grid gap-2">
-        <div className="grid gap-1.5">
-          <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
-            {copy.assignOwe.assignTo}
-          </label>
-          <Select
-            value={assigneeKind}
-            onValueChange={(value) =>
-              setAssigneeKind(value as "member" | "provider")
-            }
-          >
-            <SelectTrigger className="h-9">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="member">{copy.assignOwe.member}</SelectItem>
-              <SelectItem value="provider">{copy.assignOwe.provider}</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div className="grid gap-1.5">
+            <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
+              {copy.assignOwe.assignTo}
+            </label>
+            <Select
+              value={assigneeKind}
+              onValueChange={(value) =>
+                setAssigneeKind(value as "member" | "provider")
+              }
+            >
+              <SelectTrigger className="h-9">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="member">{copy.assignOwe.member}</SelectItem>
+                <SelectItem value="provider">{copy.assignOwe.provider}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
 
-        {assigneeKind === "member" ? (
-          <div className="grid gap-1.5">
-            <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
-              {copy.assignOwe.member}
-            </label>
-            {members.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {copy.assignOwe.noMembers}
-              </p>
-            ) : (
-              <Select value={memberUserId} onValueChange={setMemberUserId}>
-                <SelectTrigger className="h-9">
-                  <SelectValue placeholder={copy.assignOwe.memberPlaceholder} />
-                </SelectTrigger>
-                <SelectContent>
-                  {members.map((m) => (
-                    <SelectItem key={m.userId} value={m.userId}>
-                      {m.displayName}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-          </div>
-        ) : (
-          <div className="grid gap-1.5">
-            <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
-              {copy.assignOwe.provider}
-            </label>
-            {providers.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {copy.assignOwe.noProviders}
-              </p>
-            ) : (
-              <Select value={providerId} onValueChange={setProviderId}>
-                <SelectTrigger className="h-9">
-                  <SelectValue
-                    placeholder={copy.assignOwe.providerPlaceholder}
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  {providers.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {p.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-          </div>
-        )}
+          {assigneeKind === "member" ? (
+            <div className="grid gap-1.5">
+              <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
+                {copy.assignOwe.member}
+              </label>
+              {members.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {copy.assignOwe.noMembers}
+                </p>
+              ) : (
+                <Select value={memberUserId} onValueChange={setMemberUserId}>
+                  <SelectTrigger className="h-9">
+                    <SelectValue placeholder={copy.assignOwe.memberPlaceholder} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {members.map((m) => (
+                      <SelectItem key={m.userId} value={m.userId}>
+                        {m.displayName}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+          ) : (
+            <div className="grid gap-1.5">
+              <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
+                {copy.assignOwe.provider}
+              </label>
+              {providers.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {copy.assignOwe.noProviders}
+                </p>
+              ) : (
+                <Select value={providerId} onValueChange={setProviderId}>
+                  <SelectTrigger className="h-9">
+                    <SelectValue
+                      placeholder={copy.assignOwe.providerPlaceholder}
+                    />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {providers.map((p) => (
+                      <SelectItem key={p.id} value={p.id}>
+                        {p.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+          )}
+        </div>
 
         <Button
           type="button"
