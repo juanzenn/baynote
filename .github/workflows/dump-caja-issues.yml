@@ -13,21 +13,21 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          echo "===== RECENT ISSUES (all, last 100) ====="
-          gh api "repos/${{ github.repository }}/issues?state=all&per_page=100" --paginate \
-            --jq '.[] | select(.pull_request == null) | "#\(.number) [\(.state)] \(.title)"' | head -100
-
-          echo
-          echo "===== KEYWORD MATCH ====="
-          gh api "repos/${{ github.repository }}/issues?state=all&per_page=100" --paginate \
-            --jq '.[] | select(.pull_request == null) | select(.title|test("caja|payable|Caja|ADR 0009|0009|bills|payroll|overview|gasto|spend|money|Economics"; "i")) | "#\(.number) [\(.state)] \(.title)"'
-
-          for n in 140 141 142 168 169 171 176 177 178 179 180 181 182 183 184 185; do
+          for n in 138 140 141 142; do
             echo "===== ISSUE $n ====="
-            if gh api "repos/${{ github.repository }}/issues/$n" > "issue-$n.json" 2>/tmp/err; then
-              jq -r '"TITLE: \(.title)\nSTATE: \(.state)\nBODY:\n\(.body)"' "issue-$n.json"
-            else
-              echo "FETCH_FAILED"; cat /tmp/err
-            fi
+            gh api "repos/${{ github.repository }}/issues/$n" \
+              --jq '"TITLE: \(.title)\nSTATE: \(.state)\nCLOSED_AT: \(.closed_at)\nBODY:\n\(.body)"'
+            echo
+            echo "===== COMMENTS $n ====="
+            gh api "repos/${{ github.repository }}/issues/$n/comments" \
+              --jq '.[] | "---\n\(.created_at) \(.user.login)\n\(.body)\n"'
+            echo
+            echo "===== EVENTS $n ====="
+            gh api "repos/${{ github.repository }}/issues/$n/events" \
+              --jq '.[] | "\(.created_at) \(.event) \(.actor.login // "") \(.commit_id // "") \(.label.name // "")"' | tail -30
             echo
           done
+
+          echo "===== SEARCH ALL ISSUE BODIES FOR caja/payable ====="
+          gh api "repos/${{ github.repository }}/issues?state=all&per_page=100" --paginate \
+            --jq '.[] | select(.pull_request == null) | select((.body // "") + (.title // "") | test("caja|payable line|payable_line|ADR 0009|0009-caja"; "i")) | "#\(.number) [\(.state)] \(.title)"'
