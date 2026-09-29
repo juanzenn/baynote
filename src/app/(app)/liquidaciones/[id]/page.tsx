@@ -4,6 +4,7 @@ import { LiquidationDetailClient } from "@/components/liquidation-detail-client"
 import { copy } from "@/lib/copy";
 import { listEnabledPaymentMethods } from "@/lib/payment-methods";
 import { getLiquidation } from "@/lib/liquidations";
+import { getWorkshopProfile, workshopDisplayName } from "@/lib/profile";
 import { routes } from "@/lib/routes";
 import { requireWorkshopOwner } from "@/lib/workshop";
 
@@ -37,9 +38,10 @@ export default async function LiquidacionDetailPage({
   }
 
   const { id } = await params;
-  const [liquidation, methods] = await Promise.all([
+  const [liquidation, methods, profile] = await Promise.all([
     getLiquidation(id),
     listEnabledPaymentMethods(),
+    getWorkshopProfile(),
   ]);
 
   if (!liquidation) {
@@ -51,6 +53,7 @@ export default async function LiquidacionDetailPage({
       <LiquidationDetailClient
         liquidation={liquidation}
         paymentMethods={methods}
+        workshopName={workshopDisplayName(profile)}
       />
     </div>
   );

@@ -220,6 +220,15 @@ export const copy = {
     clientProof: "Comprobante",
     clientProofMissing: "Sin imagen",
     clientSubmittedAt: "Enviado",
+    receipt: {
+      documentTitle: "Recibo de pago",
+      download: "Descargar recibo",
+      share: "Compartir recibo",
+      date: "Fecha",
+      shareUnavailable:
+        "Este dispositivo no puede compartir el PDF. Usá Descargar.",
+      error: "No se pudo generar el recibo. Inténtalo de nuevo.",
+    },
     noMethods:
       "Configurá al menos un método de pago en Ajustes → Pagos antes de enviar la orden.",
     public: {
