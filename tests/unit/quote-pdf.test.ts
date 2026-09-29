@@ -87,3 +87,54 @@ describe("quotePdfFilename", () => {
     ).toBe("cotizacion-cambio-de-aceite-01-02-2026.pdf");
   });
 });
+
+describe("buildQuotePdf", () => {
+  it("produces a non-empty PDF blob", async () => {
+    const { buildQuotePdf } = await import("@/lib/pdf/quote-pdf");
+    const quote = buildClientQuote(
+      [
+        {
+          name: "Filtro de aceite",
+          quantity: "1",
+          unitCostCents: 1000,
+          markupBps: 0,
+          deliveryCostCents: 0,
+        },
+      ],
+      [],
+    );
+    const model = buildQuotePdfModel({
+      workshopName: "Taller Norte",
+      jobTitle: "Servicio",
+      customerName: "Ana",
+      date: "2026-09-28",
+      km: 1000,
+      description: "Cambio de filtro",
+      quote,
+    });
+
+    const blob = await buildQuotePdf(model, {
+      documentTitle: "Cotización",
+      customer: "Cliente",
+      vehicle: "Vehículo",
+      date: "Fecha",
+      km: "Km",
+      description: "Descripción",
+      ownerNotes: "Notas",
+      parts: "Repuestos",
+      labor: "Mano de obra",
+      partsEmpty: "Sin repuestos",
+      laborEmpty: "Sin mano de obra",
+      quantity: "Cantidad",
+      itemCost: "Costo",
+      duration: "Duración",
+      minutes: "min",
+      partsSubtotal: "Repuestos",
+      laborSubtotal: "Mano de obra",
+      total: "Total",
+    });
+
+    expect(blob.type).toBe("application/pdf");
+    expect(blob.size).toBeGreaterThan(100);
+  });
+});
