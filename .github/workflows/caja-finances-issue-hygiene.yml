@@ -1,0 +1,101 @@
+name: Caja finances issue hygiene
+on:
+  workflow_dispatch:
+  push:
+    branches: [cursor/caja-finances-docs-268b]
+    paths:
+      - .github/workflows/caja-finances-issue-hygiene.yml
+      - .github/issue-bodies/caja-*.md
+      - docs/adr/0009-caja-and-payable-lines.md
+permissions:
+  issues: write
+  contents: read
+jobs:
+  hygiene:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Retitle/close old economics issues and open Caja slices
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          REPO="${{ github.repository }}"
+
+          create_issue() {
+            local title="$1"
+            local body_file="$2"
+            local labels="$3"
+            existing=$(gh api "repos/$REPO/issues?state=open&per_page=100" --paginate \
+              --jq ".[] | select(.pull_request == null) | select(.title == \"$title\") | .number" | head -1)
+            if [ -n "$existing" ]; then
+              echo "EXISTS:$existing:$title"
+              # Refresh body from file
+              gh api -X PATCH "repos/$REPO/issues/$existing" \
+                -f body="$(cat "$body_file")" >/dev/null
+              echo "$existing"
+              return
+            fi
+            num=$(gh api "repos/$REPO/issues" \
+              -f title="$title" \
+              -f body="$(cat "$body_file")" \
+              --jq .number)
+            IFS=',' read -ra LABS <<< "$labels"
+            for lab in "${LABS[@]}"; do
+              gh api -X POST "repos/$REPO/issues/$num/labels" -f "labels[]=$lab" >/dev/null 2>&1 || true
+            done
+            echo "CREATED:$num:$title"
+            echo "$num"
+          }
+
+          LABELS="priority:p1,type:feature,type:user-story,area:money"
+
+          N1=$(create_issue "Finanzas — Caja (ledger + balance)" \
+            .github/issue-bodies/caja-ledger.md "$LABELS")
+          N2=$(create_issue "Finanzas — Destinations (members + providers)" \
+            .github/issue-bodies/caja-destinations.md "$LABELS")
+          N3=$(create_issue "Finanzas — Owe lines + Nómina" \
+            .github/issue-bodies/caja-owe-lines-nomina.md "$LABELS")
+          N4=$(create_issue "Finanzas — Proveedores + Utilidad" \
+            .github/issue-bodies/caja-proveedores-utilidad.md "$LABELS")
+          N5=$(create_issue "Finanzas — Resumen (overview)" \
+            .github/issue-bodies/caja-resumen.md "$LABELS")
+
+          # Cross-link blockers
+          gh api "repos/$REPO/issues/$N2/comments" -f body="Follows #$N1 (Caja). Destinations before payouts." || true
+          gh api "repos/$REPO/issues/$N3/comments" -f body="Blocked by #$N1 and #$N2. See ADR 0009." || true
+          gh api "repos/$REPO/issues/$N4/comments" -f body="Blocked by #$N2 and #$N3." || true
+          gh api "repos/$REPO/issues/$N5/comments" -f body="Blocked by #$N1 and #$N3 (and ideally #$N4)." || true
+
+          # Retarget old progressive economics issues if still open
+          COMMENT_141="Superseded by ADR 0009 (Caja + owe lines). Replacements: Caja #$N1, Destinations #$N2, Owe lines/Nómina #$N3, Proveedores/Utilidad #$N4, Resumen #$N5. Do not implement bucket-payroll accounts."
+          for n in 141 142; do
+            if state=$(gh api "repos/$REPO/issues/$n" --jq .state 2>/dev/null); then
+              if [ "$state" = "open" ]; then
+                gh api "repos/$REPO/issues/$n/comments" -f body="$COMMENT_141" || true
+                if [ "$n" = "141" ]; then
+                  gh api -X PATCH "repos/$REPO/issues/$n" \
+                    -f title="[superseded] Economics — Payroll → see Caja/Nómina slices" \
+                    -f state=closed -f state_reason=not_planned || true
+                fi
+                if [ "$n" = "142" ]; then
+                  gh api -X PATCH "repos/$REPO/issues/$n" \
+                    -f title="[superseded] Economics — Money overview → Finanzas Resumen" \
+                    -f state=closed -f state_reason=not_planned || true
+                fi
+              fi
+            fi
+          done
+
+          echo "==== SUMMARY ===="
+          echo "caja=$N1 destinations=$N2 nomina=$N3 proveedores=$N4 resumen=$N5"
+          cat > caja-issue-numbers.json <<EOF
+          {"caja":$N1,"destinations":$N2,"owe_lines_nomina":$N3,"proveedores_utilidad":$N4,"resumen":$N5}
+          EOF
+          cat caja-issue-numbers.json
+
+      - name: Upload issue numbers
+        uses: actions/upload-artifact@v4
+        with:
+          name: caja-issue-numbers
+          path: caja-issue-numbers.json
