@@ -3,13 +3,14 @@ import { CircleHelp } from "lucide-react";
 import { redirect } from "next/navigation";
 
 import { EmptyState } from "@/components/empty-state";
+import { Button } from "@/components/ui/button";
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { getCajaLedger } from "@/lib/caja";
+import { getCajaLedger, parseCajaPage } from "@/lib/caja";
 import { copy } from "@/lib/copy";
 import { centsToDollarString } from "@/lib/money";
 import { routes } from "@/lib/routes";
@@ -34,13 +35,18 @@ function formatMovementDate(iso: string) {
   }).format(new Date(iso));
 }
 
-export default async function CajaPage() {
+export default async function CajaPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
   const auth = await requireWorkshopOwner();
   if ("error" in auth) {
     redirect(routes.home);
   }
 
-  const ledger = await getCajaLedger();
+  const params = await searchParams;
+  const ledger = await getCajaLedger(parseCajaPage(params.page));
 
   return (
     <div className="page-frame">
@@ -89,7 +95,7 @@ export default async function CajaPage() {
       <section className="grid gap-3">
         <h2 className="section-label">{copy.caja.history}</h2>
 
-        {ledger.movements.length === 0 ? (
+        {ledger.totalCount === 0 ? (
           <EmptyState
             title={copy.caja.empty}
             description={copy.caja.emptyHint}
@@ -99,45 +105,89 @@ export default async function CajaPage() {
             }}
           />
         ) : (
-          <ul className="grid gap-2">
-            {ledger.movements.map((row) => {
-              const credit = row.direction === "credit";
-              const amountLabel = `${credit ? "+" : "−"}${formatUsd(row.amountCents)}`;
-              return (
-                <li
-                  key={row.id}
-                  className="flex flex-wrap items-center justify-between gap-3 border border-border px-4 py-3"
-                >
-                  <div className="grid min-w-0 gap-1">
-                    <p className="font-medium">{copy.caja.kinds[row.kind]}</p>
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                      <span>{formatMovementDate(row.createdAt)}</span>
-                      {row.liquidationId ? (
-                        <Link
-                          href={routes.liquidation(row.liquidationId)}
-                          className="underline-offset-2 hover:underline"
-                        >
-                          {row.customerName
-                            ? `${copy.caja.linkedLiquidation}: ${row.customerName}`
-                            : copy.caja.linkedLiquidation}
-                        </Link>
-                      ) : (
-                        <span>{copy.caja.noLinked}</span>
-                      )}
-                    </div>
-                  </div>
-                  <p
-                    className={cn(
-                      "numeric text-sm font-medium",
-                      credit ? "text-emerald-700" : "text-destructive",
-                    )}
+          <>
+            <ul className="grid gap-2">
+              {ledger.movements.map((row) => {
+                const credit = row.direction === "credit";
+                const amountLabel = `${credit ? "+" : "−"}${formatUsd(row.amountCents)}`;
+                return (
+                  <li
+                    key={row.id}
+                    className="flex flex-wrap items-center justify-between gap-3 border border-border px-4 py-3"
                   >
-                    {amountLabel}
-                  </p>
-                </li>
-              );
-            })}
-          </ul>
+                    <div className="grid min-w-0 gap-1">
+                      <p className="font-medium">{copy.caja.kinds[row.kind]}</p>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                        <span>{formatMovementDate(row.createdAt)}</span>
+                        {row.liquidationId ? (
+                          <Link
+                            href={routes.liquidation(row.liquidationId)}
+                            className="underline-offset-2 hover:underline"
+                          >
+                            {row.customerName
+                              ? `${copy.caja.linkedLiquidation}: ${row.customerName}`
+                              : copy.caja.linkedLiquidation}
+                          </Link>
+                        ) : (
+                          <span>{copy.caja.noLinked}</span>
+                        )}
+                      </div>
+                    </div>
+                    <p
+                      className={cn(
+                        "numeric text-sm font-medium",
+                        credit ? "text-emerald-700" : "text-destructive",
+                      )}
+                    >
+                      {amountLabel}
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
+
+            {ledger.totalCount > ledger.pageSize ? (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-muted-foreground">
+                  {copy.caja.pageStatus(ledger.page, ledger.totalPages)}
+                </p>
+                <div className="flex gap-2">
+                  {ledger.page <= 1 ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-8"
+                      disabled
+                    >
+                      {copy.caja.pagePrev}
+                    </Button>
+                  ) : (
+                    <Button asChild variant="outline" className="h-8">
+                      <Link href={routes.cajaPage(ledger.page - 1)}>
+                        {copy.caja.pagePrev}
+                      </Link>
+                    </Button>
+                  )}
+                  {ledger.page >= ledger.totalPages ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-8"
+                      disabled
+                    >
+                      {copy.caja.pageNext}
+                    </Button>
+                  ) : (
+                    <Button asChild variant="outline" className="h-8">
+                      <Link href={routes.cajaPage(ledger.page + 1)}>
+                        {copy.caja.pageNext}
+                      </Link>
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ) : null}
+          </>
         )}
       </section>
     </div>

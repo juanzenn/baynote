@@ -175,6 +175,10 @@ export const copy = {
     columnAmount: "Monto",
     linkedLiquidation: "Ver liquidación",
     noLinked: "—",
+    pagePrev: "Anterior",
+    pageNext: "Siguiente",
+    pageStatus: (page: number, totalPages: number) =>
+      `Página ${page} de ${totalPages}`,
     kinds: {
       liquidation_credit: "Ingreso por liquidación",
       nomina_payout: "Pago de nómina",

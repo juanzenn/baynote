@@ -17,3 +17,19 @@ export function cajaBalanceCents(
   }
   return balance;
 }
+
+/** Parse 1-based `?page=` into a positive integer (default 1). */
+export function parseCajaPage(raw: string | undefined | null): number {
+  const n = Number.parseInt(raw ?? "1", 10);
+  if (!Number.isFinite(n) || n < 1) {
+    return 1;
+  }
+  return n;
+}
+
+/** Clamp page into `[1, totalPages]` (totalPages at least 1). */
+export function clampCajaPage(page: number, totalCount: number, pageSize: number) {
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  const safe = Math.min(Math.max(1, page), totalPages);
+  return { page: safe, totalPages };
+}

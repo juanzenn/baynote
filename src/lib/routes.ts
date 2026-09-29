@@ -39,6 +39,9 @@ export const routes = {
   liquidation: (id: string) => `/liquidaciones/${id}` as const,
   /** Owner Finanzas cash ledger (ADR 0009 / #176). */
   caja: "/caja",
+  /** Caja movement list page (`page` is 1-based; page 1 omits the query). */
+  cajaPage: (page: number) =>
+    page <= 1 ? ("/caja" as const) : (`/caja?page=${page}` as const),
   /** Multi-use workshop invite accept (raw token in path). */
   invite: (token: string) => `/invitar/${token}` as const,
   /** Unauthenticated client job share view (`share_token`). */
