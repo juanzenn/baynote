@@ -29,11 +29,11 @@ jobs:
             existing=$(gh api "repos/$REPO/issues?state=open&per_page=100" --paginate \
               --jq ".[] | select(.pull_request == null) | select(.title == \"$title\") | .number" | head -1)
             if [ -n "$existing" ]; then
-              echo "EXISTS:$existing:$title"
+              echo "EXISTS:$existing:$title" >&2
               # Refresh body from file
               gh api -X PATCH "repos/$REPO/issues/$existing" \
                 -f body="$(cat "$body_file")" >/dev/null
-              echo "$existing"
+              printf '%s' "$existing"
               return
             fi
             num=$(gh api "repos/$REPO/issues" \
@@ -44,8 +44,8 @@ jobs:
             for lab in "${LABS[@]}"; do
               gh api -X POST "repos/$REPO/issues/$num/labels" -f "labels[]=$lab" >/dev/null 2>&1 || true
             done
-            echo "CREATED:$num:$title"
-            echo "$num"
+            echo "CREATED:$num:$title" >&2
+            printf '%s' "$num"
           }
 
           LABELS="priority:p1,type:feature,type:user-story,area:money"
