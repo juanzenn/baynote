@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-09-23
-- **Related:** [#139](https://github.com/juanzenn/baynote/issues/139); ADR 0002 (client money); ADR 0003 (public token); ADR 0004 (owner gates); next economics slices #140–#142
+- **Related:** [#139](https://github.com/juanzenn/baynote/issues/139); ADR 0002 (client money); ADR 0003 (public token); ADR 0004 (owner gates); next money loop [ADR 0009](./0009-caja-and-payable-lines.md) (Caja → destinations → nómina / proveedores → resumen); bills/receipts #140 still separate
 
 ## Context
 
@@ -35,7 +35,7 @@ Workshop clients pay unevenly (subset of part sub-lines or labor). Early drafts 
 - Do not reintroduce one-shot “pick free lines → mark paid” as the primary model.
 - Do not auto-complete on client submit; confirm stays administrative.
 - Owner may reopen `waiting_on_payment` → `in_progress` (resume attach + live mirror) or return `in_review` → `waiting_on_payment` (clear claim, keep freeze).
-- Bills/receipts (#140), payroll (#141), and money overview (#142) build on this resource later — they are out of scope here.
+- Bills/receipts (#140) and the Caja / owe-lines loop ([ADR 0009](./0009-caja-and-payable-lines.md)) build on this resource later — they are out of scope here. Do not implement #141-style bucket payroll against this ADR.
 - Update ADR 0004’s v0 owner-only table when this ships (liquidaciones + Pagos settings).
 
 ## Implementation stack
