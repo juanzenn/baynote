@@ -696,37 +696,43 @@ function JobLinesTable({
     : null;
 
   return (
-    <div className="grid gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-1.5">
-            <button
-              type="button"
-              className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-              aria-expanded={open}
-              aria-label={
-                open ? copy.liquidations.collapseJob : copy.liquidations.expandJob
-              }
-              onClick={() => setOpen((value) => !value)}
-            >
-              <CollapseChevron open={open} />
-            </button>
+    <div className="grid min-w-0 gap-2">
+      <div className="overflow-x-auto overscroll-x-contain">
+        <div className="flex min-w-max items-center gap-2">
+          <button
+            type="button"
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+            aria-expanded={open}
+            aria-label={
+              open
+                ? copy.liquidations.collapseJob
+                : copy.liquidations.expandJob
+            }
+            onClick={() => setOpen((value) => !value)}
+          >
+            <CollapseChevron open={open} />
+          </button>
           {jobHref ? (
             <Link
               href={jobHref}
-              className="truncate text-sm font-medium underline underline-offset-2"
+              className="whitespace-nowrap py-1 text-sm font-medium underline underline-offset-2"
             >
               {job.jobTitle}
             </Link>
           ) : (
-            <p className="truncate text-sm font-medium">{job.jobTitle}</p>
+            <p className="whitespace-nowrap py-1 text-sm font-medium">
+              {job.jobTitle}
+            </p>
           )}
+          <p className="numeric ml-auto whitespace-nowrap text-sm font-medium">
+            {formatUsd(job.totalCents)}
+          </p>
         </div>
-        <p className="numeric text-sm font-medium">{formatUsd(job.totalCents)}</p>
       </div>
 
       {open ? (
-        <div className="border border-border">
-          <Table>
+        <div className="min-w-0 overflow-x-auto overscroll-x-contain border border-border">
+          <Table className="min-w-[20rem]">
             <TableHeader>
               <TableRow>
                 {canSelect ? <TableHead className="w-10" /> : null}
@@ -734,7 +740,7 @@ function JobLinesTable({
                 <TableHead className="hidden sm:table-cell">
                   {copy.liquidations.columnKind}
                 </TableHead>
-                <TableHead className="text-right">
+                <TableHead className="w-[5.5rem] text-right whitespace-nowrap">
                   {copy.liquidations.columnAmount}
                 </TableHead>
               </TableRow>
@@ -809,7 +815,7 @@ function GroupRows({
         <TableCell className="hidden sm:table-cell">
           {kindLabel(unit.kind)}
         </TableCell>
-        <TableCell className="numeric text-right">
+        <TableCell className="numeric whitespace-nowrap text-right">
           {formatUsd(unit.amountCents)}
         </TableCell>
       </TableRow>
@@ -829,11 +835,11 @@ function GroupRows({
             />
           </TableCell>
         ) : null}
-        <TableCell colSpan={2}>
-          <div className="flex items-start gap-1.5">
+        <TableCell>
+          <div className="flex min-w-0 items-start gap-1.5">
             <button
               type="button"
-              className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
               aria-expanded={open}
               aria-label={
                 open
@@ -844,10 +850,11 @@ function GroupRows({
             >
               <CollapseChevron open={open} />
             </button>
-            <p className="font-medium">{group.label}</p>
+            <p className="min-w-0 font-medium">{group.label}</p>
           </div>
         </TableCell>
-        <TableCell className="numeric text-right font-medium">
+        <TableCell className="hidden sm:table-cell" />
+        <TableCell className="numeric whitespace-nowrap text-right font-medium">
           {formatUsd(group.totalCents)}
         </TableCell>
       </TableRow>
@@ -876,7 +883,7 @@ function GroupRows({
               <TableCell className="hidden sm:table-cell text-muted-foreground">
                 {kindLabel(unit.kind)}
               </TableCell>
-              <TableCell className="numeric text-right">
+              <TableCell className="numeric whitespace-nowrap text-right">
                 {formatUsd(unit.amountCents)}
               </TableCell>
             </TableRow>
