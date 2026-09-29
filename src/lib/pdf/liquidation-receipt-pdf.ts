@@ -107,9 +107,6 @@ export async function buildLiquidationReceiptPdf(
     doc.setFont("helvetica", "bold");
     doc.setFontSize(11);
     doc.text(job.jobTitle, margin, y);
-    doc.text(formatUsd(job.totalCents), pageWidth - margin, y, {
-      align: "right",
-    });
     y += 16;
 
     doc.setFont("helvetica", "normal");
