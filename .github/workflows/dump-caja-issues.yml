@@ -13,21 +13,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          for n in 138 140 141 142; do
-            echo "===== ISSUE $n ====="
-            gh api "repos/${{ github.repository }}/issues/$n" \
-              --jq '"TITLE: \(.title)\nSTATE: \(.state)\nCLOSED_AT: \(.closed_at)\nBODY:\n\(.body)"'
-            echo
+          for n in 139 140 141 138; do
+            echo "===== ISSUE $n TITLE ====="
+            gh api "repos/${{ github.repository }}/issues/$n" --jq .title
             echo "===== COMMENTS $n ====="
-            gh api "repos/${{ github.repository }}/issues/$n/comments" \
+            gh api "repos/${{ github.repository }}/issues/$n/comments?per_page=100" \
               --jq '.[] | "---\n\(.created_at) \(.user.login)\n\(.body)\n"'
             echo
-            echo "===== EVENTS $n ====="
-            gh api "repos/${{ github.repository }}/issues/$n/events" \
-              --jq '.[] | "\(.created_at) \(.event) \(.actor.login // "") \(.commit_id // "") \(.label.name // "")"' | tail -30
-            echo
           done
-
-          echo "===== SEARCH ALL ISSUE BODIES FOR caja/payable ====="
-          gh api "repos/${{ github.repository }}/issues?state=all&per_page=100" --paginate \
-            --jq '.[] | select(.pull_request == null) | select((.body // "") + (.title // "") | test("caja|payable line|payable_line|ADR 0009|0009-caja"; "i")) | "#\(.number) [\(.state)] \(.title)"'
+          echo "===== ISSUE SEARCH caja in comments via timeline for 139 ====="
+          gh api "repos/${{ github.repository }}/issues/139/timeline" --paginate 2>/dev/null \
+            --jq '.[] | select(.event=="commented" or .body != null) | "\(.created_at // .submitted_at) \(.user.login // .actor.login)\n\(.body // "")\n---"' | head -200 || true
