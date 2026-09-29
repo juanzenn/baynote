@@ -3,16 +3,20 @@
 import Link from "next/link";
 import { useEffect } from "react";
 
+import { QuotePdfActions } from "@/components/quote-pdf-actions";
 import { Button } from "@/components/ui/button";
+import type { QuotePdfModel } from "@/lib/calculations/quote-pdf";
 import { copy } from "@/lib/copy";
 import { routes } from "@/lib/routes";
 
-/** Print / Save-as-PDF controls; hidden when the browser print stylesheet applies. */
+/** Print / Descargar / Compartir controls; hidden when the browser print stylesheet applies. */
 export function PrintQuoteActions({
   recordId,
+  quoteModel,
   autoPrint = false,
 }: {
   recordId: string;
+  quoteModel: QuotePdfModel;
   /** When true (e.g. `?print=1` from job detail), open the browser print dialog once content is ready. */
   autoPrint?: boolean;
 }) {
@@ -40,7 +44,8 @@ export function PrintQuoteActions({
 
   return (
     <div className="flex flex-wrap items-center gap-2 print:hidden">
-      <Button type="button" onClick={() => window.print()}>
+      <QuotePdfActions model={quoteModel} className="contents" />
+      <Button type="button" variant="outline" onClick={() => window.print()}>
         {copy.quotePdf.print}
       </Button>
       <Button asChild variant="outline">

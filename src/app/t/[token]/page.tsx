@@ -2,7 +2,9 @@ import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 
 import { ClientQuoteSummary } from "@/components/client-quote-summary";
+import { QuotePdfActions } from "@/components/quote-pdf-actions";
 import { Badge } from "@/components/ui/badge";
+import { buildQuotePdfModel } from "@/lib/calculations/quote-pdf";
 import { copy } from "@/lib/copy";
 import { getPublicSharedJob } from "@/lib/public-job";
 import { formatDateDisplay } from "@/lib/validations/maintenance";
@@ -38,9 +40,22 @@ export default async function PublicJobSharePage({
 
   const workshopName =
     job.workshopName?.trim() || copy.share.workshopFallback;
+  const quoteModel = buildQuotePdfModel({
+    workshopName,
+    jobTitle: job.title,
+    vehicleLabel: job.vehicleLabel,
+    customerName: job.customerName,
+    date: job.date,
+    km: job.km,
+    description: job.description,
+    ownerNotes: job.ownerNotes,
+    quote: job.quote,
+  });
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 py-8">
+      <QuotePdfActions model={quoteModel} />
+
       <header className="grid gap-2 border-b border-border pb-4">
         <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground">
           {workshopName}
