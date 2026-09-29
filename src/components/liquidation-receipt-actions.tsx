@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -39,19 +39,133 @@ function triggerDownload(file: File) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function isAbortError(error: unknown) {
+  return error instanceof DOMException && error.name === "AbortError";
+}
+
+function canShareFiles(file: File) {
+  if (typeof navigator.canShare !== "function") {
+    return false;
+  }
+  try {
+    return navigator.canShare({ files: [file] });
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Prefer sharing the PDF file; fall back to URL share so the OS sheet still opens
+ * when file share isn't supported (common on desktop) or after activation expires.
+ */
+export async function shareLiquidationReceipt(options: {
+  file: File;
+  shareUrl: string;
+  title: string;
+}): Promise<"files" | "url"> {
+  if (typeof navigator.share !== "function") {
+    throw new Error("share_unavailable");
+  }
+
+  const filePayload = {
+    files: [options.file],
+    title: options.title,
+    text: options.title,
+  };
+  // Try file share when canShare says yes, or when canShare is missing (older Safari).
+  const shouldTryFiles =
+    typeof navigator.canShare !== "function" || canShareFiles(options.file);
+
+  if (shouldTryFiles) {
+    try {
+      await navigator.share(filePayload);
+      return "files";
+    } catch (error) {
+      if (isAbortError(error)) {
+        throw error;
+      }
+      // Fall through to URL share (unsupported file type / lost user activation).
+    }
+  }
+
+  if (!options.shareUrl) {
+    throw new Error("share_unavailable");
+  }
+
+  await navigator.share({
+    title: options.title,
+    text: options.title,
+    url: options.shareUrl,
+  });
+  return "url";
+}
+
 export function LiquidationReceiptActions({
   model,
+  shareUrl,
   className,
 }: {
   model: LiquidationReceiptModel;
+  /** Absolute public liquidación URL for Web Share fallback. */
+  shareUrl: string;
   className?: string;
 }) {
   const [busy, setBusy] = useState<"download" | "share" | null>(null);
+  const cachedFileRef = useRef<File | null>(null);
+  const cacheKeyRef = useRef<string>("");
+  const preparingRef = useRef<Promise<File> | null>(null);
+
+  const cacheKey = [
+    model.workshopName,
+    model.customerName,
+    model.issuedAtLabel ?? "",
+    model.paymentMethodLabel ?? "",
+    model.paymentReference ?? "",
+    String(model.totalCents),
+    model.jobs.map((job) => job.jobTitle).join("|"),
+  ].join("::");
+
+  async function ensureFile() {
+    if (cachedFileRef.current && cacheKeyRef.current === cacheKey) {
+      return cachedFileRef.current;
+    }
+    if (preparingRef.current && cacheKeyRef.current === cacheKey) {
+      return preparingRef.current;
+    }
+
+    cacheKeyRef.current = cacheKey;
+    const pending = generateReceiptFile(model).then((file) => {
+      cachedFileRef.current = file;
+      return file;
+    });
+    preparingRef.current = pending;
+    try {
+      return await pending;
+    } finally {
+      if (preparingRef.current === pending) {
+        preparingRef.current = null;
+      }
+    }
+  }
+
+  // Prefetch so Compartir stays inside the user-activation window.
+  useEffect(() => {
+    let cancelled = false;
+    void ensureFile().catch(() => {
+      if (!cancelled) {
+        cachedFileRef.current = null;
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refresh when receipt identity changes
+  }, [cacheKey]);
 
   async function onDownload() {
     setBusy("download");
     try {
-      const file = await generateReceiptFile(model);
+      const file = await ensureFile();
       triggerDownload(file);
     } catch {
       toast.error(copy.liquidations.receipt.error);
@@ -63,22 +177,19 @@ export function LiquidationReceiptActions({
   async function onShare() {
     setBusy("share");
     try {
-      const file = await generateReceiptFile(model);
-      const payload = {
-        files: [file],
+      // Prefer cached file (prefetch). If still generating, wait briefly.
+      const file = await ensureFile();
+      await shareLiquidationReceipt({
+        file,
+        shareUrl,
         title: copy.liquidations.receipt.documentTitle,
-      };
-      if (
-        typeof navigator.share !== "function" ||
-        typeof navigator.canShare !== "function" ||
-        !navigator.canShare(payload)
-      ) {
-        toast.error(copy.liquidations.receipt.shareUnavailable);
+      });
+    } catch (error) {
+      if (isAbortError(error)) {
         return;
       }
-      await navigator.share(payload);
-    } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") {
+      if (error instanceof Error && error.message === "share_unavailable") {
+        toast.error(copy.liquidations.receipt.shareUnavailable);
         return;
       }
       toast.error(copy.liquidations.receipt.error);

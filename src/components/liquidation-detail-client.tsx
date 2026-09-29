@@ -260,7 +260,14 @@ export function LiquidationDetailClient({
               <p className="text-xs font-bold uppercase tracking-[0.08em]">
                 {copy.liquidations.receipt.documentTitle}
               </p>
-              <LiquidationReceiptActions model={receiptModel} />
+              <LiquidationReceiptActions
+                model={receiptModel}
+                shareUrl={
+                  typeof window !== "undefined"
+                    ? `${window.location.origin}${routes.publicLiquidation(liquidation.shareToken)}`
+                    : routes.publicLiquidation(liquidation.shareToken)
+                }
+              />
             </div>
           ) : null}
         </div>

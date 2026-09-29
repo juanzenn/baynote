@@ -226,7 +226,7 @@ export const copy = {
       share: "Compartir recibo",
       date: "Fecha",
       shareUnavailable:
-        "Este dispositivo no puede compartir el PDF. Usá Descargar.",
+        "Este dispositivo no puede compartir. Usá Descargar para guardar el PDF.",
       error: "No se pudo generar el recibo. Inténtalo de nuevo.",
     },
     noMethods:

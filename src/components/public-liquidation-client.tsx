@@ -37,8 +37,9 @@ import {
   revokeProcessedPreview,
   type ProcessedWorkshopImage,
 } from "@/lib/images/process";
-import type { PublicSharedLiquidation } from "@/lib/public-liquidation";
 import { centsToDollarString } from "@/lib/money";
+import type { PublicSharedLiquidation } from "@/lib/public-liquidation";
+import { routes } from "@/lib/routes";
 
 function formatUsd(cents: number) {
   return `$${centsToDollarString(cents)}`;
@@ -199,7 +200,14 @@ export function PublicLiquidationClient({
             <p className="text-xs font-bold uppercase tracking-[0.08em]">
               {copy.liquidations.receipt.documentTitle}
             </p>
-            <LiquidationReceiptActions model={receiptModel} />
+            <LiquidationReceiptActions
+              model={receiptModel}
+              shareUrl={
+                typeof window !== "undefined"
+                  ? `${window.location.origin}${routes.publicLiquidation(liquidation.shareToken)}`
+                  : routes.publicLiquidation(liquidation.shareToken)
+              }
+            />
           </div>
         ) : null}
 
