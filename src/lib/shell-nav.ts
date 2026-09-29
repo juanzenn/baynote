@@ -1,21 +1,122 @@
 import { copy } from "@/lib/copy";
 import { routes } from "@/lib/routes";
 
-export type ShellNavItem = { href: string; label: string };
+export type ShellNavLink = {
+  kind: "link";
+  id: string;
+  href: string;
+  label: string;
+};
 
-export function buildPrimaryNav(isOwner: boolean): ShellNavItem[] {
-  const items: ShellNavItem[] = [
-    { href: routes.home, label: copy.nav.home },
-    { href: routes.customers, label: copy.nav.customers },
-    { href: routes.vehicles, label: copy.nav.vehicles },
-    { href: routes.works, label: copy.nav.jobs },
+export type ShellNavSection = {
+  kind: "section";
+  id: string;
+  label: string;
+  items: ShellNavLink[];
+};
+
+export type ShellNavEntry = ShellNavLink | ShellNavSection;
+
+/** Three core destinations on the mobile bottom bar (+ Más). */
+export const MOBILE_PRIMARY_IDS = ["home", "customers", "jobs"] as const;
+
+/**
+ * App shell IA: leaf links plus named sections.
+ * Mobile bar: Inicio · Clientes · Trabajos · Más. Vehículos, owner Finanzas
+ * (Liquidaciones + future #140–#142), and Ajustes live in the Más drawer.
+ */
+export function buildShellNav(isOwner: boolean): ShellNavEntry[] {
+  const entries: ShellNavEntry[] = [
+    {
+      kind: "link",
+      id: "home",
+      href: routes.home,
+      label: copy.nav.home,
+    },
+    {
+      kind: "link",
+      id: "customers",
+      href: routes.customers,
+      label: copy.nav.customers,
+    },
+    {
+      kind: "link",
+      id: "vehicles",
+      href: routes.vehicles,
+      label: copy.nav.vehicles,
+    },
+    {
+      kind: "link",
+      id: "jobs",
+      href: routes.works,
+      label: copy.nav.jobs,
+    },
   ];
+
   if (isOwner) {
-    items.push({
-      href: routes.liquidations,
-      label: copy.nav.liquidations,
+    entries.push({
+      kind: "section",
+      id: "finances",
+      label: copy.nav.finances,
+      items: [
+        {
+          kind: "link",
+          id: "liquidations",
+          href: routes.liquidations,
+          label: copy.nav.liquidations,
+        },
+      ],
     });
   }
-  items.push({ href: routes.settings, label: copy.nav.settings });
-  return items;
+
+  entries.push({
+    kind: "link",
+    id: "settings",
+    href: routes.settings,
+    label: copy.nav.settings,
+  });
+
+  return entries;
+}
+
+/** Flat list for the desktop top bar (sections expand to their links). */
+export function flattenShellNav(entries: ShellNavEntry[]): ShellNavLink[] {
+  return entries.flatMap((entry) =>
+    entry.kind === "link" ? [entry] : entry.items,
+  );
+}
+
+export function isNavHrefActive(pathname: string, href: string) {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export function isSectionActive(pathname: string, section: ShellNavSection) {
+  return section.items.some((item) => isNavHrefActive(pathname, item.href));
+}
+
+export function mobilePrimaryLinks(entries: ShellNavEntry[]): ShellNavLink[] {
+  const primary = new Set<string>(MOBILE_PRIMARY_IDS);
+  return entries.filter(
+    (entry): entry is ShellNavLink =>
+      entry.kind === "link" && primary.has(entry.id),
+  );
+}
+
+/** Sections + secondary links shown inside the mobile Más drawer. */
+export function mobileMenuEntries(entries: ShellNavEntry[]): ShellNavEntry[] {
+  const primary = new Set<string>(MOBILE_PRIMARY_IDS);
+  return entries.filter(
+    (entry) => entry.kind === "section" || !primary.has(entry.id),
+  );
+}
+
+export function isMobileMenuActive(
+  pathname: string,
+  menuEntries: ShellNavEntry[],
+) {
+  return menuEntries.some((entry) =>
+    entry.kind === "link"
+      ? isNavHrefActive(pathname, entry.href)
+      : isSectionActive(pathname, entry),
+  );
 }
