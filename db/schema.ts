@@ -1169,6 +1169,139 @@ export const cajaMovements = pgTable(
   ],
 ).enableRLS();
 
+/**
+ * Outbound member payment destinations (ADR 0009 / #177).
+ * Same kind + field shape as workshop_payment_methods; bonded to a member.
+ */
+export const memberPaymentMethods = pgTable(
+  "member_payment_methods",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workshopId: uuid("workshop_id")
+      .notNull()
+      .references(() => workshops.id, { onDelete: "cascade" }),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "restrict" }),
+    memberUserId: uuid("member_user_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    kind: paymentMethodKind("kind").notNull(),
+    enabled: boolean("enabled").notNull().default(false),
+    banco: text("banco"),
+    telefono: text("telefono"),
+    cedula: text("cedula"),
+    numeroCuenta: text("numero_cuenta"),
+    email: text("email"),
+    binanceId: text("binance_id"),
+    ...timestamps,
+  },
+  (table) => [
+    index("member_payment_methods_workshop_id_idx").on(table.workshopId),
+    index("member_payment_methods_member_user_id_idx").on(table.memberUserId),
+    uniqueIndex("member_payment_methods_workshop_member_kind_uidx").on(
+      table.workshopId,
+      table.memberUserId,
+      table.kind,
+    ),
+    pgPolicy("member_payment_methods_owner_all", {
+      as: "permissive",
+      for: "all",
+      to: authenticatedRole,
+      using: ownerOfWorkshop(table.workshopId),
+      withCheck: ownerOfWorkshop(table.workshopId),
+    }),
+  ],
+).enableRLS();
+
+/** Service-provider log book kinds (Finanzas → Proveedores). */
+export const serviceProviderKind = pgEnum("service_provider_kind", [
+  "delivery",
+  "parts_store",
+  "machine_shop",
+  "other",
+]);
+
+/**
+ * Service providers (ADR 0009 / #177). Owner CRUD under Finanzas.
+ * Payment destinations live in provider_payment_methods.
+ */
+export const serviceProviders = pgTable(
+  "service_providers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workshopId: uuid("workshop_id")
+      .notNull()
+      .references(() => workshops.id, { onDelete: "cascade" }),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "restrict" }),
+    name: text("name").notNull(),
+    kind: serviceProviderKind("kind").notNull(),
+    notes: text("notes"),
+    status: entityStatus("status").notNull().default("active"),
+    ...timestamps,
+  },
+  (table) => [
+    index("service_providers_workshop_id_idx").on(table.workshopId),
+    index("service_providers_workshop_status_idx").on(
+      table.workshopId,
+      table.status,
+    ),
+    check("service_providers_name_not_blank", sql`btrim(${table.name}) <> ''`),
+    pgPolicy("service_providers_owner_all", {
+      as: "permissive",
+      for: "all",
+      to: authenticatedRole,
+      using: ownerOfWorkshop(table.workshopId),
+      withCheck: ownerOfWorkshop(table.workshopId),
+    }),
+  ],
+).enableRLS();
+
+/**
+ * Provider outbound payment destinations — same shape as workshop methods.
+ */
+export const providerPaymentMethods = pgTable(
+  "provider_payment_methods",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workshopId: uuid("workshop_id")
+      .notNull()
+      .references(() => workshops.id, { onDelete: "cascade" }),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "restrict" }),
+    providerId: uuid("provider_id")
+      .notNull()
+      .references(() => serviceProviders.id, { onDelete: "cascade" }),
+    kind: paymentMethodKind("kind").notNull(),
+    enabled: boolean("enabled").notNull().default(false),
+    banco: text("banco"),
+    telefono: text("telefono"),
+    cedula: text("cedula"),
+    numeroCuenta: text("numero_cuenta"),
+    email: text("email"),
+    binanceId: text("binance_id"),
+    ...timestamps,
+  },
+  (table) => [
+    index("provider_payment_methods_workshop_id_idx").on(table.workshopId),
+    index("provider_payment_methods_provider_id_idx").on(table.providerId),
+    uniqueIndex("provider_payment_methods_provider_kind_uidx").on(
+      table.providerId,
+      table.kind,
+    ),
+    pgPolicy("provider_payment_methods_owner_all", {
+      as: "permissive",
+      for: "all",
+      to: authenticatedRole,
+      using: ownerOfWorkshop(table.workshopId),
+      withCheck: ownerOfWorkshop(table.workshopId),
+    }),
+  ],
+).enableRLS();
+
 export type Profile = typeof profiles.$inferSelect;
 export type NewProfile = typeof profiles.$inferInsert;
 export type Workshop = typeof workshops.$inferSelect;
@@ -1187,3 +1320,6 @@ export type WorkshopPaymentMethod = typeof workshopPaymentMethods.$inferSelect;
 export type Liquidation = typeof liquidations.$inferSelect;
 export type LiquidatableUnit = typeof liquidatableUnits.$inferSelect;
 export type CajaMovement = typeof cajaMovements.$inferSelect;
+export type MemberPaymentMethod = typeof memberPaymentMethods.$inferSelect;
+export type ServiceProvider = typeof serviceProviders.$inferSelect;
+export type ProviderPaymentMethod = typeof providerPaymentMethods.$inferSelect;

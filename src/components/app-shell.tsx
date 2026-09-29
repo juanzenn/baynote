@@ -5,10 +5,12 @@ import {
   Car,
   ClipboardList,
   Home,
+  Landmark,
   Menu,
   PiggyBank,
   Plus,
   Settings,
+  Truck,
   Users,
   Wallet,
   X,
@@ -50,6 +52,8 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   settings: Settings,
   liquidations: Banknote,
   caja: PiggyBank,
+  destinos: Landmark,
+  providers: Truck,
 };
 
 export function ShellDesktopNav({ entries }: { entries: ShellNavEntry[] }) {

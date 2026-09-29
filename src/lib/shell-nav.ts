@@ -23,7 +23,7 @@ export const MOBILE_PRIMARY_IDS = ["home", "customers", "jobs"] as const;
 /**
  * App shell IA: leaf links plus named sections.
  * Mobile bar: Inicio · Clientes · Trabajos · Más. Vehículos, owner Finanzas
- * (Liquidaciones + Caja / ADR 0009 slices), and Ajustes live in the Más drawer.
+ * (Liquidaciones + Caja / Destinos / Proveedores — ADR 0009 slices), and Ajustes live in the Más drawer.
  */
 export function buildShellNav(isOwner: boolean): ShellNavEntry[] {
   const entries: ShellNavEntry[] = [
@@ -70,6 +70,18 @@ export function buildShellNav(isOwner: boolean): ShellNavEntry[] {
           id: "caja",
           href: routes.caja,
           label: copy.nav.caja,
+        },
+        {
+          kind: "link",
+          id: "destinos",
+          href: routes.destinos,
+          label: copy.nav.destinos,
+        },
+        {
+          kind: "link",
+          id: "providers",
+          href: routes.providers,
+          label: copy.nav.providers,
         },
       ],
     });

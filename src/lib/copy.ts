@@ -14,6 +14,8 @@ export const copy = {
     finances: "Finanzas",
     liquidations: "Liquidaciones",
     caja: "Caja",
+    destinos: "Destinos",
+    providers: "Proveedores",
     addWork: "Agregar trabajo",
     settings: "Ajustes",
     primaryLabel: "Navegación principal",
@@ -155,6 +157,83 @@ export const copy = {
       binanceId: "Indica el correo o ID de Binance.",
       save: "No se pudieron guardar los métodos de pago.",
       load: "No se pudieron cargar los métodos de pago.",
+      requireEnabled: "Activa al menos un destino de pago.",
+    },
+  },
+
+  destinos: {
+    title: "Destinos",
+    helper:
+      "Configura cómo pagar a cada miembro del taller. Harán falta cuando registres nómina.",
+    helperTooltip:
+      "Estos destinos son de salida (pagos del taller). Ajustes → Pagos sigue siendo solo para cobrar al cliente.",
+    members: "Equipo",
+    empty: "Todavía no hay miembros en el taller.",
+    emptyHint: "Invita a alguien desde Ajustes → Equipo.",
+    configure: "Configurar",
+    memberTitle: "Destinos del miembro",
+    save: "Guardar destinos",
+    saved: "Destinos guardados.",
+    enabledCount: (count: number) =>
+      count === 1 ? "1 destino activo" : `${count} destinos activos`,
+    noneEnabled: "Sin destinos activos",
+    roles: {
+      owner: "Propietario",
+      member: "Miembro",
+    },
+    errors: {
+      save: "No se pudieron guardar los destinos.",
+      load: "No se pudieron cargar los destinos.",
+      member: "No encontramos a ese miembro en el taller.",
+      notFound: "No encontramos a ese miembro.",
+    },
+  },
+
+  providers: {
+    title: "Proveedores",
+    helper:
+      "Registro de conductores, casas de repuestos y talleres de máquina. Cada uno necesita al menos un destino de pago.",
+    helperTooltip:
+      "Los proveedores viven en Finanzas. Más adelante podrás pagarles desde aquí con cargo a Caja.",
+    add: "Nuevo proveedor",
+    edit: "Editar proveedor",
+    empty: "Todavía no hay proveedores.",
+    emptyHint: "Agrega el primero para guardar sus datos de pago.",
+    name: "Nombre",
+    namePlaceholder: "Ej. Delivery Carlos",
+    kind: "Tipo",
+    notes: "Notas",
+    notesPlaceholder: "Contacto, horarios, etc.",
+    destinations: "Destinos de pago",
+    save: "Guardar proveedor",
+    saved: "Proveedor guardado.",
+    archive: "Archivar",
+    archived: "Proveedor archivado.",
+    restore: "Restaurar",
+    restored: "Proveedor restaurado.",
+    archiveConfirmTitle: "¿Archivar este proveedor?",
+    archiveConfirmBody:
+      "Deja de aparecer en la lista activa. Puedes restaurarlo después.",
+    archiveConfirmAction: "Archivar",
+    showArchived: "Mostrar archivados",
+    hideArchived: "Ocultar archivados",
+    archivedBadge: "Archivado",
+    enabledCount: (count: number) =>
+      count === 1 ? "1 destino activo" : `${count} destinos activos`,
+    kinds: {
+      delivery: "Delivery",
+      parts_store: "Casa de repuestos",
+      machine_shop: "Taller de máquina",
+      other: "Otro",
+    },
+    errors: {
+      name: "Indica el nombre del proveedor.",
+      notes: "Las notas son demasiado largas.",
+      save: "No se pudo guardar el proveedor.",
+      load: "No se pudieron cargar los proveedores.",
+      notFound: "No encontramos ese proveedor.",
+      archive: "No se pudo archivar el proveedor.",
+      restore: "No se pudo restaurar el proveedor.",
     },
   },
 

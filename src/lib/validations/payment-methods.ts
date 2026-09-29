@@ -109,3 +109,16 @@ export function paymentMethodToColumns(values: PaymentMethodFormValues) {
 export function isPaymentMethodKind(value: string): value is PaymentMethodKind {
   return (paymentMethodKinds as readonly string[]).includes(value);
 }
+
+/** At least one enabled destination (required for provider create/update). */
+export const paymentMethodsRequireEnabledSchema = paymentMethodsBatchSchema.superRefine(
+  (values, ctx) => {
+    if (!values.methods.some((method) => method.enabled)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["methods"],
+        message: copy.paymentMethods.errors.requireEnabled,
+      });
+    }
+  },
+);

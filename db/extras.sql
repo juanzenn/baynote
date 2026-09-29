@@ -296,6 +296,54 @@ begin
 
     grant select, insert, update, delete on table public.caja_movements to authenticated;
   end if;
+
+  -- Economics: member outbound destinations — owner only (ADR 0009 / #177).
+  if to_regclass('public.member_payment_methods') is not null then
+    alter table public.member_payment_methods enable row level security;
+
+    drop policy if exists "member_payment_methods_owner_all" on public.member_payment_methods;
+
+    create policy "member_payment_methods_owner_all"
+      on public.member_payment_methods
+      for all
+      to authenticated
+      using (public.is_workshop_owner(workshop_id))
+      with check (public.is_workshop_owner(workshop_id));
+
+    grant select, insert, update, delete on table public.member_payment_methods to authenticated;
+  end if;
+
+  -- Economics: service providers — owner only (ADR 0009 / #177).
+  if to_regclass('public.service_providers') is not null then
+    alter table public.service_providers enable row level security;
+
+    drop policy if exists "service_providers_owner_all" on public.service_providers;
+
+    create policy "service_providers_owner_all"
+      on public.service_providers
+      for all
+      to authenticated
+      using (public.is_workshop_owner(workshop_id))
+      with check (public.is_workshop_owner(workshop_id));
+
+    grant select, insert, update, delete on table public.service_providers to authenticated;
+  end if;
+
+  -- Economics: provider destinations — owner only (ADR 0009 / #177).
+  if to_regclass('public.provider_payment_methods') is not null then
+    alter table public.provider_payment_methods enable row level security;
+
+    drop policy if exists "provider_payment_methods_owner_all" on public.provider_payment_methods;
+
+    create policy "provider_payment_methods_owner_all"
+      on public.provider_payment_methods
+      for all
+      to authenticated
+      using (public.is_workshop_owner(workshop_id))
+      with check (public.is_workshop_owner(workshop_id));
+
+    grant select, insert, update, delete on table public.provider_payment_methods to authenticated;
+  end if;
 end;
 $$;
 

@@ -24,7 +24,7 @@ describe("buildShellNav", () => {
     ]);
   });
 
-  it("gives owners a Finanzas section containing Liquidaciones and Caja", () => {
+  it("gives owners a Finanzas section containing Liquidaciones, Caja, Destinos, and Proveedores", () => {
     const entries = buildShellNav(true);
     const finances = entries.find((entry) => entry.id === "finances");
     expect(finances?.kind).toBe("section");
@@ -44,6 +44,18 @@ describe("buildShellNav", () => {
         href: routes.caja,
         label: copy.nav.caja,
       },
+      {
+        kind: "link",
+        id: "destinos",
+        href: routes.destinos,
+        label: copy.nav.destinos,
+      },
+      {
+        kind: "link",
+        id: "providers",
+        href: routes.providers,
+        label: copy.nav.providers,
+      },
     ]);
 
     expect(flattenShellNav(entries).map((item) => item.href)).toEqual([
@@ -53,6 +65,8 @@ describe("buildShellNav", () => {
       routes.works,
       routes.liquidations,
       routes.caja,
+      routes.destinos,
+      routes.providers,
       routes.settings,
     ]);
   });
@@ -101,6 +115,8 @@ describe("nav active helpers", () => {
 
     expect(isSectionActive("/liquidaciones/nueva", finances)).toBe(true);
     expect(isSectionActive("/caja", finances)).toBe(true);
+    expect(isSectionActive("/destinos", finances)).toBe(true);
+    expect(isSectionActive("/proveedores/nuevo", finances)).toBe(true);
     expect(isSectionActive("/inicio", finances)).toBe(false);
   });
 });
