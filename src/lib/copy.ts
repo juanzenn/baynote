@@ -228,6 +228,12 @@ export const copy = {
     clientProof: "Comprobante",
     clientProofMissing: "Sin imagen",
     clientSubmittedAt: "Enviado",
+    receipt: {
+      documentTitle: "Recibo de pago",
+      download: "Descargar recibo",
+      date: "Fecha",
+      error: "No se pudo generar el recibo. Inténtalo de nuevo.",
+    },
     noMethods:
       "Configurá al menos un método de pago en Ajustes → Pagos antes de enviar la orden.",
     public: {
@@ -639,11 +645,16 @@ export const copy = {
   },
 
   quotePdf: {
-    print: "Imprimir cotización PDF",
+    print: "Imprimir",
     documentTitle: "Cotización",
-    printHint: "Usa Imprimir → Guardar como PDF en el teléfono o la computadora.",
+    download: "Descargar cotización",
+    customer: "Cliente",
+    vehicle: "Vehículo",
+    printHint:
+      "Descargá el PDF o usá Imprimir → Guardar como PDF en el teléfono o la computadora.",
     printHintAuto:
-      "Se abre el diálogo de impresión. Elige Guardar como PDF si lo necesitas. Si no apareció, usa el botón.",
+      "Se abre el diálogo de impresión. Elige Guardar como PDF si lo necesitas. Si no apareció, usa Descargar o Imprimir.",
+    error: "No se pudo generar la cotización. Inténtalo de nuevo.",
     backToJob: "Volver al trabajo",
   },
 

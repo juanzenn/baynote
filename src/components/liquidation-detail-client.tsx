@@ -14,6 +14,7 @@ import {
 } from "@/lib/actions/liquidations";
 import { CollapseChevron } from "@/components/collapse-chevron";
 import { ImagePicker } from "@/components/image-picker";
+import { LiquidationReceiptActions } from "@/components/liquidation-receipt-actions";
 import { LiquidationStatusBadge } from "@/components/liquidation-status-badge";
 import { PaymentMethodDestinations } from "@/components/payment-method-destinations";
 import { Button } from "@/components/ui/button";
@@ -35,6 +36,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  buildLiquidationReceiptFromUnits,
+  liquidationReceiptAvailable,
+} from "@/lib/calculations/liquidation-receipt";
 import { copy } from "@/lib/copy";
 import type {
   LiquidatableKind,
@@ -98,9 +103,11 @@ function GroupCheckbox({
 export function LiquidationDetailClient({
   liquidation,
   paymentMethods,
+  workshopName,
 }: {
   liquidation: LiquidationDetail;
   paymentMethods: WorkshopPaymentMethodRow[];
+  workshopName: string;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -147,6 +154,24 @@ export function LiquidationDetailClient({
     typeof window !== "undefined"
       ? `${window.location.origin}${routes.publicLiquidation(liquidation.shareToken)}`
       : routes.publicLiquidation(liquidation.shareToken);
+
+  const showReceipt = liquidationReceiptAvailable(liquidation.status);
+  const receiptModel = useMemo(() => {
+    if (!showReceipt) {
+      return null;
+    }
+    return buildLiquidationReceiptFromUnits({
+      workshopName,
+      customerName: liquidation.customerName,
+      confirmedAt: liquidation.confirmedAt,
+      clientSubmittedAt: liquidation.clientSubmittedAt,
+      paymentMethodLabel: liquidation.clientPaymentMethodKind
+        ? copy.paymentMethods.kinds[liquidation.clientPaymentMethodKind]
+        : null,
+      paymentReference: liquidation.clientPaymentReference,
+      units: liquidation.units,
+    });
+  }, [liquidation, showReceipt, workshopName]);
 
   function toggleUnit(unitId: string, checked: boolean) {
     setSelected((prev) => {
@@ -230,6 +255,14 @@ export function LiquidationDetailClient({
               {copy.liquidations.shareLink}
             </Button>
           </div>
+          {receiptModel ? (
+            <div className="grid gap-2 border-t border-border pt-3">
+              <p className="text-xs font-bold uppercase tracking-[0.08em]">
+                {copy.liquidations.receipt.documentTitle}
+              </p>
+              <LiquidationReceiptActions model={receiptModel} />
+            </div>
+          ) : null}
         </div>
       ) : null}
 

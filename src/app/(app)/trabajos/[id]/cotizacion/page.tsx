@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ClientQuoteSummary } from "@/components/client-quote-summary";
 import { PrintQuoteActions } from "@/components/print-quote-actions";
 import { buildClientQuote } from "@/lib/calculations/client-quote";
+import { buildQuotePdfModel } from "@/lib/calculations/quote-pdf";
 import { copy } from "@/lib/copy";
 import { listRecordLabor } from "@/lib/labor";
 import { getMaintenanceRecord } from "@/lib/maintenance";
@@ -70,10 +71,24 @@ export default async function TrabajoQuotePage({
   );
 
   const workshopName = workshopDisplayName(profile);
+  const quoteModel = buildQuotePdfModel({
+    workshopName,
+    jobTitle: record.title,
+    vehicleLabel: record.vehicleLabel,
+    customerName: record.customerName,
+    date: record.date,
+    km: record.km,
+    description: record.description,
+    quote,
+  });
 
   return (
     <div className="page-frame quote-print-root">
-      <PrintQuoteActions recordId={record.id} autoPrint={autoPrint} />
+      <PrintQuoteActions
+        recordId={record.id}
+        quoteModel={quoteModel}
+        autoPrint={autoPrint}
+      />
 
       <article className="mx-auto grid w-full max-w-2xl gap-6">
         <header className="grid gap-2 border-b border-border pb-4">

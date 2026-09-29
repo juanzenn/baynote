@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { CollapseChevron } from "@/components/collapse-chevron";
 import { ImagePicker } from "@/components/image-picker";
+import { LiquidationReceiptActions } from "@/components/liquidation-receipt-actions";
 import { PaymentMethodDestinations } from "@/components/payment-method-destinations";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,14 +27,18 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { submitLiquidationPaymentPublic } from "@/lib/actions/public-liquidation";
+import {
+  buildLiquidationReceiptModel,
+  liquidationReceiptAvailable,
+} from "@/lib/calculations/liquidation-receipt";
 import { groupPublicLiquidationLinesByJob } from "@/lib/calculations/public-liquidation-lines";
 import { copy } from "@/lib/copy";
 import {
   revokeProcessedPreview,
   type ProcessedWorkshopImage,
 } from "@/lib/images/process";
-import type { PublicSharedLiquidation } from "@/lib/public-liquidation";
 import { centsToDollarString } from "@/lib/money";
+import type { PublicSharedLiquidation } from "@/lib/public-liquidation";
 
 function formatUsd(cents: number) {
   return `$${centsToDollarString(cents)}`;
@@ -138,6 +143,23 @@ export function PublicLiquidationClient({
     liquidation.workshopName?.trim() ||
     copy.liquidations.public.workshopFallback;
 
+  const receiptModel = useMemo(() => {
+    if (!liquidationReceiptAvailable(liquidation.status)) {
+      return null;
+    }
+    return buildLiquidationReceiptModel({
+      workshopName,
+      customerName: liquidation.customerName ?? "—",
+      confirmedAt: liquidation.confirmedAt,
+      clientSubmittedAt: liquidation.clientSubmittedAt,
+      paymentMethodLabel: liquidation.clientPaymentMethodKind
+        ? copy.paymentMethods.kinds[liquidation.clientPaymentMethodKind]
+        : null,
+      paymentReference: liquidation.clientPaymentReference,
+      lines: liquidation.lines,
+    });
+  }, [liquidation, workshopName]);
+
   return (
     <Card className="mb-6 shadow-sm md:mb-8">
       <CardHeader className="border-b border-border pb-4">
@@ -170,6 +192,15 @@ export function PublicLiquidationClient({
           <p className="rounded-xl border border-border bg-muted/50 px-4 py-3 text-sm">
             {banner}
           </p>
+        ) : null}
+
+        {receiptModel ? (
+          <div className="grid gap-2">
+            <p className="text-xs font-bold uppercase tracking-[0.08em]">
+              {copy.liquidations.receipt.documentTitle}
+            </p>
+            <LiquidationReceiptActions model={receiptModel} />
+          </div>
         ) : null}
 
         {accepting ? (
