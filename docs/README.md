@@ -20,6 +20,6 @@
 | [0006](./adr/0006-subscription-tiers.md) | Deferred | Subscriptions / tiers → #118 |
 | [0007](./adr/0007-encryption-at-rest.md) | Deferred | Encryption at rest → #114 |
 | [0008](./adr/0008-liquidations-resource.md) | Accepted | Liquidaciones resource + public payment page → #139 |
-| [0009](./adr/0009-caja-and-payable-lines.md) | Accepted (model) | Caja cash ledger + payable owe lines (slice issues in `.github/issue-bodies/caja-*.md`) |
+| [0009](./adr/0009-caja-and-payable-lines.md) | Accepted (model) | Caja cash ledger + payable owe lines → #176–#181 |
 
 Agent entrypoint: root [`AGENTS.md`](../AGENTS.md).

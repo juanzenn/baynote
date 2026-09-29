@@ -55,11 +55,11 @@ Created from **liquidated** `liquidatable_units` after a liquidación completes 
 
 ### Slice order
 
-1. **Caja** — schema + credit on confirm/manual + backfill + owner balance UI  
-2. **Destinations** — member methods + providers (Finanzas)  
-3. **Owe lines + Nómina** — create/assign/pay member lines; debit Caja  
-4. **Proveedores + Utilidad** — pay providers; profit retiro  
-5. **Resumen** — overview (owner/member)
+1. **Caja** (#176) — schema + credit on confirm/manual + backfill + owner balance UI  
+2. **Destinations** (#177) — member methods + providers (Finanzas)  
+3. **Owe lines + Nómina** (#178) — create/assign/pay member lines; debit Caja  
+4. **Proveedores + Utilidad** (#180) — pay providers; profit retiro  
+5. **Resumen** (#181) — overview (owner/member)
 
 ## Consequences
 
