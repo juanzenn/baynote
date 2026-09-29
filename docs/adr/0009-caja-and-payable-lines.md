@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (product model); Slice 1 implementation pending
 - **Date:** 2026-09-29
-- **Related:** [#139](https://github.com/juanzenn/baynote/issues/139) (liquidaciones); ADR 0002 (cents); ADR 0004 (owner gates); ADR 0008 (liquidaciones); successor issues for Caja / destinations / nómina / proveedores / resumen (see `.github/issue-bodies/caja-*.md`)
+- **Related:** [#139](https://github.com/juanzenn/baynote/issues/139) (liquidaciones); [#176](https://github.com/juanzenn/baynote/issues/176) Caja; [#177](https://github.com/juanzenn/baynote/issues/177) destinations; [#178](https://github.com/juanzenn/baynote/issues/178) owe lines/nómina; [#180](https://github.com/juanzenn/baynote/issues/180) proveedores/utilidad; [#181](https://github.com/juanzenn/baynote/issues/181) resumen; ADR 0002 (cents); ADR 0004 (owner gates); ADR 0008 (liquidaciones)
 
 ## Context
 
