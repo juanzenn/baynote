@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Banknote,
   Car,
   ClipboardList,
   Home,
@@ -46,7 +47,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   jobs: ClipboardList,
   finances: Wallet,
   settings: Settings,
-  liquidations: Wallet,
+  liquidations: Banknote,
 };
 
 export function ShellDesktopNav({ entries }: { entries: ShellNavEntry[] }) {
@@ -363,13 +364,9 @@ function MenuSection({
         </h2>
       </div>
       <ul className="border border-border">
-        {section.items.map((item, index) => (
+        {section.items.map((item) => (
           <li key={item.id} className="border-b border-border last:border-b-0">
-            <DrawerLink
-              item={item}
-              index={index}
-              onNavigate={onNavigate}
-            />
+            <MenuLeafLink item={item} onNavigate={onNavigate} bordered={false} />
           </li>
         ))}
       </ul>
@@ -380,9 +377,11 @@ function MenuSection({
 function MenuLeafLink({
   item,
   onNavigate,
+  bordered = true,
 }: {
   item: ShellNavLink;
   onNavigate: () => void;
+  bordered?: boolean;
 }) {
   const pathname = usePathname();
   const active = isNavHrefActive(pathname, item.href);
@@ -394,7 +393,8 @@ function MenuLeafLink({
       aria-current={active ? "page" : undefined}
       onClick={onNavigate}
       className={cn(
-        "flex items-center gap-3 border border-border px-3 py-3.5 transition-colors",
+        "flex items-center gap-3 px-3 py-3.5 transition-colors",
+        bordered && "border border-border",
         active
           ? "bg-primary text-primary-foreground"
           : "text-foreground hover:bg-muted",
@@ -404,44 +404,6 @@ function MenuLeafLink({
       <span className="text-[12px] font-bold uppercase tracking-[0.12em]">
         {item.label}
       </span>
-    </Link>
-  );
-}
-
-function DrawerLink({
-  item,
-  index,
-  onNavigate,
-}: {
-  item: ShellNavLink;
-  index: number;
-  onNavigate: () => void;
-}) {
-  const pathname = usePathname();
-  const active = isNavHrefActive(pathname, item.href);
-  const number = String(index + 1).padStart(2, "0");
-
-  return (
-    <Link
-      href={item.href}
-      aria-current={active ? "page" : undefined}
-      onClick={onNavigate}
-      className={cn(
-        "flex items-baseline gap-3 px-3 py-3.5 text-[12px] font-bold uppercase tracking-[0.12em] transition-colors",
-        active
-          ? "bg-primary text-primary-foreground"
-          : "text-foreground hover:bg-muted",
-      )}
-    >
-      <span
-        className={cn(
-          "stat-value text-lg",
-          active ? "text-primary-foreground" : "text-muted-foreground",
-        )}
-      >
-        {number}
-      </span>
-      <span>{item.label}</span>
     </Link>
   );
 }
