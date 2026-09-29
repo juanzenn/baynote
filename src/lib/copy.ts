@@ -223,11 +223,7 @@ export const copy = {
     receipt: {
       documentTitle: "Recibo de pago",
       download: "Descargar recibo",
-      share: "Compartir recibo",
       date: "Fecha",
-      linkCopied: "Enlace del recibo copiado. Pegalo en WhatsApp u otra app.",
-      shareUnavailable:
-        "No se pudo abrir compartir. Usá Descargar para guardar el PDF.",
       error: "No se pudo generar el recibo. Inténtalo de nuevo.",
     },
     noMethods:
