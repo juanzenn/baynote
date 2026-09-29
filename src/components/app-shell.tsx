@@ -3,12 +3,15 @@
 import {
   Banknote,
   Car,
+  ChevronDown,
   ClipboardList,
   Home,
+  Landmark,
   Menu,
   PiggyBank,
   Plus,
   Settings,
+  Truck,
   Users,
   Wallet,
   X,
@@ -21,6 +24,11 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ShellClock } from "@/components/shell-clock";
 import { Button } from "@/components/ui/button";
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
   Sheet,
   SheetContent,
   SheetDescription,
@@ -29,9 +37,9 @@ import {
 } from "@/components/ui/sheet";
 import { copy } from "@/lib/copy";
 import {
-  flattenShellNav,
   isMobileMenuActive,
   isNavHrefActive,
+  isSectionActive,
   mobileMenuEntries,
   mobilePrimaryLinks,
   type ShellNavEntry,
@@ -50,19 +58,29 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   settings: Settings,
   liquidations: Banknote,
   caja: PiggyBank,
+  cuentas: Landmark,
+  providers: Truck,
 };
 
+/**
+ * Desktop top bar: leaf links stay flat; Finanzas (and future sections)
+ * open as a mega menu so the bar does not grow with every economics module.
+ */
 export function ShellDesktopNav({ entries }: { entries: ShellNavEntry[] }) {
-  const items = flattenShellNav(entries);
-
   return (
     <nav className="hidden md:block" aria-label={copy.nav.primaryLabel}>
       <ul className="flex items-center gap-1">
-        {items.map((item) => (
-          <li key={item.id}>
-            <DesktopNavLink item={item} />
-          </li>
-        ))}
+        {entries.map((entry) =>
+          entry.kind === "section" ? (
+            <li key={entry.id}>
+              <DesktopSectionMegaMenu section={entry} />
+            </li>
+          ) : (
+            <li key={entry.id}>
+              <DesktopNavLink item={entry} />
+            </li>
+          ),
+        )}
       </ul>
     </nav>
   );
@@ -182,6 +200,9 @@ function Brand({ workshopName }: { workshopName: string }) {
   );
 }
 
+const desktopNavTriggerClass =
+  "inline-flex items-center gap-1 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.1em] transition-colors";
+
 function DesktopNavLink({ item }: { item: ShellNavLink }) {
   const pathname = usePathname();
   const active = isNavHrefActive(pathname, item.href);
@@ -191,7 +212,7 @@ function DesktopNavLink({ item }: { item: ShellNavLink }) {
       href={item.href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "inline-flex items-center px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.1em] transition-colors",
+        desktopNavTriggerClass,
         active
           ? "bg-foreground text-background"
           : "text-muted-foreground hover:text-foreground",
@@ -199,6 +220,88 @@ function DesktopNavLink({ item }: { item: ShellNavLink }) {
     >
       {item.label}
     </Link>
+  );
+}
+
+function DesktopSectionMegaMenu({ section }: { section: ShellNavSection }) {
+  const pathname = usePathname();
+  const active = isSectionActive(pathname, section);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-haspopup="dialog"
+          aria-label={
+            open
+              ? copy.nav.closeSection(section.label)
+              : copy.nav.openSection(section.label)
+          }
+          className={cn(
+            desktopNavTriggerClass,
+            active || open
+              ? "bg-foreground text-background"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          {section.label}
+          <ChevronDown
+            className={cn(
+              "size-3.5 transition-transform",
+              open && "rotate-180",
+            )}
+            aria-hidden
+          />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        sideOffset={8}
+        className="w-[min(22rem,calc(100vw-2rem))] rounded-none border border-border bg-background p-0 shadow-none"
+      >
+        <div className="border-b border-border px-3 py-2">
+          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+            {section.label}
+          </p>
+        </div>
+        <ul className="grid grid-cols-2">
+          {section.items.map((item) => {
+            const itemActive = isNavHrefActive(pathname, item.href);
+            const Icon = NAV_ICONS[item.id] ?? Wallet;
+            return (
+              <li
+                key={item.id}
+                className="border-b border-r border-border odd:[&:last-child]:border-r-0 even:border-r-0"
+              >
+                <Link
+                  href={item.href}
+                  aria-current={itemActive ? "page" : undefined}
+                  onClick={() => setOpen(false)}
+                  className={cn(
+                    "flex h-full min-h-16 flex-col items-start justify-center gap-2 px-3 py-3 transition-colors",
+                    itemActive
+                      ? "bg-primary text-primary-foreground"
+                      : "text-foreground hover:bg-muted",
+                  )}
+                >
+                  <Icon className="size-4 shrink-0" aria-hidden />
+                  <span className="text-[11px] font-bold uppercase tracking-[0.1em]">
+                    {item.label}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </PopoverContent>
+    </Popover>
   );
 }
 

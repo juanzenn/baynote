@@ -10,7 +10,8 @@ export const paymentMethodKinds = [
 
 export type PaymentMethodKind = (typeof paymentMethodKinds)[number];
 
-export type WorkshopPaymentMethodRow = {
+/** Shared destination field shape (workshop / member / provider). */
+export type PaymentDestinationRow = {
   id: string;
   kind: PaymentMethodKind;
   enabled: boolean;
@@ -21,6 +22,18 @@ export type WorkshopPaymentMethodRow = {
   email: string | null;
   binanceId: string | null;
 };
+
+export type WorkshopPaymentMethodRow = PaymentDestinationRow;
+
+/** Service provider kinds under Finanzas → Proveedores (ADR 0009). */
+export const serviceProviderKinds = [
+  "delivery",
+  "parts_store",
+  "machine_shop",
+  "other",
+] as const;
+
+export type ServiceProviderKind = (typeof serviceProviderKinds)[number];
 
 export const liquidationStatuses = [
   "in_progress",

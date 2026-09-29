@@ -14,6 +14,8 @@ export const copy = {
     finances: "Finanzas",
     liquidations: "Liquidaciones",
     caja: "Caja",
+    cuentas: "Cuentas",
+    providers: "Proveedores",
     addWork: "Agregar trabajo",
     settings: "Ajustes",
     primaryLabel: "Navegación principal",
@@ -128,7 +130,7 @@ export const copy = {
 
   paymentMethods: {
     title: "Métodos de pago",
-    hint: "Configura cómo recibes pagos en el taller. Solo el propietario ve esta sección.",
+    hint: "Configura cómo recibes pagos en el taller. El propietario también usa estos datos cuando se le paga desde Caja. Solo el propietario ve esta sección.",
     enabled: "Activo",
     banco: "Banco",
     telefono: "Teléfono",
@@ -155,6 +157,87 @@ export const copy = {
       binanceId: "Indica el correo o ID de Binance.",
       save: "No se pudieron guardar los métodos de pago.",
       load: "No se pudieron cargar los métodos de pago.",
+      requireEnabled: "Activa al menos una cuenta de pago.",
+    },
+  },
+
+  cuentas: {
+    title: "Cuentas",
+    helper:
+      "Cuentas donde pagas a cada miembro del taller. Harán falta cuando registres nómina.",
+    helperTooltip:
+      "El propietario usa los métodos de Ajustes → Pagos (los mismos con los que cobra al cliente). Aquí solo configuras las cuentas del resto del equipo.",
+    members: "Equipo",
+    empty: "Todavía no hay miembros en el taller.",
+    emptyHint: "Invita a alguien desde Ajustes → Equipo.",
+    configure: "Configurar",
+    openPagos: "Ver en Pagos",
+    ownerUsesPagos: "Usa Ajustes → Pagos",
+    memberTitle: "Cuentas del miembro",
+    save: "Guardar cuentas",
+    saved: "Cuentas guardadas.",
+    enabledCount: (count: number) =>
+      count === 1 ? "1 cuenta activa" : `${count} cuentas activas`,
+    noneEnabled: "Sin cuentas activas",
+    roles: {
+      owner: "Propietario",
+      member: "Miembro",
+    },
+    errors: {
+      save: "No se pudieron guardar las cuentas.",
+      load: "No se pudieron cargar las cuentas.",
+      member: "No encontramos a ese miembro en el taller.",
+      notFound: "No encontramos a ese miembro.",
+      ownerUsesPagos:
+        "El propietario usa los métodos de Ajustes → Pagos. No hay cuentas aparte.",
+    },
+  },
+
+  providers: {
+    title: "Proveedores",
+    helper:
+      "Registro de conductores, casas de repuestos y talleres de máquina. Cada uno necesita al menos una cuenta de pago.",
+    helperTooltip:
+      "Los proveedores viven en Finanzas. Más adelante podrás pagarles desde aquí con cargo a Caja.",
+    add: "Nuevo proveedor",
+    edit: "Editar proveedor",
+    empty: "Todavía no hay proveedores.",
+    emptyHint: "Agrega el primero para guardar sus datos de pago.",
+    name: "Nombre",
+    namePlaceholder: "Ej. Delivery Carlos",
+    kind: "Tipo",
+    notes: "Notas",
+    notesPlaceholder: "Contacto, horarios, etc.",
+    destinations: "Cuentas de pago",
+    save: "Guardar proveedor",
+    saved: "Proveedor guardado.",
+    archive: "Archivar",
+    archived: "Proveedor archivado.",
+    restore: "Restaurar",
+    restored: "Proveedor restaurado.",
+    archiveConfirmTitle: "¿Archivar este proveedor?",
+    archiveConfirmBody:
+      "Deja de aparecer en la lista activa. Puedes restaurarlo después.",
+    archiveConfirmAction: "Archivar",
+    showArchived: "Mostrar archivados",
+    hideArchived: "Ocultar archivados",
+    archivedBadge: "Archivado",
+    enabledCount: (count: number) =>
+      count === 1 ? "1 cuenta activa" : `${count} cuentas activas`,
+    kinds: {
+      delivery: "Delivery",
+      parts_store: "Casa de repuestos",
+      machine_shop: "Taller de máquina",
+      other: "Otro",
+    },
+    errors: {
+      name: "Indica el nombre del proveedor.",
+      notes: "Las notas son demasiado largas.",
+      save: "No se pudo guardar el proveedor.",
+      load: "No se pudieron cargar los proveedores.",
+      notFound: "No encontramos ese proveedor.",
+      archive: "No se pudo archivar el proveedor.",
+      restore: "No se pudo restaurar el proveedor.",
     },
   },
 

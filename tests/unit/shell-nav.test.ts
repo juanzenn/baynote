@@ -4,6 +4,7 @@ import { copy } from "@/lib/copy";
 import { routes } from "@/lib/routes";
 import {
   buildShellNav,
+  desktopShellNav,
   flattenShellNav,
   isNavHrefActive,
   isSectionActive,
@@ -24,7 +25,7 @@ describe("buildShellNav", () => {
     ]);
   });
 
-  it("gives owners a Finanzas section containing Liquidaciones and Caja", () => {
+  it("gives owners a Finanzas section containing Liquidaciones, Caja, Cuentas, and Proveedores", () => {
     const entries = buildShellNav(true);
     const finances = entries.find((entry) => entry.id === "finances");
     expect(finances?.kind).toBe("section");
@@ -44,6 +45,18 @@ describe("buildShellNav", () => {
         href: routes.caja,
         label: copy.nav.caja,
       },
+      {
+        kind: "link",
+        id: "cuentas",
+        href: routes.cuentas,
+        label: copy.nav.cuentas,
+      },
+      {
+        kind: "link",
+        id: "providers",
+        href: routes.providers,
+        label: copy.nav.providers,
+      },
     ]);
 
     expect(flattenShellNav(entries).map((item) => item.href)).toEqual([
@@ -53,8 +66,26 @@ describe("buildShellNav", () => {
       routes.works,
       routes.liquidations,
       routes.caja,
+      routes.cuentas,
+      routes.providers,
       routes.settings,
     ]);
+  });
+});
+
+describe("desktopShellNav", () => {
+  it("keeps Finanzas as a section for the desktop mega menu (does not flatten)", () => {
+    const desktop = desktopShellNav(buildShellNav(true));
+    expect(desktop.map((entry) => entry.id)).toEqual([
+      "home",
+      "customers",
+      "vehicles",
+      "jobs",
+      "finances",
+      "settings",
+    ]);
+    const finances = desktop.find((entry) => entry.id === "finances");
+    expect(finances?.kind).toBe("section");
   });
 });
 
@@ -101,6 +132,8 @@ describe("nav active helpers", () => {
 
     expect(isSectionActive("/liquidaciones/nueva", finances)).toBe(true);
     expect(isSectionActive("/caja", finances)).toBe(true);
+    expect(isSectionActive("/cuentas", finances)).toBe(true);
+    expect(isSectionActive("/proveedores/nuevo", finances)).toBe(true);
     expect(isSectionActive("/inicio", finances)).toBe(false);
   });
 });
