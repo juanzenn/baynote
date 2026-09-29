@@ -357,7 +357,16 @@ export const copy = {
     memberPlaceholder: "Elegir miembro…",
     providerPlaceholder: "Elegir proveedor…",
     assign: "Asignar",
+    assigning: "Asignando…",
     assigned: "Línea asignada.",
+    assignedMany: (count: number) =>
+      count === 1 ? "1 línea asignada." : `${count} líneas asignadas.`,
+    selectAll: "Todas",
+    selectNone: "Ninguna",
+    selectedCount: (count: number) =>
+      count === 1 ? "1 seleccionada" : `${count} seleccionadas`,
+    selectedTotal: "Total",
+    pickHint: "Elegí una o más líneas para asignar.",
     noMembers: "No hay miembros en el taller.",
     noProviders: "No hay proveedores. Créalos en Proveedores.",
   },

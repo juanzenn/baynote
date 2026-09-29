@@ -1,7 +1,7 @@
 import { CircleHelp } from "lucide-react";
 import { redirect } from "next/navigation";
 
-import { AssignOweLineCard } from "@/components/assign-owe-line-card";
+import { AssignOweBoard } from "@/components/assign-owe-board";
 import { CajaSubnav } from "@/components/caja-subnav";
 import { EmptyState } from "@/components/empty-state";
 import {
@@ -71,16 +71,11 @@ export default async function CajaAssignPage() {
             }}
           />
         ) : (
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {board.lines.map((line) => (
-              <AssignOweLineCard
-                key={line.id}
-                line={line}
-                members={board.members}
-                providers={board.providers}
-              />
-            ))}
-          </ul>
+          <AssignOweBoard
+            lines={board.lines}
+            members={board.members}
+            providers={board.providers}
+          />
         )}
       </section>
     </div>

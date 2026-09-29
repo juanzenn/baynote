@@ -11,6 +11,7 @@ import type {
 import { routes } from "@/lib/routes";
 import {
   assignOweLineSchema,
+  assignOweLinesSchema,
   payNominaSchema,
 } from "@/lib/validations/owe-lines";
 import { requireWorkshopOwner } from "@/lib/workshop";
@@ -24,11 +25,6 @@ function revalidateOwePaths() {
 }
 
 export async function assignOweLine(input: unknown) {
-  const auth = await requireWorkshopOwner();
-  if ("error" in auth) {
-    return { error: auth.error };
-  }
-
   const parsed = assignOweLineSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -37,19 +33,43 @@ export async function assignOweLine(input: unknown) {
     };
   }
 
-  const { lineId, assigneeKind, memberUserId, providerId } = parsed.data;
+  return assignOweLines({
+    lineIds: [parsed.data.lineId],
+    assigneeKind: parsed.data.assigneeKind,
+    memberUserId: parsed.data.memberUserId,
+    providerId: parsed.data.providerId,
+  });
+}
+
+export async function assignOweLines(input: unknown) {
+  const auth = await requireWorkshopOwner();
+  if ("error" in auth) {
+    return { error: auth.error };
+  }
+
+  const parsed = assignOweLinesSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      error:
+        parsed.error.issues[0]?.message ?? copy.oweLines.errors.assign,
+    };
+  }
+
+  const { lineIds, assigneeKind, memberUserId, providerId } = parsed.data;
 
   const { data: existing, error: existingError } = await auth.supabase
     .from("payable_owe_lines")
     .select("id, status")
-    .eq("id", lineId)
     .eq("workshop_id", auth.workshopId)
-    .maybeSingle();
+    .in("id", lineIds);
 
-  if (existingError || !existing) {
+  if (existingError || !existing || existing.length === 0) {
     return { error: copy.oweLines.errors.notFound };
   }
-  if (existing.status !== "free") {
+  if (existing.length !== lineIds.length) {
+    return { error: copy.oweLines.errors.notFound };
+  }
+  if (existing.some((row) => row.status !== "free")) {
     return { error: copy.oweLines.errors.wrongStatus };
   }
 
@@ -88,16 +108,21 @@ export async function assignOweLine(input: unknown) {
       provider_id: assigneeKind === "provider" ? providerId! : null,
       updated_at: now,
     })
-    .eq("id", lineId)
     .eq("workshop_id", auth.workshopId)
-    .eq("status", "free");
+    .eq("status", "free")
+    .in("id", lineIds);
 
   if (error) {
     return { error: copy.oweLines.errors.assign };
   }
 
   revalidateOwePaths();
-  return { success: copy.assignOwe.assigned };
+  return {
+    success:
+      lineIds.length === 1
+        ? copy.assignOwe.assigned
+        : copy.assignOwe.assignedMany(lineIds.length),
+  };
 }
 
 export async function payNomina(input: unknown) {
