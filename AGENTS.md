@@ -13,7 +13,7 @@ Workshop maintenance logger. **Product UI is Spanish**; **docs and ADRs are Engl
 - Domain data is **workshop-scoped** (`workshop_id`), not solo `user_id` as tenant.
 - Mutations go through **server actions** with `requireWorkshop` / `requireWorkshopOwner` and Zod.
 - Customer-facing money **folds markup and delivery** into item cost ([ADR 0002](docs/adr/0002-money-cents-and-markup.md)).
-- Owner-only today: workshop settings, Pagos, liquidaciones, **Caja**, **Cuentas**, **Proveedores** (log book), and team/invites ([ADR 0004](docs/adr/0004-data-access-architecture.md), [ADR 0008](docs/adr/0008-liquidations-resource.md), [ADR 0009](docs/adr/0009-caja-and-payable-lines.md)). Later Finanzas pay modules (nómina / utilidad / resumen) are also owner-only.
+- Owner-only today: workshop settings, Pagos, liquidaciones, **Caja** (incl. Nómina / Por asignar), **Cuentas**, **Proveedores** (log book), and team/invites ([ADR 0004](docs/adr/0004-data-access-architecture.md), [ADR 0008](docs/adr/0008-liquidations-resource.md), [ADR 0009](docs/adr/0009-caja-and-payable-lines.md)). Later Finanzas pay modules (proveedor pay / utilidad / resumen) are also owner-only.
 - Public share is **token-based** (`/t/[token]` jobs, `/t/l/[token]` liquidaciones), not member loaders ([ADR 0003](docs/adr/0003-public-job-share-and-client-quote.md), [ADR 0008](docs/adr/0008-liquidations-resource.md)).
 - Money loop after liquidaciones: **Caja** (cash) + **payable owe lines** (labor auto to members; markup/delivery free until assigned) — not “payroll buckets” as accounts ([ADR 0009](docs/adr/0009-caja-and-payable-lines.md)).
 - UI strings live in `src/lib/copy.ts`.

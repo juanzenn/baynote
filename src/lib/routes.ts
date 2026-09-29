@@ -42,6 +42,12 @@ export const routes = {
   /** Caja movement list page (`page` is 1-based; page 1 omits the query). */
   cajaPage: (page: number) =>
     page <= 1 ? ("/caja" as const) : (`/caja?page=${page}` as const),
+  /** Owner Nómina under Caja (ADR 0009 / #178). */
+  cajaNomina: "/caja/nomina",
+  /** Free owe-line assignment under Caja (ADR 0009 / #178). */
+  cajaAssign: "/caja/asignar",
+  /** Member self-view of own nómina lines (temporary until Resumen). */
+  myNomina: "/nomina",
   /** Owner outbound member payment accounts (ADR 0009 / #177). Owner uses Pagos. */
   cuentas: "/cuentas",
   cuentaMember: (userId: string) => `/cuentas/${userId}` as const,
@@ -103,6 +109,7 @@ export const appRoutes = [
   routes.caja,
   routes.cuentas,
   routes.providers,
+  routes.myNomina,
   routes.settings,
 ] as const;
 

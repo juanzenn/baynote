@@ -344,6 +344,32 @@ begin
 
     grant select, insert, update, delete on table public.provider_payment_methods to authenticated;
   end if;
+
+  -- Economics: payable owe lines — owner all; members read own assigned/paid (ADR 0009 / #178).
+  if to_regclass('public.payable_owe_lines') is not null then
+    alter table public.payable_owe_lines enable row level security;
+
+    drop policy if exists "payable_owe_lines_owner_all" on public.payable_owe_lines;
+    drop policy if exists "payable_owe_lines_member_select" on public.payable_owe_lines;
+
+    create policy "payable_owe_lines_owner_all"
+      on public.payable_owe_lines
+      for all
+      to authenticated
+      using (public.is_workshop_owner(workshop_id))
+      with check (public.is_workshop_owner(workshop_id));
+
+    create policy "payable_owe_lines_member_select"
+      on public.payable_owe_lines
+      for select
+      to authenticated
+      using (
+        member_user_id = auth.uid()
+        and public.is_workshop_member(workshop_id)
+      );
+
+    grant select, insert, update, delete on table public.payable_owe_lines to authenticated;
+  end if;
 end;
 $$;
 

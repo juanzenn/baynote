@@ -1097,7 +1097,7 @@ export const liquidatableUnits = pgTable(
 /**
  * Workshop Caja cash ledger (ADR 0009 Slice 1 / #176).
  * Balance is derived (credits − debits). Owner-only until ADR 0005.
- * Payout kinds are reserved for later Finanzas slices.
+ * Payout kinds (nómina / proveedor / utilidad) used from Slice 3 (#178) onward.
  */
 export const cajaMovementDirection = pgEnum("caja_movement_direction", [
   "credit",
@@ -1302,6 +1302,181 @@ export const providerPaymentMethods = pgTable(
   ],
 ).enableRLS();
 
+/**
+ * Payable owe lines (ADR 0009 Slice 3 / #178).
+ * Created from liquidated units: labor auto-splits to members; markup/delivery
+ * start free until assigned. Owner pays member-assigned lines from Nómina.
+ */
+export const payableOweKind = pgEnum("payable_owe_kind", [
+  "labor",
+  "part_markup",
+  "part_delivery",
+]);
+
+export const payableOweStatus = pgEnum("payable_owe_status", [
+  "free",
+  "assigned",
+  "paid",
+]);
+
+export const payableOweAssigneeKind = pgEnum("payable_owe_assignee_kind", [
+  "member",
+  "provider",
+]);
+
+/** Where the payout destination row lives (polymorphic id + kind). */
+export const payableOweDestinationSource = pgEnum(
+  "payable_owe_destination_source",
+  ["workshop_method", "member_method", "provider_method"],
+);
+
+export const payableOweLines = pgTable(
+  "payable_owe_lines",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workshopId: uuid("workshop_id")
+      .notNull()
+      .references(() => workshops.id, { onDelete: "cascade" }),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "restrict" }),
+    liquidatableUnitId: uuid("liquidatable_unit_id")
+      .notNull()
+      .references(() => liquidatableUnits.id, { onDelete: "restrict" }),
+    liquidationId: uuid("liquidation_id")
+      .notNull()
+      .references(() => liquidations.id, { onDelete: "restrict" }),
+    /** Set for labor splits (member or named-worker assignment). */
+    laborAssignmentId: uuid("labor_assignment_id").references(
+      () => laborAssignments.id,
+      { onDelete: "set null" },
+    ),
+    kind: payableOweKind("kind").notNull(),
+    label: text("label").notNull(),
+    amountCents: integer("amount_cents").notNull(),
+    status: payableOweStatus("status").notNull().default("free"),
+    assigneeKind: payableOweAssigneeKind("assignee_kind"),
+    memberUserId: uuid("member_user_id").references(() => profiles.id, {
+      onDelete: "set null",
+    }),
+    providerId: uuid("provider_id").references(() => serviceProviders.id, {
+      onDelete: "set null",
+    }),
+    /** Snapshot when labor came from a named worker without an account. */
+    workerNameSnapshot: text("worker_name_snapshot"),
+    paidAt: timestamp("paid_at", { withTimezone: true, mode: "string" }),
+    paidBy: uuid("paid_by").references(() => profiles.id, {
+      onDelete: "set null",
+    }),
+    cajaMovementId: uuid("caja_movement_id").references(() => cajaMovements.id, {
+      onDelete: "set null",
+    }),
+    paymentDestinationSource: payableOweDestinationSource(
+      "payment_destination_source",
+    ),
+    paymentDestinationId: uuid("payment_destination_id"),
+    paymentDestinationKind: paymentMethodKind("payment_destination_kind"),
+    ...timestamps,
+  },
+  (table) => [
+    index("payable_owe_lines_workshop_id_idx").on(table.workshopId),
+    index("payable_owe_lines_liquidation_id_idx").on(table.liquidationId),
+    index("payable_owe_lines_status_idx").on(table.workshopId, table.status),
+    index("payable_owe_lines_member_status_idx").on(
+      table.workshopId,
+      table.memberUserId,
+      table.status,
+    ),
+    index("payable_owe_lines_provider_status_idx").on(
+      table.workshopId,
+      table.providerId,
+      table.status,
+    ),
+    uniqueIndex("payable_owe_lines_part_unit_uidx")
+      .on(table.liquidatableUnitId)
+      .where(sql`${table.kind} in ('part_markup', 'part_delivery')`),
+    uniqueIndex("payable_owe_lines_labor_assignment_uidx")
+      .on(table.liquidatableUnitId, table.laborAssignmentId)
+      .where(sql`${table.laborAssignmentId} is not null`),
+    check("payable_owe_lines_label_not_blank", sql`btrim(${table.label}) <> ''`),
+    check("payable_owe_lines_amount_positive", sql`${table.amountCents} > 0`),
+    check(
+      "payable_owe_lines_kind_shape",
+      sql`(
+        (${table.kind} = 'labor' and ${table.laborAssignmentId} is not null)
+        or (
+          ${table.kind} in ('part_markup', 'part_delivery')
+          and ${table.laborAssignmentId} is null
+        )
+      )`,
+    ),
+    check(
+      "payable_owe_lines_status_assignee",
+      sql`(
+        (
+          ${table.status} = 'free'
+          and ${table.assigneeKind} is null
+          and ${table.memberUserId} is null
+          and ${table.providerId} is null
+          and ${table.paidAt} is null
+          and ${table.cajaMovementId} is null
+        )
+        or (
+          ${table.status} = 'assigned'
+          and (
+            (
+              ${table.assigneeKind} = 'member'
+              and ${table.memberUserId} is not null
+              and ${table.providerId} is null
+            )
+            or (
+              ${table.assigneeKind} = 'provider'
+              and ${table.providerId} is not null
+              and ${table.memberUserId} is null
+            )
+          )
+          and ${table.paidAt} is null
+          and ${table.cajaMovementId} is null
+        )
+        or (
+          ${table.status} = 'paid'
+          and (
+            (
+              ${table.assigneeKind} = 'member'
+              and ${table.memberUserId} is not null
+              and ${table.providerId} is null
+            )
+            or (
+              ${table.assigneeKind} = 'provider'
+              and ${table.providerId} is not null
+              and ${table.memberUserId} is null
+            )
+          )
+          and ${table.paidAt} is not null
+          and ${table.paidBy} is not null
+          and ${table.cajaMovementId} is not null
+          and ${table.paymentDestinationSource} is not null
+          and ${table.paymentDestinationId} is not null
+          and ${table.paymentDestinationKind} is not null
+        )
+      )`,
+    ),
+    pgPolicy("payable_owe_lines_owner_all", {
+      as: "permissive",
+      for: "all",
+      to: authenticatedRole,
+      using: ownerOfWorkshop(table.workshopId),
+      withCheck: ownerOfWorkshop(table.workshopId),
+    }),
+    pgPolicy("payable_owe_lines_member_select", {
+      as: "permissive",
+      for: "select",
+      to: authenticatedRole,
+      using: sql`${table.memberUserId} = ${authUid} and public.is_workshop_member(${table.workshopId})`,
+    }),
+  ],
+).enableRLS();
+
 export type Profile = typeof profiles.$inferSelect;
 export type NewProfile = typeof profiles.$inferInsert;
 export type Workshop = typeof workshops.$inferSelect;
@@ -1323,3 +1498,4 @@ export type CajaMovement = typeof cajaMovements.$inferSelect;
 export type MemberPaymentMethod = typeof memberPaymentMethods.$inferSelect;
 export type ServiceProvider = typeof serviceProviders.$inferSelect;
 export type ProviderPaymentMethod = typeof providerPaymentMethods.$inferSelect;
+export type PayableOweLine = typeof payableOweLines.$inferSelect;

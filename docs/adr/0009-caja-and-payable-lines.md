@@ -1,6 +1,6 @@
 # ADR 0009: Caja cash ledger + payable owe lines
 
-- **Status:** Accepted (product model); Slice 1 Caja (#176) and Slice 2 Destinations (#177) shipped
+- **Status:** Accepted (product model); Slices 1–3 shipped (#176 Caja, #177 destinations, #178 owe lines / Nómina)
 - **Date:** 2026-09-29
 - **Related:** [#139](https://github.com/juanzenn/baynote/issues/139) (liquidaciones); [#176](https://github.com/juanzenn/baynote/issues/176) Caja; [#177](https://github.com/juanzenn/baynote/issues/177) destinations; [#178](https://github.com/juanzenn/baynote/issues/178) owe lines/nómina; [#180](https://github.com/juanzenn/baynote/issues/180) proveedores/utilidad; [#181](https://github.com/juanzenn/baynote/issues/181) resumen; ADR 0002 (cents); ADR 0004 (owner gates); ADR 0008 (liquidaciones)
 
@@ -36,16 +36,17 @@ Do **not** use “Payroll” / “Nómina” as the umbrella for the whole loop.
 
 ### Layer 2 — Payable owe lines
 
-Created from **liquidated** `liquidatable_units` after a liquidación completes (implementation in a later slice):
+Created from **liquidated** `liquidatable_units` after a liquidación completes:
 
 | Source unit | Default |
 | --- | --- |
-| `labor` | **Auto-assigned** to members via `labor_assignments.share_bps` and `laborShareCents` |
+| `labor` | **Auto-assigned** to members via `labor_assignments.share_bps` and `laborShareCents`; named-worker shares start **free** |
 | `part_markup` / `part_delivery` | **Free** until the owner assigns to a **member** or a **service provider** |
 | `part_base` | Remains shop recovery inside Caja / utilidad — no person owe line by default |
 
-- Pay by **assignee**, not by line kind: members from Nómina, providers from Proveedores.
-- Exact payout UX (bulk vs per-line vs batch order) is deferred to the nómina/proveedores implementation slice.
+- Pay by **assignee**, not by line kind: members from Nómina (`/caja/nomina`), providers from Proveedores (#180).
+- Payout UX (Slice 3): **bulk by member** — select unpaid lines for one member, pick a required destination, one Caja `nomina_payout` debit, mark lines paid.
+- UI placement: **Caja sections** — Movimientos · Nómina · Por asignar (not a new Finanzas leaf). Thin member self-view at `/nomina` until Resumen.
 
 ### Destinations / Cuentas
 
@@ -57,9 +58,9 @@ Created from **liquidated** `liquidatable_units` after a liquidación completes 
 
 ### Slice order
 
-1. **Caja** (#176) — schema + credit on confirm/manual + backfill + owner balance UI  
-2. **Cuentas + Proveedores** (#177) — member accounts (owner → Pagos) + providers (Finanzas)  
-3. **Owe lines + Nómina** (#178) — create/assign/pay member lines; debit Caja  
+1. **Caja** (#176) — schema + credit on confirm/manual + backfill + owner balance UI ✅  
+2. **Cuentas + Proveedores** (#177) — member accounts (owner → Pagos) + providers (Finanzas) ✅  
+3. **Owe lines + Nómina** (#178) — create/assign/pay member lines; debit Caja ✅  
 4. **Proveedores + Utilidad** (#180) — pay providers; profit retiro  
 5. **Resumen** (#181) — overview (owner/member)
 

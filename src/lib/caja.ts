@@ -98,6 +98,48 @@ export async function creditCajaForLiquidation(
   return { error: copy.caja.errors.credit };
 }
 
+/**
+ * Debit Caja for a nómina (or later proveedor/utilidad) payout.
+ * Returns the new movement id so owe lines can link to it.
+ */
+export async function debitCajaPayout(
+  supabase: SupabaseClient,
+  params: {
+    workshopId: string;
+    createdBy: string;
+    kind: Extract<
+      CajaMovementKind,
+      "nomina_payout" | "proveedor_payout" | "utilidad_retiro"
+    >;
+    amountCents: number;
+    notes?: string | null;
+  },
+): Promise<{ movementId?: string; error?: string }> {
+  if (params.amountCents <= 0) {
+    return { error: copy.caja.errors.debit };
+  }
+
+  const { data, error } = await supabase
+    .from("caja_movements")
+    .insert({
+      workshop_id: params.workshopId,
+      created_by: params.createdBy,
+      direction: "debit",
+      kind: params.kind,
+      amount_cents: params.amountCents,
+      liquidation_id: null,
+      notes: params.notes?.trim() || null,
+    })
+    .select("id")
+    .single();
+
+  if (error || !data) {
+    return { error: copy.caja.errors.debit };
+  }
+
+  return { movementId: data.id as string };
+}
+
 function mapMovement(row: MovementDbRow): CajaMovementRow {
   const liquidation = asSingle(row.liquidations);
   const customer = asSingle(liquidation?.customers);

@@ -16,6 +16,7 @@ export const copy = {
     caja: "Caja",
     cuentas: "Cuentas",
     providers: "Proveedores",
+    myNomina: "Mi nómina",
     addWork: "Agregar trabajo",
     settings: "Ajustes",
     primaryLabel: "Navegación principal",
@@ -247,7 +248,7 @@ export const copy = {
     helper:
       "Las liquidaciones confirmadas o reportadas manualmente entran a Caja como ingreso.",
     helperTooltip:
-      "Cada liquidación completada acredita su total una sola vez. Los egresos (nómina, proveedores, utilidad) llegarán en módulos siguientes.",
+      "Cada liquidación completada acredita su total una sola vez. Los egresos de nómina se registran desde la pestaña Nómina.",
     history: "Movimientos",
     empty: "Todavía no hay movimientos en Caja.",
     emptyHint:
@@ -273,7 +274,92 @@ export const copy = {
     errors: {
       load: "No se pudo cargar Caja.",
       credit: "No se pudo registrar el ingreso en Caja.",
+      debit: "No se pudo registrar el egreso en Caja.",
     },
+  },
+
+  oweLines: {
+    unnamedMember: "Sin nombre",
+    kinds: {
+      labor: "Mano de obra",
+      part_markup: "Recargo",
+      part_delivery: "Entrega",
+    },
+    status: {
+      free: "Sin asignar",
+      assigned: "Asignada",
+      paid: "Pagada",
+    },
+    errors: {
+      load: "No se pudieron cargar las líneas por pagar.",
+      create: "No se pudieron crear las líneas por pagar.",
+      assign: "No se pudo asignar la línea.",
+      pay: "No se pudo registrar el pago.",
+      notFound: "No encontramos esa línea.",
+      wrongStatus: "Esa línea ya no está disponible para esta acción.",
+      destination: "Elegí una cuenta de pago activa.",
+      selectLines: "Elegí al menos una línea para pagar.",
+      memberMismatch: "Todas las líneas deben ser del mismo miembro.",
+    },
+  },
+
+  cajaNav: {
+    label: "Secciones de Caja",
+    movements: "Movimientos",
+    nomina: "Nómina",
+    assign: "Por asignar",
+  },
+
+  nomina: {
+    title: "Nómina",
+    helper:
+      "Pagá a los miembros las líneas que les corresponden. Cada pago sale de Caja y necesita una cuenta de destino.",
+    helperTooltip:
+      "La mano de obra se asigna sola según el reparto del trabajo. Recargo y entrega se asignan en Por asignar. El pago marca las líneas como pagadas y descuenta Caja.",
+    empty: "No hay pagos pendientes de nómina.",
+    emptyHint:
+      "Cuando completes una liquidación con mano de obra asignada a miembros, aparecerán aquí.",
+    unpaid: "Pendiente",
+    pay: "Registrar pago",
+    paying: "Registrando…",
+    paid: "Pago registrado.",
+    destination: "Cuenta de destino",
+    destinationPlaceholder: "Elegir cuenta…",
+    noDestinations:
+      "Este miembro no tiene cuentas activas. Configuralas en Cuentas (o en Pagos si es el propietario).",
+    openCuentas: "Ir a Cuentas",
+    selectAll: "Todas",
+    selectNone: "Ninguna",
+    selectedTotal: "Total a pagar",
+    recentPaid: "Pagos recientes",
+    lineCount: (count: number) =>
+      count === 1 ? "1 línea" : `${count} líneas`,
+    myTitle: "Mi nómina",
+    myHelper: "Lo que el taller te debe y lo que ya te pagó.",
+    myEmpty: "Todavía no tienes montos de nómina.",
+    myEmptyHint:
+      "Cuando te asignen mano de obra en un trabajo liquidado, verás el detalle aquí.",
+    myUnpaid: "Por cobrar",
+    myPaid: "Pagado",
+  },
+
+  assignOwe: {
+    title: "Por asignar",
+    helper:
+      "Recargo, entrega y labor de trabajadores sin cuenta quedan libres hasta que los asignes a un miembro o proveedor.",
+    helperTooltip:
+      "Asignar a un miembro las mueve a Nómina. Asignar a un proveedor las deja listas para pagar en Proveedores (próximo módulo).",
+    empty: "No hay líneas sin asignar.",
+    emptyHint: "Las líneas libres aparecen al completar liquidaciones.",
+    assignTo: "Asignar a",
+    member: "Miembro",
+    provider: "Proveedor",
+    memberPlaceholder: "Elegir miembro…",
+    providerPlaceholder: "Elegir proveedor…",
+    assign: "Asignar",
+    assigned: "Línea asignada.",
+    noMembers: "No hay miembros en el taller.",
+    noProviders: "No hay proveedores. Créalos en Proveedores.",
   },
 
   liquidations: {

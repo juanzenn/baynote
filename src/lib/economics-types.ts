@@ -66,7 +66,7 @@ export const cajaMovementDirections = ["credit", "debit"] as const;
 
 export type CajaMovementDirection = (typeof cajaMovementDirections)[number];
 
-/** Caja movement kinds; payout kinds reserved for later slices. */
+/** Caja movement kinds; payout kinds used from nómina (#178) onward. */
 export const cajaMovementKinds = [
   "liquidation_credit",
   "nomina_payout",
@@ -75,6 +75,32 @@ export const cajaMovementKinds = [
 ] as const;
 
 export type CajaMovementKind = (typeof cajaMovementKinds)[number];
+
+/** Payable owe-line kinds (ADR 0009 / #178). No part_base person lines. */
+export const payableOweKinds = [
+  "labor",
+  "part_markup",
+  "part_delivery",
+] as const;
+
+export type PayableOweKind = (typeof payableOweKinds)[number];
+
+export const payableOweStatuses = ["free", "assigned", "paid"] as const;
+
+export type PayableOweStatus = (typeof payableOweStatuses)[number];
+
+export const payableOweAssigneeKinds = ["member", "provider"] as const;
+
+export type PayableOweAssigneeKind = (typeof payableOweAssigneeKinds)[number];
+
+export const payableOweDestinationSources = [
+  "workshop_method",
+  "member_method",
+  "provider_method",
+] as const;
+
+export type PayableOweDestinationSource =
+  (typeof payableOweDestinationSources)[number];
 
 export type LiquidatableUnitRow = {
   id: string;

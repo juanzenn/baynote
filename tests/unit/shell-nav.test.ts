@@ -13,7 +13,7 @@ import {
 } from "@/lib/shell-nav";
 
 describe("buildShellNav", () => {
-  it("gives members leaf links only (no Finanzas section)", () => {
+  it("gives members leaf links including Mi nómina (no Finanzas section)", () => {
     const entries = buildShellNav(false);
     expect(entries.every((entry) => entry.kind === "link")).toBe(true);
     expect(flattenShellNav(entries).map((item) => item.href)).toEqual([
@@ -21,6 +21,7 @@ describe("buildShellNav", () => {
       routes.customers,
       routes.vehicles,
       routes.works,
+      routes.myNomina,
       routes.settings,
     ]);
   });
@@ -108,9 +109,13 @@ describe("mobile bar vs Más menu", () => {
     ]);
   });
 
-  it("puts Vehículos and Ajustes in Más for members (no Finanzas)", () => {
+  it("puts Vehículos, Mi nómina, and Ajustes in Más for members (no Finanzas)", () => {
     const menu = mobileMenuEntries(buildShellNav(false));
-    expect(menu.map((entry) => entry.id)).toEqual(["vehicles", "settings"]);
+    expect(menu.map((entry) => entry.id)).toEqual([
+      "vehicles",
+      "my-nomina",
+      "settings",
+    ]);
   });
 });
 

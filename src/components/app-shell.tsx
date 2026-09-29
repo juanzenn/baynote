@@ -5,6 +5,7 @@ import {
   Car,
   ChevronDown,
   ClipboardList,
+  HandCoins,
   Home,
   Landmark,
   Menu,
@@ -60,6 +61,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   caja: PiggyBank,
   cuentas: Landmark,
   providers: Truck,
+  "my-nomina": HandCoins,
 };
 
 /**

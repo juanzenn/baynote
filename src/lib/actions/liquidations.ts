@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 
 import { creditCajaForLiquidation } from "@/lib/caja";
+import { createOweLinesForLiquidation } from "@/lib/owe-lines-create";
 import { copy } from "@/lib/copy";
 import { attachFreeUnitsToLiquidation } from "@/lib/liquidatable-sync";
 import { routes } from "@/lib/routes";
@@ -393,7 +394,7 @@ export async function confirmLiquidation(
   }
 
   // Side effect: liquidación is already completed. Non-unique failures are
-  // logged; backfill heals any missed credits.
+  // logged; backfill heals any missed credits / owe lines.
   const caja = await creditCajaForLiquidation(auth.supabase, {
     workshopId: auth.workshopId,
     createdBy: auth.user.id,
@@ -402,6 +403,16 @@ export async function confirmLiquidation(
   });
   if (caja.error) {
     console.error("[caja] credit after confirm failed:", caja.error);
+  }
+
+  const owe = await createOweLinesForLiquidation(auth.supabase, {
+    workshopId: auth.workshopId,
+    createdBy: auth.user.id,
+    liquidationId,
+    unitIds: selected,
+  });
+  if (owe.error) {
+    console.error("[owe-lines] create after confirm failed:", owe.error);
   }
 
   revalidateLiquidationPaths(liquidationId);
@@ -562,6 +573,16 @@ export async function reportManualPayment(
   });
   if (caja.error) {
     console.error("[caja] credit after manual report failed:", caja.error);
+  }
+
+  const owe = await createOweLinesForLiquidation(auth.supabase, {
+    workshopId: auth.workshopId,
+    createdBy: auth.user.id,
+    liquidationId,
+    unitIds,
+  });
+  if (owe.error) {
+    console.error("[owe-lines] create after manual report failed:", owe.error);
   }
 
   revalidateLiquidationPaths(liquidationId);

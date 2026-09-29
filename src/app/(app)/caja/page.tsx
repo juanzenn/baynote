@@ -2,6 +2,7 @@ import Link from "next/link";
 import { CircleHelp } from "lucide-react";
 import { redirect } from "next/navigation";
 
+import { CajaSubnav } from "@/components/caja-subnav";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import {
@@ -77,6 +78,8 @@ export default async function CajaPage({
           {copy.caja.helper}
         </p>
       </div>
+
+      <CajaSubnav />
 
       <div className="tick-frame border border-border bg-border">
         <div className="grid gap-2 bg-background px-4 py-5">

@@ -24,6 +24,7 @@ export const MOBILE_PRIMARY_IDS = ["home", "customers", "jobs"] as const;
  * App shell IA: leaf links plus named sections.
  * Mobile bar: Inicio · Clientes · Trabajos · Más. Vehículos, owner Finanzas
  * (Liquidaciones + Caja / Cuentas / Proveedores — ADR 0009 slices), and Ajustes live in the Más drawer.
+ * Members get a thin "Mi nómina" leaf until Resumen (#181).
  * Desktop: leaf links stay flat; Finanzas opens as a mega menu (not flattened into the bar).
  */
 export function buildShellNav(isOwner: boolean): ShellNavEntry[] {
@@ -85,6 +86,13 @@ export function buildShellNav(isOwner: boolean): ShellNavEntry[] {
           label: copy.nav.providers,
         },
       ],
+    });
+  } else {
+    entries.push({
+      kind: "link",
+      id: "my-nomina",
+      href: routes.myNomina,
+      label: copy.nav.myNomina,
     });
   }
 
