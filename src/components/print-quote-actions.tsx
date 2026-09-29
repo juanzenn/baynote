@@ -9,7 +9,7 @@ import type { QuotePdfModel } from "@/lib/calculations/quote-pdf";
 import { copy } from "@/lib/copy";
 import { routes } from "@/lib/routes";
 
-/** Print / Descargar / Compartir controls; hidden when the browser print stylesheet applies. */
+/** Print / Descargar controls; hidden when the browser print stylesheet applies. */
 export function PrintQuoteActions({
   recordId,
   quoteModel,

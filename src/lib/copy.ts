@@ -640,15 +640,12 @@ export const copy = {
     print: "Imprimir",
     documentTitle: "Cotización",
     download: "Descargar cotización",
-    share: "Compartir cotización",
     customer: "Cliente",
     vehicle: "Vehículo",
     printHint:
       "Descargá el PDF o usá Imprimir → Guardar como PDF en el teléfono o la computadora.",
     printHintAuto:
       "Se abre el diálogo de impresión. Elige Guardar como PDF si lo necesitas. Si no apareció, usa Descargar o Imprimir.",
-    shareUnavailable:
-      "Este dispositivo no puede compartir el PDF. Usá Descargar.",
     error: "No se pudo generar la cotización. Inténtalo de nuevo.",
     backToJob: "Volver al trabajo",
   },

@@ -55,44 +55,17 @@ export function QuotePdfActions({
   model: QuotePdfModel;
   className?: string;
 }) {
-  const [busy, setBusy] = useState<"download" | "share" | null>(null);
+  const [busy, setBusy] = useState(false);
 
   async function onDownload() {
-    setBusy("download");
+    setBusy(true);
     try {
       const file = await generateQuoteFile(model);
       triggerDownload(file);
     } catch {
       toast.error(copy.quotePdf.error);
     } finally {
-      setBusy(null);
-    }
-  }
-
-  async function onShare() {
-    setBusy("share");
-    try {
-      const file = await generateQuoteFile(model);
-      const payload = {
-        files: [file],
-        title: copy.quotePdf.documentTitle,
-      };
-      if (
-        typeof navigator.share !== "function" ||
-        typeof navigator.canShare !== "function" ||
-        !navigator.canShare(payload)
-      ) {
-        toast.error(copy.quotePdf.shareUnavailable);
-        return;
-      }
-      await navigator.share(payload);
-    } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") {
-        return;
-      }
-      toast.error(copy.quotePdf.error);
-    } finally {
-      setBusy(null);
+      setBusy(false);
     }
   }
 
@@ -101,19 +74,10 @@ export function QuotePdfActions({
       <Button
         type="button"
         className="h-10"
-        disabled={busy !== null}
+        disabled={busy}
         onClick={() => void onDownload()}
       >
-        {busy === "download" ? copy.common.loading : copy.quotePdf.download}
-      </Button>
-      <Button
-        type="button"
-        variant="outline"
-        className="h-10"
-        disabled={busy !== null}
-        onClick={() => void onShare()}
-      >
-        {busy === "share" ? copy.common.loading : copy.quotePdf.share}
+        {busy ? copy.common.loading : copy.quotePdf.download}
       </Button>
     </div>
   );
