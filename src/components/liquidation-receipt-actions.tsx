@@ -7,6 +7,10 @@ import { Button } from "@/components/ui/button";
 import type { LiquidationReceiptModel } from "@/lib/calculations/liquidation-receipt";
 import { copy } from "@/lib/copy";
 import {
+  resolveReceiptSharePayload,
+  toAbsoluteShareUrl,
+} from "@/lib/liquidation-receipt-share";
+import {
   buildLiquidationReceiptPdf,
   liquidationReceiptFile,
 } from "@/lib/pdf/liquidation-receipt-pdf";
@@ -43,61 +47,13 @@ function isAbortError(error: unknown) {
   return error instanceof DOMException && error.name === "AbortError";
 }
 
-function canShareFiles(file: File) {
-  if (typeof navigator.canShare !== "function") {
-    return false;
-  }
+async function copyShareUrl(url: string) {
   try {
-    return navigator.canShare({ files: [file] });
+    await navigator.clipboard.writeText(url);
+    toast.success(copy.liquidations.receipt.linkCopied);
   } catch {
-    return false;
+    toast.error(copy.liquidations.copyFailed);
   }
-}
-
-/**
- * Prefer sharing the PDF file; fall back to URL share so the OS sheet still opens
- * when file share isn't supported (common on desktop) or after activation expires.
- */
-export async function shareLiquidationReceipt(options: {
-  file: File;
-  shareUrl: string;
-  title: string;
-}): Promise<"files" | "url"> {
-  if (typeof navigator.share !== "function") {
-    throw new Error("share_unavailable");
-  }
-
-  const filePayload = {
-    files: [options.file],
-    title: options.title,
-    text: options.title,
-  };
-  // Try file share when canShare says yes, or when canShare is missing (older Safari).
-  const shouldTryFiles =
-    typeof navigator.canShare !== "function" || canShareFiles(options.file);
-
-  if (shouldTryFiles) {
-    try {
-      await navigator.share(filePayload);
-      return "files";
-    } catch (error) {
-      if (isAbortError(error)) {
-        throw error;
-      }
-      // Fall through to URL share (unsupported file type / lost user activation).
-    }
-  }
-
-  if (!options.shareUrl) {
-    throw new Error("share_unavailable");
-  }
-
-  await navigator.share({
-    title: options.title,
-    text: options.title,
-    url: options.shareUrl,
-  });
-  return "url";
 }
 
 export function LiquidationReceiptActions({
@@ -106,11 +62,11 @@ export function LiquidationReceiptActions({
   className,
 }: {
   model: LiquidationReceiptModel;
-  /** Absolute public liquidación URL for Web Share fallback. */
+  /** Public liquidación path or absolute URL for Web Share / clipboard. */
   shareUrl: string;
   className?: string;
 }) {
-  const [busy, setBusy] = useState<"download" | "share" | null>(null);
+  const [busy, setBusy] = useState<"download" | null>(null);
   const cachedFileRef = useRef<File | null>(null);
   const cacheKeyRef = useRef<string>("");
   const preparingRef = useRef<Promise<File> | null>(null);
@@ -148,9 +104,9 @@ export function LiquidationReceiptActions({
     }
   }
 
-  // Prefetch so Compartir stays inside the user-activation window.
   useEffect(() => {
     let cancelled = false;
+    cachedFileRef.current = null;
     void ensureFile().catch(() => {
       if (!cancelled) {
         cachedFileRef.current = null;
@@ -174,28 +130,44 @@ export function LiquidationReceiptActions({
     }
   }
 
-  async function onShare() {
-    setBusy("share");
-    try {
-      // Prefer cached file (prefetch). If still generating, wait briefly.
-      const file = await ensureFile();
-      await shareLiquidationReceipt({
-        file,
-        shareUrl,
-        title: copy.liquidations.receipt.documentTitle,
-      });
-    } catch (error) {
-      if (isAbortError(error)) {
-        return;
-      }
-      if (error instanceof Error && error.message === "share_unavailable") {
+  /**
+   * Critical: call navigator.share in the same synchronous turn as the click.
+   * Any await before share() drops user activation on iOS/Android and the sheet never opens.
+   */
+  function onShare() {
+    const title = copy.liquidations.receipt.documentTitle;
+    const absoluteUrl = toAbsoluteShareUrl(
+      shareUrl,
+      window.location.origin,
+    );
+    const plan = resolveReceiptSharePayload({
+      file: cachedFileRef.current,
+      shareUrl: absoluteUrl,
+      title,
+      hasShare: typeof navigator.share === "function",
+    });
+
+    if (plan.kind === "files" || plan.kind === "url") {
+      void navigator.share(plan.data).catch((error: unknown) => {
+        if (isAbortError(error)) {
+          return;
+        }
+        // Activation is usually gone here — clipboard, not another share().
+        if (absoluteUrl) {
+          void copyShareUrl(absoluteUrl);
+          return;
+        }
         toast.error(copy.liquidations.receipt.shareUnavailable);
-        return;
-      }
-      toast.error(copy.liquidations.receipt.error);
-    } finally {
-      setBusy(null);
+      });
+      return;
     }
+
+    if (plan.kind === "clipboard") {
+      void copyShareUrl(plan.url);
+      return;
+    }
+
+    toast.error(copy.liquidations.receipt.shareUnavailable);
   }
 
   return (
@@ -215,11 +187,9 @@ export function LiquidationReceiptActions({
         variant="outline"
         className="h-10"
         disabled={busy !== null}
-        onClick={() => void onShare()}
+        onClick={onShare}
       >
-        {busy === "share"
-          ? copy.common.loading
-          : copy.liquidations.receipt.share}
+        {copy.liquidations.receipt.share}
       </Button>
     </div>
   );
