@@ -10,11 +10,17 @@ export const copy = {
     customers: "Clientes",
     vehicles: "Vehículos",
     jobs: "Trabajos",
+    /** Owner section: liquidaciones + future economics modules. */
+    finances: "Finanzas",
     liquidations: "Liquidaciones",
     addWork: "Agregar trabajo",
     settings: "Ajustes",
+    primaryLabel: "Navegación principal",
     openMenu: "Abrir menú",
     closeMenu: "Cerrar menú",
+    openSection: (section: string) => `Abrir ${section}`,
+    closeSection: (section: string) => `Cerrar ${section}`,
+    sectionNavLabel: (section: string) => `Sección ${section}`,
     untitledWorkshop: "Tu taller",
   },
 
