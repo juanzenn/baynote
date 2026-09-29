@@ -696,38 +696,42 @@ function JobLinesTable({
     : null;
 
   return (
-    <div className="grid w-full max-w-full min-w-0 gap-2">
-      <div className="flex w-full max-w-full min-w-0 items-center gap-2">
-        <button
-          type="button"
-          className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-          aria-expanded={open}
-          aria-label={
-            open ? copy.liquidations.collapseJob : copy.liquidations.expandJob
-          }
-          onClick={() => setOpen((value) => !value)}
-        >
-          <CollapseChevron open={open} />
-        </button>
-        {jobHref ? (
-          <Link
-            href={jobHref}
-            className="min-w-0 flex-1 truncate py-1 text-sm font-medium underline underline-offset-2"
+    <div className="grid min-w-0 gap-2">
+      <div className="overflow-x-auto overscroll-x-contain">
+        <div className="flex min-w-max items-center gap-2">
+          <button
+            type="button"
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+            aria-expanded={open}
+            aria-label={
+              open
+                ? copy.liquidations.collapseJob
+                : copy.liquidations.expandJob
+            }
+            onClick={() => setOpen((value) => !value)}
           >
-            {job.jobTitle}
-          </Link>
-        ) : (
-          <p className="min-w-0 flex-1 truncate py-1 text-sm font-medium">
-            {job.jobTitle}
+            <CollapseChevron open={open} />
+          </button>
+          {jobHref ? (
+            <Link
+              href={jobHref}
+              className="whitespace-nowrap py-1 text-sm font-medium underline underline-offset-2"
+            >
+              {job.jobTitle}
+            </Link>
+          ) : (
+            <p className="whitespace-nowrap py-1 text-sm font-medium">
+              {job.jobTitle}
+            </p>
+          )}
+          <p className="numeric ml-auto whitespace-nowrap text-sm font-medium">
+            {formatUsd(job.totalCents)}
           </p>
-        )}
-        <p className="numeric shrink-0 whitespace-nowrap text-sm font-medium">
-          {formatUsd(job.totalCents)}
-        </p>
+        </div>
       </div>
 
       {open ? (
-        <div className="w-full max-w-full min-w-0 overflow-x-auto border border-border">
+        <div className="min-w-0 overflow-x-auto overscroll-x-contain border border-border">
           <Table className="min-w-[20rem]">
             <TableHeader>
               <TableRow>

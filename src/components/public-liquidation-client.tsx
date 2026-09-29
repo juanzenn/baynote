@@ -56,46 +56,50 @@ function PublicJobSection({
   const [open, setOpen] = useState(true);
 
   return (
-    <section className="max-w-full min-w-0 overflow-hidden rounded-xl border border-border">
-      {/*
-        Amount stays outside the <button>. Buttons refuse to shrink below
-        their content min-width, which was clipping the money column.
-      */}
-      <div className="flex max-w-full min-w-0 items-center gap-3 px-3 py-2.5">
-        <button
-          type="button"
-          className="flex min-w-0 flex-1 items-center gap-2 text-left hover:text-foreground"
-          aria-expanded={open}
-          aria-label={
-            open ? copy.liquidations.collapseJob : copy.liquidations.expandJob
-          }
-          onClick={() => setOpen((value) => !value)}
-        >
-          <CollapseChevron open={open} />
-          <span className="truncate text-sm font-medium">{jobTitle}</span>
-        </button>
-        <span className="numeric shrink-0 whitespace-nowrap text-sm font-medium">
-          {formatUsd(totalCents)}
-        </span>
-      </div>
-
-      {open ? (
-        <ul className="max-w-full min-w-0 border-t border-border px-1 py-1">
-          {lines.map((line) => (
-            <li
-              key={line.key}
-              className="flex max-w-full min-w-0 items-center gap-3 px-3 py-2"
+    <section className="min-w-0 rounded-xl border border-border">
+      <div className="overflow-x-auto overscroll-x-contain">
+        <div className="min-w-max">
+          <div className="flex items-center gap-3 px-3 py-2.5">
+            <button
+              type="button"
+              className="inline-flex items-center gap-2 text-left hover:text-foreground"
+              aria-expanded={open}
+              aria-label={
+                open
+                  ? copy.liquidations.collapseJob
+                  : copy.liquidations.expandJob
+              }
+              onClick={() => setOpen((value) => !value)}
             >
-              <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
-                {line.label}
-              </p>
-              <p className="numeric shrink-0 whitespace-nowrap text-sm text-foreground">
-                {formatUsd(line.amountCents)}
-              </p>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+              <CollapseChevron open={open} />
+              <span className="whitespace-nowrap text-sm font-medium">
+                {jobTitle}
+              </span>
+            </button>
+            <span className="numeric ml-auto whitespace-nowrap text-sm font-medium">
+              {formatUsd(totalCents)}
+            </span>
+          </div>
+
+          {open ? (
+            <ul className="border-t border-border px-1 py-1">
+              {lines.map((line) => (
+                <li
+                  key={line.key}
+                  className="flex items-center gap-6 px-3 py-2"
+                >
+                  <p className="whitespace-nowrap text-sm text-muted-foreground">
+                    {line.label}
+                  </p>
+                  <p className="numeric ml-auto whitespace-nowrap text-sm text-foreground">
+                    {formatUsd(line.amountCents)}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      </div>
     </section>
   );
 }
@@ -165,7 +169,7 @@ export function PublicLiquidationClient({
   }, [liquidation, workshopName]);
 
   return (
-    <Card className="mb-6 w-full max-w-full min-w-0 shadow-sm md:mb-8">
+    <Card className="mb-6 min-w-0 overflow-auto shadow-sm md:mb-8">
       <CardHeader className="min-w-0 border-b border-border pb-4">
         <p className="section-label">{workshopName}</p>
         <CardTitle className="font-display text-2xl uppercase tracking-[0.06em] md:text-3xl">
@@ -180,8 +184,8 @@ export function PublicLiquidationClient({
         </CardDescription>
       </CardHeader>
 
-      <CardContent className="grid w-full max-w-full min-w-0 gap-5 pt-1">
-        <div className="grid w-full max-w-full min-w-0 gap-3">
+      <CardContent className="grid min-w-0 gap-5 pt-1">
+        <div className="grid min-w-0 gap-3">
           {jobs.map((job) => (
             <PublicJobSection
               key={job.key}
