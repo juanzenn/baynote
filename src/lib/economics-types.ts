@@ -48,6 +48,21 @@ export const liquidatableUnitStatuses = [
 
 export type LiquidatableUnitStatus = (typeof liquidatableUnitStatuses)[number];
 
+/** Caja ledger movement direction (ADR 0009). */
+export const cajaMovementDirections = ["credit", "debit"] as const;
+
+export type CajaMovementDirection = (typeof cajaMovementDirections)[number];
+
+/** Caja movement kinds; payout kinds reserved for later slices. */
+export const cajaMovementKinds = [
+  "liquidation_credit",
+  "nomina_payout",
+  "proveedor_payout",
+  "utilidad_retiro",
+] as const;
+
+export type CajaMovementKind = (typeof cajaMovementKinds)[number];
+
 export type LiquidatableUnitRow = {
   id: string;
   customerId: string;

@@ -6,6 +6,7 @@ import {
   ClipboardList,
   Home,
   Menu,
+  PiggyBank,
   Plus,
   Settings,
   Users,
@@ -48,6 +49,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   finances: Wallet,
   settings: Settings,
   liquidations: Banknote,
+  caja: PiggyBank,
 };
 
 export function ShellDesktopNav({ entries }: { entries: ShellNavEntry[] }) {

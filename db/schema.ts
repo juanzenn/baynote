@@ -1094,6 +1094,81 @@ export const liquidatableUnits = pgTable(
   ],
 ).enableRLS();
 
+/**
+ * Workshop Caja cash ledger (ADR 0009 Slice 1 / #176).
+ * Balance is derived (credits − debits). Owner-only until ADR 0005.
+ * Payout kinds are reserved for later Finanzas slices.
+ */
+export const cajaMovementDirection = pgEnum("caja_movement_direction", [
+  "credit",
+  "debit",
+]);
+
+export const cajaMovementKind = pgEnum("caja_movement_kind", [
+  "liquidation_credit",
+  "nomina_payout",
+  "proveedor_payout",
+  "utilidad_retiro",
+]);
+
+export const cajaMovements = pgTable(
+  "caja_movements",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workshopId: uuid("workshop_id")
+      .notNull()
+      .references(() => workshops.id, { onDelete: "cascade" }),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "restrict" }),
+    direction: cajaMovementDirection("direction").notNull(),
+    kind: cajaMovementKind("kind").notNull(),
+    /** Always positive; sign comes from direction. */
+    amountCents: integer("amount_cents").notNull(),
+    liquidationId: uuid("liquidation_id").references(() => liquidations.id, {
+      onDelete: "restrict",
+    }),
+    notes: text("notes"),
+    ...timestamps,
+  },
+  (table) => [
+    index("caja_movements_workshop_id_idx").on(table.workshopId),
+    index("caja_movements_workshop_created_at_idx").on(
+      table.workshopId,
+      table.createdAt,
+    ),
+    index("caja_movements_liquidation_id_idx").on(table.liquidationId),
+    uniqueIndex("caja_movements_workshop_liquidation_uidx")
+      .on(table.workshopId, table.liquidationId)
+      .where(sql`${table.liquidationId} is not null`),
+    check("caja_movements_amount_positive", sql`${table.amountCents} > 0`),
+    check(
+      "caja_movements_liquidation_credit_shape",
+      sql`(
+        (${table.kind} <> 'liquidation_credit')
+        or (
+          ${table.direction} = 'credit'
+          and ${table.liquidationId} is not null
+        )
+      )`,
+    ),
+    check(
+      "caja_movements_payout_debit_shape",
+      sql`(
+        (${table.kind} not in ('nomina_payout', 'proveedor_payout', 'utilidad_retiro'))
+        or (${table.direction} = 'debit')
+      )`,
+    ),
+    pgPolicy("caja_movements_owner_all", {
+      as: "permissive",
+      for: "all",
+      to: authenticatedRole,
+      using: ownerOfWorkshop(table.workshopId),
+      withCheck: ownerOfWorkshop(table.workshopId),
+    }),
+  ],
+).enableRLS();
+
 export type Profile = typeof profiles.$inferSelect;
 export type NewProfile = typeof profiles.$inferInsert;
 export type Workshop = typeof workshops.$inferSelect;
@@ -1111,3 +1186,4 @@ export type VehiclePhoto = typeof vehiclePhotos.$inferSelect;
 export type WorkshopPaymentMethod = typeof workshopPaymentMethods.$inferSelect;
 export type Liquidation = typeof liquidations.$inferSelect;
 export type LiquidatableUnit = typeof liquidatableUnits.$inferSelect;
+export type CajaMovement = typeof cajaMovements.$inferSelect;
