@@ -56,36 +56,38 @@ function PublicJobSection({
   const [open, setOpen] = useState(true);
 
   return (
-    <section className="overflow-hidden rounded-xl border border-border">
+    <section className="rounded-xl border border-border">
       <button
         type="button"
-        className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left hover:bg-muted/50"
+        className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-muted/50"
         aria-expanded={open}
         aria-label={
           open ? copy.liquidations.collapseJob : copy.liquidations.expandJob
         }
         onClick={() => setOpen((value) => !value)}
       >
-        <span className="flex min-w-0 items-center gap-2">
+        <span className="flex min-w-0 flex-1 items-center gap-2">
           <CollapseChevron open={open} />
-          <span className="truncate text-sm font-medium">{jobTitle}</span>
+          <span className="min-w-0 truncate text-sm font-medium">
+            {jobTitle}
+          </span>
         </span>
-        <span className="numeric shrink-0 text-sm font-medium">
+        <span className="numeric shrink-0 whitespace-nowrap text-sm font-medium">
           {formatUsd(totalCents)}
         </span>
       </button>
 
       {open ? (
-        <ul className="grid gap-0 border-t border-border px-1 py-1">
+        <ul className="overflow-x-auto border-t border-border px-1 py-1">
           {lines.map((line) => (
             <li
               key={line.key}
-              className="flex items-center justify-between gap-3 px-3 py-2"
+              className="flex min-w-0 items-center gap-3 px-3 py-2"
             >
-              <p className="truncate text-sm text-muted-foreground">
+              <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
                 {line.label}
               </p>
-              <p className="numeric text-sm text-foreground">
+              <p className="numeric shrink-0 whitespace-nowrap text-sm text-foreground">
                 {formatUsd(line.amountCents)}
               </p>
             </li>
