@@ -6,6 +6,7 @@ import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { CollapseChevron } from "@/components/collapse-chevron";
+import { ImagePicker } from "@/components/image-picker";
 import { PaymentMethodDestinations } from "@/components/payment-method-destinations";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,6 +28,10 @@ import {
 import { submitLiquidationPaymentPublic } from "@/lib/actions/public-liquidation";
 import { groupPublicLiquidationLinesByJob } from "@/lib/calculations/public-liquidation-lines";
 import { copy } from "@/lib/copy";
+import {
+  revokeProcessedPreview,
+  type ProcessedWorkshopImage,
+} from "@/lib/images/process";
 import type { PublicSharedLiquidation } from "@/lib/public-liquidation";
 import { centsToDollarString } from "@/lib/money";
 
@@ -110,6 +115,7 @@ export function PublicLiquidationClient({
     liquidation.paymentMethods[0]?.id ?? "",
   );
   const [reference, setReference] = useState("");
+  const [proof, setProof] = useState<ProcessedWorkshopImage | null>(null);
 
   const selectedMethod = useMemo(
     () => liquidation.paymentMethods.find((method) => method.id === methodId),
@@ -182,18 +188,23 @@ export function PublicLiquidationClient({
                 toast.error(copy.liquidations.public.errors.reference);
                 return;
               }
+              if (!proof) {
+                toast.error(copy.liquidations.public.errors.proof);
+                return;
+              }
+              const formData = new FormData();
+              formData.set("shareToken", liquidation.shareToken);
+              formData.set("paymentMethodId", methodId);
+              formData.set("paymentReference", reference);
+              formData.set("proof", proof.file, proof.file.name);
               startTransition(async () => {
-                const result = await submitLiquidationPaymentPublic(
-                  liquidation.shareToken,
-                  {
-                    paymentMethodId: methodId,
-                    paymentReference: reference,
-                  },
-                );
+                const result = await submitLiquidationPaymentPublic(formData);
                 if (result && "error" in result && result.error) {
                   toast.error(result.error);
                   return;
                 }
+                revokeProcessedPreview(proof);
+                setProof(null);
                 toast.success(result.success);
                 router.refresh();
               });
@@ -241,6 +252,18 @@ export function PublicLiquidationClient({
                 />
               </div>
             ) : null}
+
+            <div className="grid gap-1.5">
+              <ImagePicker
+                label={copy.liquidations.public.proof}
+                value={proof}
+                onChange={setProof}
+                disabled={pending}
+              />
+              <p className="text-sm text-muted-foreground">
+                {copy.liquidations.public.proofHint}
+              </p>
+            </div>
 
             <Button
               type="submit"

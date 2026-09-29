@@ -42,3 +42,26 @@ export function recordPhotoPath(
 
 export const MAX_PHOTOS_PER_RECORD = 20;
 export const MAX_CONDITION_PHOTOS_PER_VEHICLE = 20;
+
+/** Payment screenshot for a liquidación claim (public form + owner manual report). */
+export function liquidationPaymentProofPath(
+  workshopId: string,
+  liquidationId: string,
+  fileName: string,
+) {
+  return `${workshopId}/liquidations/${liquidationId}/payment-proof/${fileName}`;
+}
+
+const PAYMENT_PROOF_PATH_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/liquidations\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/payment-proof\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.jpg$/i;
+
+export function isLiquidationPaymentProofPath(
+  path: string,
+  workshopId: string,
+  liquidationId: string,
+) {
+  if (!PAYMENT_PROOF_PATH_RE.test(path)) {
+    return false;
+  }
+  return path.startsWith(`${workshopId}/liquidations/${liquidationId}/payment-proof/`);
+}

@@ -10,6 +10,7 @@ import type {
   LiquidationStatus,
   PaymentMethodKind,
 } from "@/lib/economics-types";
+import { getSignedMediaUrl } from "@/lib/media";
 import { requireWorkshopOwner } from "@/lib/workshop";
 
 function asSingle<T>(value: T | T[] | null | undefined): T | null {
@@ -67,6 +68,7 @@ export type LiquidationSummary = {
   unitCount: number;
   clientPaymentMethodKind: PaymentMethodKind | null;
   clientPaymentReference: string | null;
+  clientPaymentProofPath: string | null;
   clientSubmittedAt: string | null;
   confirmedAt: string | null;
   createdAt: string;
@@ -75,6 +77,7 @@ export type LiquidationSummary = {
 
 export type LiquidationDetail = LiquidationSummary & {
   notes: string | null;
+  clientPaymentProofUrl: string | null;
   units: LiquidatableUnitRow[];
 };
 
@@ -86,6 +89,7 @@ type LiquidationDbRow = {
   total_cents: number | null;
   client_payment_method_kind: PaymentMethodKind | null;
   client_payment_reference: string | null;
+  client_payment_proof_path: string | null;
   client_submitted_at: string | null;
   confirmed_at: string | null;
   notes: string | null;
@@ -110,6 +114,7 @@ function mapSummary(
     unitCount: totals.unitCount,
     clientPaymentMethodKind: row.client_payment_method_kind,
     clientPaymentReference: row.client_payment_reference,
+    clientPaymentProofPath: row.client_payment_proof_path,
     clientSubmittedAt: row.client_submitted_at,
     confirmedAt: row.confirmed_at,
     createdAt: row.created_at,
@@ -160,7 +165,7 @@ export async function listLiquidations(): Promise<LiquidationSummary[]> {
   const { data, error } = await auth.supabase
     .from("liquidations")
     .select(
-      "id, customer_id, status, share_token, total_cents, client_payment_method_kind, client_payment_reference, client_submitted_at, confirmed_at, notes, created_at, updated_at, customers(name)",
+      "id, customer_id, status, share_token, total_cents, client_payment_method_kind, client_payment_reference, client_payment_proof_path, client_submitted_at, confirmed_at, notes, created_at, updated_at, customers(name)",
     )
     .eq("workshop_id", auth.workshopId)
     .order("updated_at", { ascending: false });
@@ -192,7 +197,7 @@ export async function getLiquidation(
   const { data, error } = await auth.supabase
     .from("liquidations")
     .select(
-      "id, customer_id, status, share_token, total_cents, client_payment_method_kind, client_payment_reference, client_submitted_at, confirmed_at, notes, created_at, updated_at, customers(name)",
+      "id, customer_id, status, share_token, total_cents, client_payment_method_kind, client_payment_reference, client_payment_proof_path, client_submitted_at, confirmed_at, notes, created_at, updated_at, customers(name)",
     )
     .eq("id", id)
     .eq("workshop_id", auth.workshopId)
@@ -230,6 +235,7 @@ export async function getLiquidation(
       unitCount: mappedUnits.length,
     }),
     notes: row.notes,
+    clientPaymentProofUrl: await getSignedMediaUrl(row.client_payment_proof_path),
     units: mappedUnits,
   };
 }

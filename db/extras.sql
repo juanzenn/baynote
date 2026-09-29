@@ -580,6 +580,28 @@ create policy "workshop_media_own"
     and public.is_workshop_member(nullif(split_part(name, '/', 1), '')::uuid)
   );
 
+-- Public liquidación payment screenshot: anon may upload only while the order
+-- is waiting_on_payment, under the expected workshop/liquidation path.
+drop policy if exists "liquidation_payment_proof_anon_insert" on storage.objects;
+
+create policy "liquidation_payment_proof_anon_insert"
+  on storage.objects
+  for insert
+  to anon
+  with check (
+    bucket_id = 'workshop-media'
+    and split_part(name, '/', 2) = 'liquidations'
+    and split_part(name, '/', 4) = 'payment-proof'
+    and name ~* '^[0-9a-f-]{36}/liquidations/[0-9a-f-]{36}/payment-proof/[0-9a-f-]{36}\.jpg$'
+    and exists (
+      select 1
+      from public.liquidations l
+      where l.id = nullif(split_part(name, '/', 3), '')::uuid
+        and l.workshop_id = nullif(split_part(name, '/', 1), '')::uuid
+        and l.status = 'waiting_on_payment'
+    )
+  );
+
 -- Public client job share: look up one job by unguessable share_token.
 create or replace function public.get_shared_job(p_share_token uuid)
 returns jsonb
@@ -673,10 +695,12 @@ begin
     'id', l.id,
     'share_token', l.share_token,
     'status', l.status,
+    'workshop_id', l.workshop_id,
     'workshop_name', w.name,
     'customer_name', c.name,
     'client_payment_method_kind', l.client_payment_method_kind,
     'client_payment_reference', l.client_payment_reference,
+    'has_payment_proof', l.client_payment_proof_path is not null,
     'client_submitted_at', l.client_submitted_at,
     'confirmed_at', l.confirmed_at,
     'total_cents', l.total_cents,
@@ -732,10 +756,14 @@ revoke all on function public.get_shared_liquidation(uuid) from public;
 grant execute on function public.get_shared_liquidation(uuid) to anon, authenticated;
 
 -- Public client payment claim: waiting_on_payment → in_review.
+-- Payment screenshot path is required for every method (including efectivo).
+drop function if exists public.submit_liquidation_payment(uuid, uuid, text);
+
 create or replace function public.submit_liquidation_payment(
   p_share_token uuid,
   p_payment_method_id uuid,
-  p_payment_reference text
+  p_payment_reference text,
+  p_payment_proof_path text
 )
 returns jsonb
 language plpgsql
@@ -746,12 +774,15 @@ declare
   liq public.liquidations%rowtype;
   method_kind public.payment_method_kind;
   ref_text text;
+  proof_path text;
+  expected_prefix text;
 begin
   if p_share_token is null or p_payment_method_id is null then
     return jsonb_build_object('ok', false, 'error', 'invalid');
   end if;
 
   ref_text := nullif(btrim(coalesce(p_payment_reference, '')), '');
+  proof_path := nullif(btrim(coalesce(p_payment_proof_path, '')), '');
 
   select * into liq
   from public.liquidations
@@ -780,12 +811,22 @@ begin
     return jsonb_build_object('ok', false, 'error', 'reference');
   end if;
 
+  if proof_path is null then
+    return jsonb_build_object('ok', false, 'error', 'proof');
+  end if;
+
+  expected_prefix := liq.workshop_id::text || '/liquidations/' || liq.id::text || '/payment-proof/';
+  if proof_path !~* ('^' || expected_prefix || '[0-9a-f-]{36}\.jpg$') then
+    return jsonb_build_object('ok', false, 'error', 'proof');
+  end if;
+
   update public.liquidations
   set
     status = 'in_review',
     client_payment_method_id = p_payment_method_id,
     client_payment_method_kind = method_kind,
     client_payment_reference = ref_text,
+    client_payment_proof_path = proof_path,
     client_submitted_at = now(),
     updated_at = now()
   where id = liq.id;
@@ -794,5 +835,5 @@ begin
 end;
 $$;
 
-revoke all on function public.submit_liquidation_payment(uuid, uuid, text) from public;
-grant execute on function public.submit_liquidation_payment(uuid, uuid, text) to anon, authenticated;
+revoke all on function public.submit_liquidation_payment(uuid, uuid, text, text) from public;
+grant execute on function public.submit_liquidation_payment(uuid, uuid, text, text) to anon, authenticated;

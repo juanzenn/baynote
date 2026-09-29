@@ -13,6 +13,7 @@ import {
   sendLiquidationForPayment,
 } from "@/lib/actions/liquidations";
 import { CollapseChevron } from "@/components/collapse-chevron";
+import { ImagePicker } from "@/components/image-picker";
 import { LiquidationStatusBadge } from "@/components/liquidation-status-badge";
 import { PaymentMethodDestinations } from "@/components/payment-method-destinations";
 import { Button } from "@/components/ui/button";
@@ -39,6 +40,10 @@ import type {
   LiquidatableKind,
   WorkshopPaymentMethodRow,
 } from "@/lib/economics-types";
+import {
+  revokeProcessedPreview,
+  type ProcessedWorkshopImage,
+} from "@/lib/images/process";
 import {
   groupLiquidationUnitsByJob,
   groupSelectionState,
@@ -107,6 +112,7 @@ export function LiquidationDetailClient({
   const [manualOpen, setManualOpen] = useState(false);
   const [methodId, setMethodId] = useState(paymentMethods[0]?.id ?? "");
   const [reference, setReference] = useState("");
+  const [proof, setProof] = useState<ProcessedWorkshopImage | null>(null);
 
   const hasEnabledMethods = paymentMethods.length > 0;
   const canSelect = liquidation.status === "in_progress";
@@ -243,6 +249,21 @@ export function LiquidationDetailClient({
             {copy.liquidations.clientReference}:{" "}
             {liquidation.clientPaymentReference || "—"}
           </p>
+          <div className="grid gap-1.5">
+            <p className="text-sm">{copy.liquidations.clientProof}</p>
+            {liquidation.clientPaymentProofUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element -- signed storage URLs
+              <img
+                src={liquidation.clientPaymentProofUrl}
+                alt={copy.liquidations.clientProof}
+                className="max-h-64 w-full max-w-md border border-border object-contain bg-muted/40"
+              />
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                {copy.liquidations.clientProofMissing}
+              </p>
+            )}
+          </div>
         </div>
       ) : null}
 
@@ -481,7 +502,16 @@ export function LiquidationDetailClient({
         </div>
       ) : null}
 
-      <Dialog open={manualOpen} onOpenChange={setManualOpen}>
+      <Dialog
+        open={manualOpen}
+        onOpenChange={(open) => {
+          setManualOpen(open);
+          if (!open) {
+            revokeProcessedPreview(proof);
+            setProof(null);
+          }
+        }}
+      >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{copy.liquidations.reportManualTitle}</DialogTitle>
@@ -539,6 +569,18 @@ export function LiquidationDetailClient({
             ) : null}
 
             <div className="grid gap-1.5">
+              <ImagePicker
+                label={copy.liquidations.public.proof}
+                value={proof}
+                onChange={setProof}
+                disabled={pending}
+              />
+              <p className="text-sm text-muted-foreground">
+                {copy.liquidations.public.proofHint}
+              </p>
+            </div>
+
+            <div className="grid gap-1.5">
               <Label htmlFor="manual-notes">{copy.liquidations.notes}</Label>
               <Input
                 id="manual-notes"
@@ -566,17 +608,27 @@ export function LiquidationDetailClient({
                   toast.error(copy.liquidations.public.errors.reference);
                   return;
                 }
+                if (!proof) {
+                  toast.error(copy.liquidations.public.errors.proof);
+                  return;
+                }
+                const formData = new FormData();
+                formData.set("paymentMethodId", methodId);
+                formData.set("paymentReference", reference);
+                formData.set("notes", notes);
+                formData.set("proof", proof.file, proof.file.name);
                 startTransition(async () => {
-                  const result = await reportManualPayment(liquidation.id, {
-                    paymentMethodId: methodId,
-                    paymentReference: reference,
-                    notes,
-                  });
+                  const result = await reportManualPayment(
+                    liquidation.id,
+                    formData,
+                  );
                   if (result && "error" in result && result.error) {
                     toast.error(result.error);
                     return;
                   }
                   toast.success(result.success);
+                  revokeProcessedPreview(proof);
+                  setProof(null);
                   setManualOpen(false);
                   setReference("");
                   router.refresh();
