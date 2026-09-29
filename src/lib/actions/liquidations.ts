@@ -1,10 +1,17 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
+
 import { revalidatePath } from "next/cache";
 
 import { copy } from "@/lib/copy";
 import { attachFreeUnitsToLiquidation } from "@/lib/liquidatable-sync";
 import { routes } from "@/lib/routes";
+import {
+  isLiquidationPaymentProofPath,
+  liquidationPaymentProofPath,
+  WORKSHOP_MEDIA_BUCKET,
+} from "@/lib/supabase/storage";
 import {
   confirmLiquidationSchema,
   createLiquidationSchema,
@@ -234,7 +241,7 @@ export async function returnLiquidationToWaiting(liquidationId: string) {
 
   const { data: existing, error: existingError } = await auth.supabase
     .from("liquidations")
-    .select("id, status")
+    .select("id, status, client_payment_proof_path")
     .eq("id", liquidationId)
     .eq("workshop_id", auth.workshopId)
     .maybeSingle();
@@ -246,6 +253,11 @@ export async function returnLiquidationToWaiting(liquidationId: string) {
     return { error: copy.liquidations.errors.wrongStatus };
   }
 
+  const proofPath =
+    typeof existing.client_payment_proof_path === "string"
+      ? existing.client_payment_proof_path
+      : null;
+
   const { error } = await auth.supabase
     .from("liquidations")
     .update({
@@ -253,6 +265,7 @@ export async function returnLiquidationToWaiting(liquidationId: string) {
       client_payment_method_id: null,
       client_payment_method_kind: null,
       client_payment_reference: null,
+      client_payment_proof_path: null,
       client_submitted_at: null,
       updated_at: new Date().toISOString(),
     })
@@ -261,6 +274,10 @@ export async function returnLiquidationToWaiting(liquidationId: string) {
 
   if (error) {
     return { error: copy.liquidations.errors.return };
+  }
+
+  if (proofPath) {
+    await auth.supabase.storage.from(WORKSHOP_MEDIA_BUCKET).remove([proofPath]);
   }
 
   revalidateLiquidationPaths(liquidationId);
@@ -380,23 +397,33 @@ export async function confirmLiquidation(
 /**
  * Owner self-reports payment while waiting on the client (skips in_review).
  * Liquidates every attached unit and completes the liquidación.
+ * Requires a payment screenshot for every method.
  */
 export async function reportManualPayment(
   liquidationId: string,
-  input: unknown,
+  formData: FormData,
 ) {
   const auth = await requireWorkshopOwner();
   if ("error" in auth) {
     return { error: auth.error };
   }
 
-  const parsed = reportManualPaymentSchema.safeParse(input);
+  const parsed = reportManualPaymentSchema.safeParse({
+    paymentMethodId: String(formData.get("paymentMethodId") ?? ""),
+    paymentReference: String(formData.get("paymentReference") ?? ""),
+    notes: String(formData.get("notes") ?? ""),
+  });
   if (!parsed.success) {
     return {
       error:
         parsed.error.issues[0]?.message ??
         copy.liquidations.errors.reportManual,
     };
+  }
+
+  const proof = formData.get("proof");
+  if (!(proof instanceof File) || proof.size === 0) {
+    return { error: copy.liquidations.public.errors.proof };
   }
 
   const { data: existing, error: existingError } = await auth.supabase
@@ -429,6 +456,28 @@ export async function reportManualPayment(
     return { error: copy.liquidations.public.errors.reference };
   }
 
+  const fileName = `${randomUUID()}.jpg`;
+  const proofPath = liquidationPaymentProofPath(
+    auth.workshopId,
+    liquidationId,
+    fileName,
+  );
+  if (!isLiquidationPaymentProofPath(proofPath, auth.workshopId, liquidationId)) {
+    return { error: copy.liquidations.public.errors.proof };
+  }
+
+  const { error: uploadError } = await auth.supabase.storage
+    .from(WORKSHOP_MEDIA_BUCKET)
+    .upload(proofPath, proof, {
+      upsert: false,
+      contentType: proof.type || "image/jpeg",
+      cacheControl: "3600",
+    });
+
+  if (uploadError) {
+    return { error: copy.liquidations.public.errors.proof };
+  }
+
   const { data: attached, error: unitsError } = await auth.supabase
     .from("liquidatable_units")
     .select("id, amount_cents")
@@ -437,11 +486,13 @@ export async function reportManualPayment(
     .eq("status", "attached");
 
   if (unitsError) {
+    await auth.supabase.storage.from(WORKSHOP_MEDIA_BUCKET).remove([proofPath]);
     return { error: copy.liquidations.errors.reportManual };
   }
 
   const unitIds = (attached ?? []).map((row) => row.id as string);
   if (unitIds.length === 0) {
+    await auth.supabase.storage.from(WORKSHOP_MEDIA_BUCKET).remove([proofPath]);
     return { error: copy.liquidations.errors.noUnits };
   }
 
@@ -462,6 +513,7 @@ export async function reportManualPayment(
     .in("id", unitIds);
 
   if (payError) {
+    await auth.supabase.storage.from(WORKSHOP_MEDIA_BUCKET).remove([proofPath]);
     return { error: copy.liquidations.errors.reportManual };
   }
 
@@ -472,6 +524,7 @@ export async function reportManualPayment(
       client_payment_method_id: method.id as string,
       client_payment_method_kind: method.kind as string,
       client_payment_reference: reference || null,
+      client_payment_proof_path: proofPath,
       client_submitted_at: now,
       confirmed_at: now,
       confirmed_by: auth.user.id,
@@ -483,6 +536,7 @@ export async function reportManualPayment(
     .eq("workshop_id", auth.workshopId);
 
   if (error) {
+    await auth.supabase.storage.from(WORKSHOP_MEDIA_BUCKET).remove([proofPath]);
     return { error: copy.liquidations.errors.reportManual };
   }
 

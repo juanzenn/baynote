@@ -937,6 +937,8 @@ export const liquidations = pgTable(
     ),
     clientPaymentMethodKind: paymentMethodKind("client_payment_method_kind"),
     clientPaymentReference: text("client_payment_reference"),
+    /** Payment screenshot under workshop-media (required on client/owner claim). */
+    clientPaymentProofPath: text("client_payment_proof_path"),
     clientSubmittedAt: timestamp("client_submitted_at", { withTimezone: true }),
     /** Admin settlement on completed. */
     confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
@@ -958,6 +960,10 @@ export const liquidations = pgTable(
     check(
       "liquidations_total_positive_when_set",
       sql`${table.totalCents} is null or ${table.totalCents} > 0`,
+    ),
+    check(
+      "liquidations_proof_path_not_blank",
+      sql`${table.clientPaymentProofPath} is null or btrim(${table.clientPaymentProofPath}) <> ''`,
     ),
     pgPolicy("liquidations_owner_select", {
       as: "permissive",

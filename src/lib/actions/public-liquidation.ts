@@ -4,11 +4,13 @@ import { copy } from "@/lib/copy";
 import { submitPublicLiquidationPayment as submitRpc } from "@/lib/public-liquidation";
 import { publicPaymentSubmitSchema } from "@/lib/validations/liquidations";
 
-export async function submitLiquidationPaymentPublic(
-  shareToken: string,
-  input: unknown,
-) {
-  const parsed = publicPaymentSubmitSchema.safeParse(input);
+export async function submitLiquidationPaymentPublic(formData: FormData) {
+  const shareToken = String(formData.get("shareToken") ?? "");
+  const parsed = publicPaymentSubmitSchema.safeParse({
+    paymentMethodId: String(formData.get("paymentMethodId") ?? ""),
+    paymentReference: String(formData.get("paymentReference") ?? ""),
+  });
+
   if (!parsed.success) {
     return {
       error:
@@ -17,10 +19,16 @@ export async function submitLiquidationPaymentPublic(
     };
   }
 
+  const proof = formData.get("proof");
+  if (!(proof instanceof File) || proof.size === 0) {
+    return { error: copy.liquidations.public.errors.proof };
+  }
+
   const result = await submitRpc({
     shareToken,
     paymentMethodId: parsed.data.paymentMethodId,
     paymentReference: parsed.data.paymentReference,
+    proofFile: proof,
   });
 
   if (!result.ok) {
@@ -30,6 +38,7 @@ export async function submitLiquidationPaymentPublic(
       not_accepting: copy.liquidations.public.errors.not_accepting,
       method: copy.liquidations.public.errors.method_invalid,
       reference: copy.liquidations.public.errors.reference,
+      proof: copy.liquidations.public.errors.proof,
       config: copy.liquidations.public.errors.generic,
       generic: copy.liquidations.public.errors.generic,
     };

@@ -1,5 +1,7 @@
 import "server-only";
 
+import { randomUUID } from "node:crypto";
+
 import { createClient } from "@supabase/supabase-js";
 
 import {
@@ -14,6 +16,11 @@ import type {
   PaymentMethodKind,
 } from "@/lib/economics-types";
 import { getSupabasePublicEnv } from "@/lib/env";
+import {
+  isLiquidationPaymentProofPath,
+  liquidationPaymentProofPath,
+  WORKSHOP_MEDIA_BUCKET,
+} from "@/lib/supabase/storage";
 
 export type { PublicLiquidationDisplayLine };
 
@@ -32,10 +39,12 @@ export type PublicSharedLiquidation = {
   id: string;
   shareToken: string;
   status: LiquidationStatus;
+  workshopId: string;
   workshopName: string | null;
   customerName: string | null;
   clientPaymentMethodKind: PaymentMethodKind | null;
   clientPaymentReference: string | null;
+  hasPaymentProof: boolean;
   clientSubmittedAt: string | null;
   confirmedAt: string | null;
   totalCents: number | null;
@@ -70,10 +79,12 @@ type RpcPayload = {
   id: string;
   share_token: string;
   status: LiquidationStatus;
+  workshop_id: string;
   workshop_name: string | null;
   customer_name: string | null;
   client_payment_method_kind: PaymentMethodKind | null;
   client_payment_reference: string | null;
+  has_payment_proof: boolean | null;
   client_submitted_at: string | null;
   confirmed_at: string | null;
   total_cents: number | null;
@@ -136,10 +147,12 @@ export async function getPublicSharedLiquidation(
     id: payload.id,
     shareToken: payload.share_token,
     status: payload.status,
+    workshopId: payload.workshop_id,
     workshopName: payload.workshop_name,
     customerName: payload.customer_name,
     clientPaymentMethodKind: payload.client_payment_method_kind,
     clientPaymentReference: payload.client_payment_reference,
+    hasPaymentProof: Boolean(payload.has_payment_proof),
     clientSubmittedAt: payload.client_submitted_at,
     confirmedAt: payload.confirmed_at,
     totalCents: payload.total_cents,
@@ -161,9 +174,14 @@ export async function submitPublicLiquidationPayment(args: {
   shareToken: string;
   paymentMethodId: string;
   paymentReference: string;
+  proofFile: File;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!UUID_RE.test(args.shareToken) || !UUID_RE.test(args.paymentMethodId)) {
     return { ok: false, error: "invalid" };
+  }
+
+  if (!(args.proofFile instanceof File) || args.proofFile.size === 0) {
+    return { ok: false, error: "proof" };
   }
 
   const supabase = createAnonClient();
@@ -171,18 +189,55 @@ export async function submitPublicLiquidationPayment(args: {
     return { ok: false, error: "config" };
   }
 
+  const shared = await getPublicSharedLiquidation(args.shareToken);
+  if (!shared) {
+    return { ok: false, error: "not_found" };
+  }
+  if (shared.status !== "waiting_on_payment") {
+    return { ok: false, error: "not_accepting" };
+  }
+  if (!UUID_RE.test(shared.workshopId) || !UUID_RE.test(shared.id)) {
+    return { ok: false, error: "generic" };
+  }
+
+  const fileName = `${randomUUID()}.jpg`;
+  const proofPath = liquidationPaymentProofPath(
+    shared.workshopId,
+    shared.id,
+    fileName,
+  );
+
+  if (!isLiquidationPaymentProofPath(proofPath, shared.workshopId, shared.id)) {
+    return { ok: false, error: "proof" };
+  }
+
+  const { error: uploadError } = await supabase.storage
+    .from(WORKSHOP_MEDIA_BUCKET)
+    .upload(proofPath, args.proofFile, {
+      upsert: false,
+      contentType: args.proofFile.type || "image/jpeg",
+      cacheControl: "3600",
+    });
+
+  if (uploadError) {
+    return { ok: false, error: "proof" };
+  }
+
   const { data, error } = await supabase.rpc("submit_liquidation_payment", {
     p_share_token: args.shareToken,
     p_payment_method_id: args.paymentMethodId,
     p_payment_reference: args.paymentReference,
+    p_payment_proof_path: proofPath,
   });
 
   if (error) {
+    await supabase.storage.from(WORKSHOP_MEDIA_BUCKET).remove([proofPath]);
     return { ok: false, error: "generic" };
   }
 
   const payload = data as { ok?: boolean; error?: string } | null;
   if (!payload?.ok) {
+    await supabase.storage.from(WORKSHOP_MEDIA_BUCKET).remove([proofPath]);
     return { ok: false, error: payload?.error ?? "generic" };
   }
   return { ok: true };
