@@ -83,6 +83,30 @@ revoke all on function public.is_workshop_owner(uuid) from public;
 grant execute on function public.is_workshop_member(uuid) to authenticated;
 grant execute on function public.is_workshop_owner(uuid) to authenticated;
 
+-- Storage policy helper: anon cannot SELECT liquidations under RLS, so the
+-- payment-proof insert policy must check status via SECURITY DEFINER.
+create or replace function public.liquidation_accepts_anon_payment_proof(
+  p_workshop_id uuid,
+  p_liquidation_id uuid
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.liquidations l
+    where l.id = p_liquidation_id
+      and l.workshop_id = p_workshop_id
+      and l.status = 'waiting_on_payment'
+  );
+$$;
+
+revoke all on function public.liquidation_accepts_anon_payment_proof(uuid, uuid) from public;
+grant execute on function public.liquidation_accepts_anon_payment_proof(uuid, uuid) to anon, authenticated;
+
 -- Repair RLS policies that used recursive workshop_members subqueries.
 -- Safe to re-run; names match db/schema.ts.
 do $$
@@ -582,6 +606,8 @@ create policy "workshop_media_own"
 
 -- Public liquidación payment screenshot: anon may upload only while the order
 -- is waiting_on_payment, under the expected workshop/liquidation path.
+-- Status check goes through SECURITY DEFINER — direct EXISTS on liquidations
+-- always fails for anon because table RLS has no anon SELECT policy.
 drop policy if exists "liquidation_payment_proof_anon_insert" on storage.objects;
 
 create policy "liquidation_payment_proof_anon_insert"
@@ -593,12 +619,9 @@ create policy "liquidation_payment_proof_anon_insert"
     and split_part(name, '/', 2) = 'liquidations'
     and split_part(name, '/', 4) = 'payment-proof'
     and name ~* '^[0-9a-f-]{36}/liquidations/[0-9a-f-]{36}/payment-proof/[0-9a-f-]{36}\.jpg$'
-    and exists (
-      select 1
-      from public.liquidations l
-      where l.id = nullif(split_part(name, '/', 3), '')::uuid
-        and l.workshop_id = nullif(split_part(name, '/', 1), '')::uuid
-        and l.status = 'waiting_on_payment'
+    and public.liquidation_accepts_anon_payment_proof(
+      nullif(split_part(name, '/', 1), '')::uuid,
+      nullif(split_part(name, '/', 3), '')::uuid
     )
   );
 
