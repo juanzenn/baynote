@@ -82,12 +82,7 @@ export default async function CajaPage() {
           >
             {formatUsd(ledger.balanceCents)}
           </p>
-          <div className="grid gap-0.5">
-            <p className="section-label">{copy.caja.balance}</p>
-            <p className="numeric text-[11px] text-muted-foreground">
-              {copy.caja.balanceHint}
-            </p>
-          </div>
+          <p className="section-label">{copy.caja.balance}</p>
         </div>
       </div>
 

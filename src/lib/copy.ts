@@ -161,8 +161,6 @@ export const copy = {
   caja: {
     title: "Caja",
     balance: "Saldo",
-    balanceHint:
-      "El saldo es la suma de ingresos menos egresos. No se guarda aparte.",
     helper:
       "Las liquidaciones confirmadas o reportadas manualmente entran a Caja como ingreso.",
     helperTooltip:
