@@ -65,6 +65,12 @@ export function buildShellNav(isOwner: boolean): ShellNavEntry[] {
           href: routes.liquidations,
           label: copy.nav.liquidations,
         },
+        {
+          kind: "link",
+          id: "caja",
+          href: routes.caja,
+          label: copy.nav.caja,
+        },
       ],
     });
   }

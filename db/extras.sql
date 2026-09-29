@@ -276,6 +276,26 @@ begin
 
     grant select, insert, update, delete on table public.liquidatable_units to authenticated;
   end if;
+
+  -- Economics: Caja ledger — owner only (ADR 0009 / #176).
+  if to_regclass('public.caja_movements') is not null then
+    alter table public.caja_movements enable row level security;
+
+    drop policy if exists "caja_movements_owner_select" on public.caja_movements;
+    drop policy if exists "caja_movements_owner_insert" on public.caja_movements;
+    drop policy if exists "caja_movements_owner_update" on public.caja_movements;
+    drop policy if exists "caja_movements_owner_delete" on public.caja_movements;
+    drop policy if exists "caja_movements_owner_all" on public.caja_movements;
+
+    create policy "caja_movements_owner_all"
+      on public.caja_movements
+      for all
+      to authenticated
+      using (public.is_workshop_owner(workshop_id))
+      with check (public.is_workshop_owner(workshop_id));
+
+    grant select, insert, update, delete on table public.caja_movements to authenticated;
+  end if;
 end;
 $$;
 

@@ -13,6 +13,7 @@ export const copy = {
     /** Owner section: liquidaciones + future economics modules. */
     finances: "Finanzas",
     liquidations: "Liquidaciones",
+    caja: "Caja",
     addWork: "Agregar trabajo",
     settings: "Ajustes",
     primaryLabel: "Navegación principal",
@@ -154,6 +155,39 @@ export const copy = {
       binanceId: "Indica el correo o ID de Binance.",
       save: "No se pudieron guardar los métodos de pago.",
       load: "No se pudieron cargar los métodos de pago.",
+    },
+  },
+
+  caja: {
+    title: "Caja",
+    balance: "Saldo",
+    balanceHint:
+      "El saldo es la suma de ingresos menos egresos. No se guarda aparte.",
+    helper:
+      "Las liquidaciones confirmadas o reportadas manualmente entran a Caja como ingreso.",
+    helperTooltip:
+      "Cada liquidación completada acredita su total una sola vez. Los egresos (nómina, proveedores, utilidad) llegarán en módulos siguientes.",
+    history: "Movimientos",
+    empty: "Todavía no hay movimientos en Caja.",
+    emptyHint:
+      "Confirmá o reportá el pago de una liquidación para ver el primer ingreso.",
+    columnDate: "Fecha",
+    columnKind: "Tipo",
+    columnLinked: "Liquidación",
+    columnAmount: "Monto",
+    linkedLiquidation: "Ver liquidación",
+    noLinked: "—",
+    kinds: {
+      liquidation_credit: "Ingreso por liquidación",
+      nomina_payout: "Pago de nómina",
+      proveedor_payout: "Pago a proveedor",
+      utilidad_retiro: "Retiro de utilidad",
+    },
+    credit: "Ingreso",
+    debit: "Egreso",
+    errors: {
+      load: "No se pudo cargar Caja.",
+      credit: "No se pudo registrar el ingreso en Caja.",
     },
   },
 

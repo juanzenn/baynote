@@ -81,7 +81,9 @@ npm run db:push
 
 Schema changes: edit [`db/schema.ts`](./db/schema.ts), then run `npm run db:push` again. Functions/triggers/storage that Drizzle cannot model live in [`db/extras.sql`](./db/extras.sql) and are re-applied by the same command.
 
-**One-shot data backfills** are separate scripts under `scripts/` — run them **before** `db:push` when the new schema requires existing rows (for example `labor_assignments.labor_entry_id`):
+**One-shot data backfills** are separate scripts under `scripts/`:
+
+- Run **before** `db:push` when the new schema requires existing rows (for example `labor_assignments.labor_entry_id`):
 
 ```bash
 npm run db:migrate-labor-assignments
@@ -89,6 +91,13 @@ npm run db:push
 ```
 
 A naïve `db:push` that adds `NOT NULL labor_entry_id` without that backfill will fail or strand existing assignment rows.
+
+- Run **after** `db:push` when the new table must be populated from existing rows (Caja credits for completed liquidaciones):
+
+```bash
+npm run db:push
+npm run db:backfill-caja
+```
 
 ### 3. Storage paths
 

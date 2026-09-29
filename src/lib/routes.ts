@@ -37,6 +37,8 @@ export const routes = {
   liquidations: "/liquidaciones",
   liquidationNew: "/liquidaciones/nueva",
   liquidation: (id: string) => `/liquidaciones/${id}` as const,
+  /** Owner Finanzas cash ledger (ADR 0009 / #176). */
+  caja: "/caja",
   /** Multi-use workshop invite accept (raw token in path). */
   invite: (token: string) => `/invitar/${token}` as const,
   /** Unauthenticated client job share view (`share_token`). */
@@ -87,6 +89,7 @@ export const appRoutes = [
   routes.works,
   routes.addWork,
   routes.liquidations,
+  routes.caja,
   routes.settings,
 ] as const;
 

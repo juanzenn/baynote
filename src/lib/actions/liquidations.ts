@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 
 import { revalidatePath } from "next/cache";
 
+import { creditCajaForLiquidation } from "@/lib/caja";
 import { copy } from "@/lib/copy";
 import { attachFreeUnitsToLiquidation } from "@/lib/liquidatable-sync";
 import { routes } from "@/lib/routes";
@@ -22,6 +23,7 @@ import { requireWorkshopOwner } from "@/lib/workshop";
 
 function revalidateLiquidationPaths(id?: string) {
   revalidatePath(routes.liquidations);
+  revalidatePath(routes.caja);
   if (id) {
     revalidatePath(routes.liquidation(id));
   }
@@ -390,6 +392,18 @@ export async function confirmLiquidation(
     return { error: copy.liquidations.errors.confirm };
   }
 
+  // Side effect: liquidación is already completed. Non-unique failures are
+  // logged; backfill heals any missed credits.
+  const caja = await creditCajaForLiquidation(auth.supabase, {
+    workshopId: auth.workshopId,
+    createdBy: auth.user.id,
+    liquidationId,
+    amountCents: paidCents,
+  });
+  if (caja.error) {
+    console.error("[caja] credit after confirm failed:", caja.error);
+  }
+
   revalidateLiquidationPaths(liquidationId);
   return { success: copy.liquidations.confirmed };
 }
@@ -538,6 +552,16 @@ export async function reportManualPayment(
   if (error) {
     await auth.supabase.storage.from(WORKSHOP_MEDIA_BUCKET).remove([proofPath]);
     return { error: copy.liquidations.errors.reportManual };
+  }
+
+  const caja = await creditCajaForLiquidation(auth.supabase, {
+    workshopId: auth.workshopId,
+    createdBy: auth.user.id,
+    liquidationId,
+    amountCents: paidCents,
+  });
+  if (caja.error) {
+    console.error("[caja] credit after manual report failed:", caja.error);
   }
 
   revalidateLiquidationPaths(liquidationId);
