@@ -196,7 +196,7 @@ export const copy = {
   providers: {
     title: "Proveedores",
     helper:
-      "Registro de conductores, casas de repuestos y talleres de máquina. Cada uno necesita al menos un destino de pago.",
+      "Registro de conductores, casas de repuestos y talleres de máquina. Cada uno necesita al menos una cuenta de pago.",
     helperTooltip:
       "Los proveedores viven en Finanzas. Más adelante podrás pagarles desde aquí con cargo a Caja.",
     add: "Nuevo proveedor",

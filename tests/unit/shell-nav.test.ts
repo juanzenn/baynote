@@ -4,6 +4,7 @@ import { copy } from "@/lib/copy";
 import { routes } from "@/lib/routes";
 import {
   buildShellNav,
+  desktopShellNav,
   flattenShellNav,
   isNavHrefActive,
   isSectionActive,
@@ -69,6 +70,22 @@ describe("buildShellNav", () => {
       routes.providers,
       routes.settings,
     ]);
+  });
+});
+
+describe("desktopShellNav", () => {
+  it("keeps Finanzas as a section for the desktop mega menu (does not flatten)", () => {
+    const desktop = desktopShellNav(buildShellNav(true));
+    expect(desktop.map((entry) => entry.id)).toEqual([
+      "home",
+      "customers",
+      "vehicles",
+      "jobs",
+      "finances",
+      "settings",
+    ]);
+    const finances = desktop.find((entry) => entry.id === "finances");
+    expect(finances?.kind).toBe("section");
   });
 });
 

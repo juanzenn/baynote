@@ -24,6 +24,7 @@ export const MOBILE_PRIMARY_IDS = ["home", "customers", "jobs"] as const;
  * App shell IA: leaf links plus named sections.
  * Mobile bar: Inicio · Clientes · Trabajos · Más. Vehículos, owner Finanzas
  * (Liquidaciones + Caja / Cuentas / Proveedores — ADR 0009 slices), and Ajustes live in the Más drawer.
+ * Desktop: leaf links stay flat; Finanzas opens as a mega menu (not flattened into the bar).
  */
 export function buildShellNav(isOwner: boolean): ShellNavEntry[] {
   const entries: ShellNavEntry[] = [
@@ -97,11 +98,16 @@ export function buildShellNav(isOwner: boolean): ShellNavEntry[] {
   return entries;
 }
 
-/** Flat list for the desktop top bar (sections expand to their links). */
+/** Flat list of all leaf links (tests / callers that need every href). Desktop UI keeps sections as mega menus. */
 export function flattenShellNav(entries: ShellNavEntry[]): ShellNavLink[] {
   return entries.flatMap((entry) =>
     entry.kind === "link" ? [entry] : entry.items,
   );
+}
+
+/** Desktop top-bar order: leaves stay leaves; sections stay sections (mega menu). */
+export function desktopShellNav(entries: ShellNavEntry[]): ShellNavEntry[] {
+  return entries;
 }
 
 export function isNavHrefActive(pathname: string, href: string) {
