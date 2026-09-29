@@ -8,6 +8,7 @@ import { assignOweLine } from "@/lib/actions/owe-lines";
 import { copy } from "@/lib/copy";
 import { centsToDollarString } from "@/lib/money";
 import type { OweLineRow } from "@/lib/owe-line-types";
+import { OweKindBadge } from "@/components/owe-kind-badge";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -60,27 +61,33 @@ export function AssignOweLineCard({
       ? Boolean(memberUserId)
       : Boolean(providerId);
 
+  const metaBits = [
+    line.customerName,
+    line.workerNameSnapshot,
+  ].filter(Boolean);
+
   return (
-    <li className="grid gap-3 border border-border px-4 py-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="grid min-w-0 gap-0.5">
-          <p className="font-medium">{line.label}</p>
-          <p className="text-xs text-muted-foreground">
-            {copy.oweLines.kinds[line.kind]}
-            {line.customerName ? ` · ${line.customerName}` : ""}
-            {line.workerNameSnapshot
-              ? ` · ${line.workerNameSnapshot}`
-              : ""}
+    <li className="flex h-full flex-col gap-3 border border-border px-3 py-3">
+      <div className="grid gap-1">
+        <div className="flex items-start justify-between gap-2">
+          <p className="min-w-0 font-medium leading-snug">{line.label}</p>
+          <p className="numeric shrink-0 text-sm font-medium">
+            {formatUsd(line.amountCents)}
           </p>
         </div>
-        <p className="numeric text-sm font-medium">
-          {formatUsd(line.amountCents)}
-        </p>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <OweKindBadge kind={line.kind} />
+          {metaBits.length > 0 ? (
+            <span className="text-xs text-muted-foreground">
+              · {metaBits.join(" · ")}
+            </span>
+          ) : null}
+        </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3 sm:items-end">
+      <div className="mt-auto grid gap-2">
         <div className="grid gap-1.5">
-          <label className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
+          <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
             {copy.assignOwe.assignTo}
           </label>
           <Select
@@ -89,7 +96,7 @@ export function AssignOweLineCard({
               setAssigneeKind(value as "member" | "provider")
             }
           >
-            <SelectTrigger>
+            <SelectTrigger className="h-9">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -101,7 +108,7 @@ export function AssignOweLineCard({
 
         {assigneeKind === "member" ? (
           <div className="grid gap-1.5">
-            <label className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
+            <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
               {copy.assignOwe.member}
             </label>
             {members.length === 0 ? (
@@ -110,7 +117,7 @@ export function AssignOweLineCard({
               </p>
             ) : (
               <Select value={memberUserId} onValueChange={setMemberUserId}>
-                <SelectTrigger>
+                <SelectTrigger className="h-9">
                   <SelectValue placeholder={copy.assignOwe.memberPlaceholder} />
                 </SelectTrigger>
                 <SelectContent>
@@ -125,7 +132,7 @@ export function AssignOweLineCard({
           </div>
         ) : (
           <div className="grid gap-1.5">
-            <label className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
+            <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
               {copy.assignOwe.provider}
             </label>
             {providers.length === 0 ? (
@@ -134,7 +141,7 @@ export function AssignOweLineCard({
               </p>
             ) : (
               <Select value={providerId} onValueChange={setProviderId}>
-                <SelectTrigger>
+                <SelectTrigger className="h-9">
                   <SelectValue
                     placeholder={copy.assignOwe.providerPlaceholder}
                   />
@@ -153,6 +160,7 @@ export function AssignOweLineCard({
 
         <Button
           type="button"
+          className="w-full"
           disabled={pending || !canAssign}
           onClick={onAssign}
         >

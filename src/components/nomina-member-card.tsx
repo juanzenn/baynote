@@ -8,9 +8,10 @@ import { toast } from "sonner";
 import { payNomina } from "@/lib/actions/owe-lines";
 import { copy } from "@/lib/copy";
 import { centsToDollarString } from "@/lib/money";
-import { routes } from "@/lib/routes";
 import type { NominaMemberGroup } from "@/lib/owe-line-types";
 import { destinationLabel } from "@/lib/destination-label";
+import { routes } from "@/lib/routes";
+import { OweKindBadge } from "@/components/owe-kind-badge";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -112,10 +113,12 @@ export function NominaMemberCard({ group }: { group: NominaMemberGroup }) {
             />
             <div className="grid min-w-0 flex-1 gap-0.5">
               <p className="text-sm font-medium">{line.label}</p>
-              <p className="text-xs text-muted-foreground">
-                {copy.oweLines.kinds[line.kind]}
-                {line.customerName ? ` · ${line.customerName}` : ""}
-              </p>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                <OweKindBadge kind={line.kind} />
+                {line.customerName ? (
+                  <span>· {line.customerName}</span>
+                ) : null}
+              </div>
             </div>
             <p className="numeric text-sm font-medium">
               {formatUsd(line.amountCents)}

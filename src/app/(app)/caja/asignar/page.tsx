@@ -71,7 +71,7 @@ export default async function CajaAssignPage() {
             }}
           />
         ) : (
-          <ul className="grid gap-3">
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {board.lines.map((line) => (
               <AssignOweLineCard
                 key={line.id}
