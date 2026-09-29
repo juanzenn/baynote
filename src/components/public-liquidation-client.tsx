@@ -161,7 +161,7 @@ export function PublicLiquidationClient({
   }, [liquidation, workshopName]);
 
   return (
-    <Card className="mb-6 min-w-0 shadow-sm md:mb-8">
+    <Card className="mb-6 min-w-0 overflow-auto shadow-sm md:mb-8">
       <CardHeader className="border-b border-border pb-4">
         <p className="section-label">{workshopName}</p>
         <CardTitle className="font-display text-2xl uppercase tracking-[0.06em] md:text-3xl">
