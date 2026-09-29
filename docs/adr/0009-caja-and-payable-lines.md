@@ -24,7 +24,7 @@ After client liquidaciones, the shop holds cash that must later pay members (lab
 | **Utilidad** | Owner take-profit / unallocated remainder |
 | **Resumen** | Member/admin earnings overview (later; may absorb thin member nómina views) |
 
-Do **not** use “Payroll” / “Nómina” as the umbrella for the whole loop. Ajustes → **Pagos** stays **inbound** workshop destinations for *client* payment (ADR 0008). Outbound destinations live on members and providers under Finanzas.
+Do **not** use “Payroll” / “Nómina” as the umbrella for the whole loop. Ajustes → **Pagos** stays the workshop’s configured payment methods for *client* payment (ADR 0008) and is **also** the owner’s outbound payout account. Other members’ outbound accounts live under Finanzas → Cuentas; providers under Finanzas → Proveedores.
 
 ### Layer 1 — Caja (cash)
 
@@ -47,16 +47,18 @@ Created from **liquidated** `liquidatable_units` after a liquidación completes 
 - Pay by **assignee**, not by line kind: members from Nómina, providers from Proveedores.
 - Exact payout UX (bulk vs per-line vs batch order) is deferred to the nómina/proveedores implementation slice.
 
-### Destinations
+### Destinations / Cuentas
 
 - Member payment methods and provider payment destinations reuse `payment_method_kind` + field shape of `workshop_payment_methods`.
 - A **destination is required** to record a payout (always need somewhere to send money).
+- The **workshop owner** does **not** get a separate `member_payment_methods` row set — they **share** Ajustes → Pagos (`workshop_payment_methods`) for outbound payouts as well as inbound client payment.
+- Other members configure accounts under Finanzas → **Cuentas** (`/cuentas`).
 - Service providers: name, kind (`delivery` / `parts_store` / `machine_shop` / `other`), notes, bonded destinations. Owner CRUD under **Finanzas**.
 
 ### Slice order
 
 1. **Caja** (#176) — schema + credit on confirm/manual + backfill + owner balance UI  
-2. **Destinations** (#177) — member methods + providers (Finanzas)  
+2. **Cuentas + Proveedores** (#177) — member accounts (owner → Pagos) + providers (Finanzas)  
 3. **Owe lines + Nómina** (#178) — create/assign/pay member lines; debit Caja  
 4. **Proveedores + Utilidad** (#180) — pay providers; profit retiro  
 5. **Resumen** (#181) — overview (owner/member)

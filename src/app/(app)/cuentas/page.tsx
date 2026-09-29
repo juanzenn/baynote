@@ -11,7 +11,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { copy } from "@/lib/copy";
-import { listDestinosMembers } from "@/lib/member-payment-methods";
+import { listCuentasMembers } from "@/lib/member-payment-methods";
 import { routes } from "@/lib/routes";
 import { requireWorkshopOwner } from "@/lib/workshop";
 
@@ -20,15 +20,15 @@ import { requireWorkshopOwner } from "@/lib/workshop";
 // See: https://nextjs.org/docs/app/guides/migrating-to-cache-components
 export const instant = false;
 
-export const metadata = { title: copy.destinos.title };
+export const metadata = { title: copy.cuentas.title };
 
-export default async function DestinosPage() {
+export default async function CuentasPage() {
   const auth = await requireWorkshopOwner();
   if ("error" in auth) {
     redirect(routes.home);
   }
 
-  const members = await listDestinosMembers();
+  const members = await listCuentasMembers();
 
   return (
     <div className="page-frame">
@@ -36,7 +36,7 @@ export default async function DestinosPage() {
         <p className="section-label">{copy.nav.finances}</p>
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="font-display text-2xl uppercase tracking-[0.06em] md:text-3xl">
-            {copy.destinos.title}
+            {copy.cuentas.title}
           </h1>
           <TooltipProvider delayDuration={0}>
             <Tooltip>
@@ -44,29 +44,29 @@ export default async function DestinosPage() {
                 <button
                   type="button"
                   className="inline-flex size-8 items-center justify-center text-muted-foreground hover:text-foreground"
-                  aria-label={copy.destinos.helperTooltip}
+                  aria-label={copy.cuentas.helperTooltip}
                 >
                   <CircleHelp className="size-4" aria-hidden />
                 </button>
               </TooltipTrigger>
               <TooltipContent side="bottom" className="max-w-xs text-left">
-                {copy.destinos.helperTooltip}
+                {copy.cuentas.helperTooltip}
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
         </div>
         <p className="max-w-xl text-sm text-muted-foreground">
-          {copy.destinos.helper}
+          {copy.cuentas.helper}
         </p>
       </div>
 
       <section className="grid gap-3">
-        <h2 className="section-label">{copy.destinos.members}</h2>
+        <h2 className="section-label">{copy.cuentas.members}</h2>
 
         {members.length === 0 ? (
           <EmptyState
-            title={copy.destinos.empty}
-            description={copy.destinos.emptyHint}
+            title={copy.cuentas.empty}
+            description={copy.cuentas.emptyHint}
             action={{
               href: routes.settingsSection("equipo"),
               label: copy.settings.sections.equipo,
@@ -84,19 +84,31 @@ export default async function DestinosPage() {
                     <div className="grid min-w-0 gap-1">
                       <p className="truncate font-medium">{name}</p>
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                        <span>{copy.destinos.roles[member.role]}</span>
-                        <span>
-                          {member.enabledCount > 0
-                            ? copy.destinos.enabledCount(member.enabledCount)
-                            : copy.destinos.noneEnabled}
-                        </span>
+                        <span>{copy.cuentas.roles[member.role]}</span>
+                        {member.usesWorkshopPagos ? (
+                          <span>{copy.cuentas.ownerUsesPagos}</span>
+                        ) : (
+                          <span>
+                            {member.enabledCount > 0
+                              ? copy.cuentas.enabledCount(member.enabledCount)
+                              : copy.cuentas.noneEnabled}
+                          </span>
+                        )}
                       </div>
                     </div>
-                    <Button asChild variant="outline" className="h-8">
-                      <Link href={routes.destinoMember(member.userId)}>
-                        {copy.destinos.configure}
-                      </Link>
-                    </Button>
+                    {member.usesWorkshopPagos ? (
+                      <Button asChild variant="outline" className="h-8">
+                        <Link href={routes.settingsSection("pagos")}>
+                          {copy.cuentas.openPagos}
+                        </Link>
+                      </Button>
+                    ) : (
+                      <Button asChild variant="outline" className="h-8">
+                        <Link href={routes.cuentaMember(member.userId)}>
+                          {copy.cuentas.configure}
+                        </Link>
+                      </Button>
+                    )}
                   </div>
                 </li>
               );

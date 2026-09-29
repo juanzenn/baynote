@@ -42,9 +42,9 @@ export const routes = {
   /** Caja movement list page (`page` is 1-based; page 1 omits the query). */
   cajaPage: (page: number) =>
     page <= 1 ? ("/caja" as const) : (`/caja?page=${page}` as const),
-  /** Owner outbound member payment destinations (ADR 0009 / #177). */
-  destinos: "/destinos",
-  destinoMember: (userId: string) => `/destinos/${userId}` as const,
+  /** Owner outbound member payment accounts (ADR 0009 / #177). Owner uses Pagos. */
+  cuentas: "/cuentas",
+  cuentaMember: (userId: string) => `/cuentas/${userId}` as const,
   /** Owner service-provider log book (ADR 0009 / #177). */
   providers: "/proveedores",
   providerNew: "/proveedores/nuevo",
@@ -101,7 +101,7 @@ export const appRoutes = [
   routes.addWork,
   routes.liquidations,
   routes.caja,
-  routes.destinos,
+  routes.cuentas,
   routes.providers,
   routes.settings,
 ] as const;

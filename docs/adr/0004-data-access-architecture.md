@@ -30,7 +30,7 @@ Until #116 lands a full matrix, treat these as **Accepted product behavior**:
 | Payment methods (Ajustes → Pagos) | `requireWorkshopOwner`; see also ADR 0008 |
 | Liquidaciones (list/detail/confirm) | `requireWorkshopOwner`; public token path for customer payment (ADR 0008) |
 | Caja cash ledger (`/caja`) | `requireWorkshopOwner` (ADR 0009 / #176); members have no access |
-| Destinos (`/destinos`) — member outbound payment methods | `requireWorkshopOwner` (ADR 0009 / #177) |
+| Cuentas (`/cuentas`) — member outbound payment accounts; owner reuses Ajustes → Pagos | `requireWorkshopOwner` (ADR 0009 / #177) |
 | Proveedores log book (`/proveedores`) | `requireWorkshopOwner` (ADR 0009 / #177); pay UI lands with #180 |
 | Finanzas pay modules (nómina, utilidad, resumen — when shipped) | `requireWorkshopOwner` (ADR 0009); member self-read only on Resumen/nómina self views |
 | Team list, invite create/revoke, member role changes | `requireWorkshopOwner` (`src/lib/actions/team.ts`) |

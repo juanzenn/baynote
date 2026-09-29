@@ -2,10 +2,10 @@ import {
   SkeletonPageFrame,
   SkeletonSectionLabel,
   SkeletonTitle,
-  SkeletonListRows,
+  SkeletonFormFields,
 } from "@/components/skeletons";
 
-export default function DestinosLoading() {
+export default function CuentaMemberLoading() {
   return (
     <SkeletonPageFrame>
       <div className="grid gap-4">
@@ -13,7 +13,7 @@ export default function DestinosLoading() {
           <SkeletonSectionLabel />
           <SkeletonTitle />
         </div>
-        <SkeletonListRows rows={4} />
+        <SkeletonFormFields fields={4} />
       </div>
     </SkeletonPageFrame>
   );

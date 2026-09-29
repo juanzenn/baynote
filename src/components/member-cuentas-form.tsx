@@ -20,7 +20,7 @@ import {
   type MemberPaymentMethodsValues,
 } from "@/lib/validations/member-payment-methods";
 
-export function MemberDestinosForm({
+export function MemberCuentasForm({
   memberUserId,
   methods,
 }: {
@@ -48,7 +48,7 @@ export function MemberDestinosForm({
             return;
           }
           toast.success(result.success);
-          router.push(routes.destinos);
+          router.push(routes.cuentas);
           router.refresh();
         });
       })}
@@ -57,14 +57,14 @@ export function MemberDestinosForm({
       <PaymentMethodFieldsEditor form={form} idPrefix="member" />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" className="h-9 w-fit" disabled={pending}>
-          {pending ? copy.common.loading : copy.destinos.save}
+          {pending ? copy.common.loading : copy.cuentas.save}
         </Button>
         <Button
           type="button"
           variant="outline"
           className="h-9 w-fit"
           disabled={pending}
-          onClick={() => router.push(routes.destinos)}
+          onClick={() => router.push(routes.cuentas)}
         >
           {copy.common.cancel}
         </Button>

@@ -11,21 +11,21 @@ import {
 import { memberPaymentMethodsSchema } from "@/lib/validations/member-payment-methods";
 import { requireWorkshopOwner } from "@/lib/workshop";
 
-async function assertWorkshopMember(
+async function getMemberRole(
   auth: Exclude<Awaited<ReturnType<typeof requireWorkshopOwner>>, { error: string }>,
   memberUserId: string,
-) {
+): Promise<"owner" | "member" | null> {
   const { data, error } = await auth.supabase
     .from("workshop_members")
-    .select("user_id")
+    .select("user_id, role")
     .eq("workshop_id", auth.workshopId)
     .eq("user_id", memberUserId)
     .maybeSingle();
 
   if (error || !data) {
-    return false;
+    return null;
   }
-  return true;
+  return data.role as "owner" | "member";
 }
 
 async function upsertOne(
@@ -75,29 +75,28 @@ export async function upsertMemberPaymentMethods(input: unknown) {
   const parsed = memberPaymentMethodsSchema.safeParse(input);
   if (!parsed.success) {
     return {
-      error:
-        parsed.error.issues[0]?.message ?? copy.destinos.errors.save,
+      error: parsed.error.issues[0]?.message ?? copy.cuentas.errors.save,
     };
   }
 
-  const memberOk = await assertWorkshopMember(
-    auth,
-    parsed.data.memberUserId,
-  );
-  if (!memberOk) {
-    return { error: copy.destinos.errors.member };
+  const role = await getMemberRole(auth, parsed.data.memberUserId);
+  if (!role) {
+    return { error: copy.cuentas.errors.member };
+  }
+  if (role === "owner") {
+    return { error: copy.cuentas.errors.ownerUsesPagos };
   }
 
   for (const values of parsed.data.methods) {
     const error = await upsertOne(auth, parsed.data.memberUserId, values);
     if (error) {
       return {
-        error: `${copy.destinos.errors.save} (${error.message})`,
+        error: `${copy.cuentas.errors.save} (${error.message})`,
       };
     }
   }
 
-  revalidatePath(routes.destinos);
-  revalidatePath(routes.destinoMember(parsed.data.memberUserId));
-  return { success: copy.destinos.saved };
+  revalidatePath(routes.cuentas);
+  revalidatePath(routes.cuentaMember(parsed.data.memberUserId));
+  return { success: copy.cuentas.saved };
 }

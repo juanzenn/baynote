@@ -14,7 +14,7 @@ export const copy = {
     finances: "Finanzas",
     liquidations: "Liquidaciones",
     caja: "Caja",
-    destinos: "Destinos",
+    cuentas: "Cuentas",
     providers: "Proveedores",
     addWork: "Agregar trabajo",
     settings: "Ajustes",
@@ -130,7 +130,7 @@ export const copy = {
 
   paymentMethods: {
     title: "Métodos de pago",
-    hint: "Configura cómo recibes pagos en el taller. Solo el propietario ve esta sección.",
+    hint: "Configura cómo recibes pagos en el taller. El propietario también usa estos datos cuando se le paga desde Caja. Solo el propietario ve esta sección.",
     enabled: "Activo",
     banco: "Banco",
     telefono: "Teléfono",
@@ -157,35 +157,39 @@ export const copy = {
       binanceId: "Indica el correo o ID de Binance.",
       save: "No se pudieron guardar los métodos de pago.",
       load: "No se pudieron cargar los métodos de pago.",
-      requireEnabled: "Activa al menos un destino de pago.",
+      requireEnabled: "Activa al menos una cuenta de pago.",
     },
   },
 
-  destinos: {
-    title: "Destinos",
+  cuentas: {
+    title: "Cuentas",
     helper:
-      "Configura cómo pagar a cada miembro del taller. Harán falta cuando registres nómina.",
+      "Cuentas donde pagas a cada miembro del taller. Harán falta cuando registres nómina.",
     helperTooltip:
-      "Estos destinos son de salida (pagos del taller). Ajustes → Pagos sigue siendo solo para cobrar al cliente.",
+      "El propietario usa los métodos de Ajustes → Pagos (los mismos con los que cobra al cliente). Aquí solo configuras las cuentas del resto del equipo.",
     members: "Equipo",
     empty: "Todavía no hay miembros en el taller.",
     emptyHint: "Invita a alguien desde Ajustes → Equipo.",
     configure: "Configurar",
-    memberTitle: "Destinos del miembro",
-    save: "Guardar destinos",
-    saved: "Destinos guardados.",
+    openPagos: "Ver en Pagos",
+    ownerUsesPagos: "Usa Ajustes → Pagos",
+    memberTitle: "Cuentas del miembro",
+    save: "Guardar cuentas",
+    saved: "Cuentas guardadas.",
     enabledCount: (count: number) =>
-      count === 1 ? "1 destino activo" : `${count} destinos activos`,
-    noneEnabled: "Sin destinos activos",
+      count === 1 ? "1 cuenta activa" : `${count} cuentas activas`,
+    noneEnabled: "Sin cuentas activas",
     roles: {
       owner: "Propietario",
       member: "Miembro",
     },
     errors: {
-      save: "No se pudieron guardar los destinos.",
-      load: "No se pudieron cargar los destinos.",
+      save: "No se pudieron guardar las cuentas.",
+      load: "No se pudieron cargar las cuentas.",
       member: "No encontramos a ese miembro en el taller.",
       notFound: "No encontramos a ese miembro.",
+      ownerUsesPagos:
+        "El propietario usa los métodos de Ajustes → Pagos. No hay cuentas aparte.",
     },
   },
 
@@ -204,7 +208,7 @@ export const copy = {
     kind: "Tipo",
     notes: "Notas",
     notesPlaceholder: "Contacto, horarios, etc.",
-    destinations: "Destinos de pago",
+    destinations: "Cuentas de pago",
     save: "Guardar proveedor",
     saved: "Proveedor guardado.",
     archive: "Archivar",
@@ -219,7 +223,7 @@ export const copy = {
     hideArchived: "Ocultar archivados",
     archivedBadge: "Archivado",
     enabledCount: (count: number) =>
-      count === 1 ? "1 destino activo" : `${count} destinos activos`,
+      count === 1 ? "1 cuenta activa" : `${count} cuentas activas`,
     kinds: {
       delivery: "Delivery",
       parts_store: "Casa de repuestos",

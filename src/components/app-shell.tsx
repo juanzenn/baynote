@@ -52,7 +52,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   settings: Settings,
   liquidations: Banknote,
   caja: PiggyBank,
-  destinos: Landmark,
+  cuentas: Landmark,
   providers: Truck,
 };
 

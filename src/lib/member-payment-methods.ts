@@ -20,11 +20,13 @@ type PaymentMethodDbRow = {
   member_user_id?: string;
 };
 
-export type DestinosMember = {
+export type CuentasMember = {
   userId: string;
   displayName: string | null;
   email: string | null;
   role: "owner" | "member";
+  /** Owner reuses Ajustes → Pagos; members use member_payment_methods. */
+  usesWorkshopPagos: boolean;
   enabledCount: number;
 };
 
@@ -60,8 +62,9 @@ const SELECT =
   "id, kind, enabled, banco, telefono, cedula, numero_cuenta, email, binance_id";
 
 /**
- * Owner-visible member destinations ordered by kind catalog.
+ * Owner-visible member payment accounts ordered by kind catalog.
  * Missing kinds are virtual until saved.
+ * Do not use for the workshop owner — they share Ajustes → Pagos.
  */
 export async function listMemberPaymentMethods(
   memberUserId: string,
@@ -98,26 +101,49 @@ export async function listMemberPaymentMethods(
   );
 }
 
-/** Members with a count of enabled outbound destinations. */
-export async function listDestinosMembers(): Promise<DestinosMember[]> {
+async function countEnabledWorkshopPagos(
+  auth: Exclude<Awaited<ReturnType<typeof requireWorkshopOwner>>, { error: string }>,
+): Promise<number> {
+  const { data, error } = await auth.supabase
+    .from("workshop_payment_methods")
+    .select("id")
+    .eq("workshop_id", auth.workshopId)
+    .eq("enabled", true);
+
+  if (error) {
+    console.error(
+      "[workshop-payment-methods] count select failed:",
+      error.message,
+    );
+    return 0;
+  }
+  return (data ?? []).length;
+}
+
+/** Team roster with enabled account counts (owner → Pagos). */
+export async function listCuentasMembers(): Promise<CuentasMember[]> {
   const auth = await requireWorkshopOwner();
   if ("error" in auth) {
     return [];
   }
 
-  const [{ data: members, error: membersError }, { data: methods, error: methodsError }] =
-    await Promise.all([
-      auth.supabase
-        .from("workshop_members")
-        .select("user_id, role, profiles(display_name, email)")
-        .eq("workshop_id", auth.workshopId)
-        .order("created_at", { ascending: true }),
-      auth.supabase
-        .from("member_payment_methods")
-        .select("member_user_id, enabled")
-        .eq("workshop_id", auth.workshopId)
-        .eq("enabled", true),
-    ]);
+  const [
+    { data: members, error: membersError },
+    { data: methods, error: methodsError },
+    ownerPagosCount,
+  ] = await Promise.all([
+    auth.supabase
+      .from("workshop_members")
+      .select("user_id, role, profiles(display_name, email)")
+      .eq("workshop_id", auth.workshopId)
+      .order("created_at", { ascending: true }),
+    auth.supabase
+      .from("member_payment_methods")
+      .select("member_user_id, enabled")
+      .eq("workshop_id", auth.workshopId)
+      .eq("enabled", true),
+    countEnabledWorkshopPagos(auth),
+  ]);
 
   if (membersError) {
     throw new Error(membersError.message);
@@ -144,19 +170,24 @@ export async function listDestinosMembers(): Promise<DestinosMember[]> {
       | null
       | undefined;
     const userId = row.user_id as string;
+    const role = row.role as "owner" | "member";
+    const usesWorkshopPagos = role === "owner";
     return {
       userId,
       displayName: typed?.display_name ?? null,
       email: typed?.email ?? null,
-      role: row.role as "owner" | "member",
-      enabledCount: enabledByMember.get(userId) ?? 0,
+      role,
+      usesWorkshopPagos,
+      enabledCount: usesWorkshopPagos
+        ? ownerPagosCount
+        : (enabledByMember.get(userId) ?? 0),
     };
   });
 }
 
-export async function getDestinosMember(
+export async function getCuentasMember(
   memberUserId: string,
-): Promise<DestinosMember | null> {
-  const members = await listDestinosMembers();
+): Promise<CuentasMember | null> {
+  const members = await listCuentasMembers();
   return members.find((member) => member.userId === memberUserId) ?? null;
 }
