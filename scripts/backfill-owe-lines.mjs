@@ -7,7 +7,8 @@
  * - part_markup / part_delivery → free line for full amount
  * - part_base → shop recovery line (never assignable)
  *
- * Idempotent via unique indexes on payable_owe_lines (23505 ignored).
+ * Idempotent via unique indexes + ON CONFLICT DO NOTHING (safe inside a txn;
+ * catching 23505 would abort the transaction and yield 25P02 on later rows).
  *
  * Self-heals stale owe enums/checks/index (drizzle-kit push often leaves
  * `payable_owe_lines_kind_shape` without `part_base`). Prefer `npm run db:push`
@@ -209,6 +210,8 @@ async function healOweSchema() {
 }
 
 async function insertOweLine(row) {
+  // ON CONFLICT DO NOTHING — do not catch 23505 inside a transaction; that
+  // aborts the txn (25P02 on later statements). Partial prior runs are expected.
   try {
     const result = await client.query(
       `insert into payable_owe_lines (
@@ -216,6 +219,7 @@ async function insertOweLine(row) {
          labor_assignment_id, kind, label, amount_cents, status,
          assignee_kind, member_user_id, provider_id, worker_name_snapshot
        ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+       on conflict do nothing
        returning id`,
       [
         row.workshop_id,
@@ -233,11 +237,8 @@ async function insertOweLine(row) {
         row.worker_name_snapshot,
       ],
     );
-    return { inserted: result.rowCount > 0 };
+    return { inserted: (result.rowCount ?? 0) > 0 };
   } catch (err) {
-    if (err && err.code === "23505") {
-      return { inserted: false };
-    }
     const detail = [
       err?.code,
       err?.message,
