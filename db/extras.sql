@@ -347,6 +347,109 @@ begin
 
   -- Economics: payable owe lines — owner all; members read own assigned/paid (ADR 0009 / #178).
   if to_regclass('public.payable_owe_lines') is not null then
+    -- Heal enums drizzle-kit push may leave stale on existing types.
+    if exists (select 1 from pg_type where typname = 'payable_owe_kind')
+       and not exists (
+         select 1
+         from pg_enum e
+         join pg_type t on t.oid = e.enumtypid
+         where t.typname = 'payable_owe_kind' and e.enumlabel = 'part_base'
+       ) then
+      execute 'alter type public.payable_owe_kind add value ''part_base''';
+    end if;
+
+    if exists (select 1 from pg_type where typname = 'payable_owe_status')
+       and not exists (
+         select 1
+         from pg_enum e
+         join pg_type t on t.oid = e.enumtypid
+         where t.typname = 'payable_owe_status' and e.enumlabel = 'shop'
+       ) then
+      execute 'alter type public.payable_owe_status add value ''shop''';
+    end if;
+
+    -- Unique index must cover part_base shop lines too.
+    drop index if exists public.payable_owe_lines_part_unit_uidx;
+    create unique index payable_owe_lines_part_unit_uidx
+      on public.payable_owe_lines (liquidatable_unit_id)
+      where kind in ('part_markup', 'part_delivery', 'part_base');
+
+    -- Checks must allow status=shop for part_base.
+    alter table public.payable_owe_lines
+      drop constraint if exists payable_owe_lines_kind_shape;
+    alter table public.payable_owe_lines
+      add constraint payable_owe_lines_kind_shape check (
+        (kind = 'labor' and labor_assignment_id is not null)
+        or (
+          kind in ('part_markup', 'part_delivery', 'part_base')
+          and labor_assignment_id is null
+        )
+      );
+
+    alter table public.payable_owe_lines
+      drop constraint if exists payable_owe_lines_status_assignee;
+    alter table public.payable_owe_lines
+      add constraint payable_owe_lines_status_assignee check (
+        (
+          status = 'shop'
+          and kind = 'part_base'
+          and assignee_kind is null
+          and member_user_id is null
+          and provider_id is null
+          and paid_at is null
+          and caja_movement_id is null
+        )
+        or (
+          status = 'free'
+          and kind <> 'part_base'
+          and assignee_kind is null
+          and member_user_id is null
+          and provider_id is null
+          and paid_at is null
+          and caja_movement_id is null
+        )
+        or (
+          status = 'assigned'
+          and kind <> 'part_base'
+          and (
+            (
+              assignee_kind = 'member'
+              and member_user_id is not null
+              and provider_id is null
+            )
+            or (
+              assignee_kind = 'provider'
+              and provider_id is not null
+              and member_user_id is null
+            )
+          )
+          and paid_at is null
+          and caja_movement_id is null
+        )
+        or (
+          status = 'paid'
+          and kind <> 'part_base'
+          and (
+            (
+              assignee_kind = 'member'
+              and member_user_id is not null
+              and provider_id is null
+            )
+            or (
+              assignee_kind = 'provider'
+              and provider_id is not null
+              and member_user_id is null
+            )
+          )
+          and paid_at is not null
+          and paid_by is not null
+          and caja_movement_id is not null
+          and payment_destination_source is not null
+          and payment_destination_id is not null
+          and payment_destination_kind is not null
+        )
+      );
+
     alter table public.payable_owe_lines enable row level security;
 
     drop policy if exists "payable_owe_lines_owner_all" on public.payable_owe_lines;
