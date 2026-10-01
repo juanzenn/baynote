@@ -284,11 +284,13 @@ export const copy = {
       labor: "Mano de obra",
       part_markup: "Recargo",
       part_delivery: "Entrega",
+      part_base: "Base",
     },
     status: {
       free: "Sin asignar",
       assigned: "Asignada",
       paid: "Pagada",
+      shop: "Recuperación",
     },
     errors: {
       load: "No se pudieron cargar las líneas por pagar.",
@@ -346,9 +348,9 @@ export const copy = {
   assignOwe: {
     title: "Por asignar",
     helper:
-      "Recargo, entrega y labor de trabajadores sin cuenta quedan libres hasta que los asignes a un miembro o proveedor.",
+      "Recargo y entrega quedan libres hasta que los asignes. La base del repuesto se registra sola como recuperación (no se asigna; el detalle vive en Resumen).",
     helperTooltip:
-      "Asignar a un miembro las mueve a Nómina. Asignar a un proveedor las deja listas para pagar en Proveedores (próximo módulo).",
+      "Asignar a un miembro las mueve a Nómina. Asignar a un proveedor las deja listas para pagar en Proveedores. La base del repuesto no es un pago a nadie: es historial de costo para el taller.",
     empty: "No hay líneas sin asignar.",
     emptyHint: "Las líneas libres aparecen al completar liquidaciones.",
     assignTo: "Asignar a",

@@ -67,7 +67,7 @@ describe("buildOweLineDrafts", () => {
     expect(sumOweDraftCents(drafts)).toBe(5500);
   });
 
-  it("creates free markup and delivery lines; skips part_base", () => {
+  it("creates free markup and delivery lines; records part_base as shop", () => {
     const drafts = buildOweLineDrafts(
       [
         {
@@ -98,13 +98,22 @@ describe("buildOweLineDrafts", () => {
       [],
     );
 
-    expect(drafts).toHaveLength(2);
+    expect(drafts).toHaveLength(3);
     expect(drafts.map((d) => d.kind).sort()).toEqual([
+      "part_base",
       "part_delivery",
       "part_markup",
     ]);
-    expect(drafts.every((d) => d.status === "free")).toBe(true);
-    expect(sumOweDraftCents(drafts)).toBe(2000);
+    const base = drafts.find((d) => d.kind === "part_base");
+    expect(base).toMatchObject({
+      status: "shop",
+      assigneeKind: null,
+      amountCents: 8000,
+    });
+    expect(
+      drafts.filter((d) => d.kind !== "part_base").every((d) => d.status === "free"),
+    ).toBe(true);
+    expect(sumOweDraftCents(drafts)).toBe(10_000);
   });
 
   it("skips zero-cent labor shares", () => {

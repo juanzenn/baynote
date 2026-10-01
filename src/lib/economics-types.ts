@@ -76,16 +76,22 @@ export const cajaMovementKinds = [
 
 export type CajaMovementKind = (typeof cajaMovementKinds)[number];
 
-/** Payable owe-line kinds (ADR 0009 / #178). No part_base person lines. */
+/** Payable / shop line kinds (ADR 0009 / #178). part_base = shop recovery only. */
 export const payableOweKinds = [
   "labor",
   "part_markup",
   "part_delivery",
+  "part_base",
 ] as const;
 
 export type PayableOweKind = (typeof payableOweKinds)[number];
 
-export const payableOweStatuses = ["free", "assigned", "paid"] as const;
+export const payableOweStatuses = [
+  "free",
+  "assigned",
+  "paid",
+  "shop",
+] as const;
 
 export type PayableOweStatus = (typeof payableOweStatuses)[number];
 

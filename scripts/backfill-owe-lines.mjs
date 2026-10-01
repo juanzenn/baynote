@@ -5,7 +5,7 @@
  * For each liquidated unit:
  * - labor → split via labor_assignments.share_bps (member → assigned; named worker → free)
  * - part_markup / part_delivery → free line for full amount
- * - part_base → skipped
+ * - part_base → shop recovery line (never assignable)
  *
  * Idempotent via unique indexes on payable_owe_lines.
  *
@@ -96,7 +96,7 @@ async function main() {
      join liquidations l on l.id = u.liquidation_id
      where u.status = 'liquidated'
        and u.liquidation_id is not null
-       and u.kind in ('labor', 'part_markup', 'part_delivery')
+       and u.kind in ('labor', 'part_markup', 'part_delivery', 'part_base')
        and u.amount_cents > 0`,
   );
   console.log(`liquidated units eligible: ${units.rowCount}`);
@@ -105,6 +105,29 @@ async function main() {
   let skipped = 0;
 
   for (const unit of units.rows) {
+    if (unit.kind === "part_base") {
+      const result = await client.query(
+        `insert into payable_owe_lines (
+           workshop_id, created_by, liquidatable_unit_id, liquidation_id,
+           labor_assignment_id, kind, label, amount_cents, status,
+           assignee_kind, member_user_id, provider_id, worker_name_snapshot
+         ) values ($1,$2,$3,$4,null,'part_base',$5,$6,'shop',null,null,null,null)
+         on conflict do nothing
+         returning id`,
+        [
+          unit.workshop_id,
+          unit.created_by,
+          unit.id,
+          unit.liquidation_id,
+          unit.label,
+          unit.amount_cents,
+        ],
+      );
+      if (result.rowCount > 0) inserted += 1;
+      else skipped += 1;
+      continue;
+    }
+
     if (unit.kind === "part_markup" || unit.kind === "part_delivery") {
       const result = await client.query(
         `insert into payable_owe_lines (

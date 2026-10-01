@@ -19,11 +19,17 @@ export type LaborAssignmentForOwe = {
   shareBps: number;
 };
 
-export type PayableOweKindDraft = "labor" | "part_markup" | "part_delivery";
+export type PayableOweKindDraft =
+  | "labor"
+  | "part_markup"
+  | "part_delivery"
+  | "part_base";
 
 /**
- * Draft row before insert. Labor with a member starts assigned;
- * named-worker labor and part markup/delivery start free.
+ * Draft row before insert.
+ * - Labor with a member starts assigned; named-worker labor starts free.
+ * - Markup/delivery start free.
+ * - part_base starts as non-assignable shop recovery.
  */
 export type PayableOweLineDraft = {
   liquidatableUnitId: string;
@@ -32,19 +38,19 @@ export type PayableOweLineDraft = {
   kind: PayableOweKindDraft;
   label: string;
   amountCents: number;
-  status: "free" | "assigned";
+  status: "free" | "assigned" | "shop";
   assigneeKind: "member" | null;
   memberUserId: string | null;
   workerNameSnapshot: string | null;
 };
 
 /**
- * Build payable owe-line drafts from liquidated units + labor assignments.
+ * Build payable/shop line drafts from liquidated units + labor assignments.
  *
  * - `labor`: one line per assignment with amount = laborShareCents(unit, share_bps).
  *   Member assignments start assigned; named workers start free.
  * - `part_markup` / `part_delivery`: one free line for the full unit amount.
- * - `part_base`: skipped (shop recovery / utilidad).
+ * - `part_base`: one shop-recovery line (never assignable / never person-paid).
  * - Zero-cent shares are skipped (constraint: amount > 0).
  */
 export function buildOweLineDrafts(
@@ -64,6 +70,18 @@ export function buildOweLineDrafts(
     if (unit.amountCents <= 0) continue;
 
     if (unit.kind === "part_base") {
+      drafts.push({
+        liquidatableUnitId: unit.id,
+        liquidationId: unit.liquidationId,
+        laborAssignmentId: null,
+        kind: "part_base",
+        label: unit.label,
+        amountCents: unit.amountCents,
+        status: "shop",
+        assigneeKind: null,
+        memberUserId: null,
+        workerNameSnapshot: null,
+      });
       continue;
     }
 

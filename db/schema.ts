@@ -1303,20 +1303,23 @@ export const providerPaymentMethods = pgTable(
 ).enableRLS();
 
 /**
- * Payable owe lines (ADR 0009 Slice 3 / #178).
- * Created from liquidated units: labor auto-splits to members; markup/delivery
- * start free until assigned. Owner pays member-assigned lines from Nómina.
+ * Payable / shop lines (ADR 0009 Slice 3 / #178).
+ * Labor auto-splits to members; markup/delivery start free until assigned;
+ * part_base is a non-assignable shop recovery line (Resumen history, not a payout).
  */
 export const payableOweKind = pgEnum("payable_owe_kind", [
   "labor",
   "part_markup",
   "part_delivery",
+  "part_base",
 ]);
 
 export const payableOweStatus = pgEnum("payable_owe_status", [
   "free",
   "assigned",
   "paid",
+  /** Shop recovery (part_base only) — never assignable / never person-paid. */
+  "shop",
 ]);
 
 export const payableOweAssigneeKind = pgEnum("payable_owe_assignee_kind", [
@@ -1394,7 +1397,9 @@ export const payableOweLines = pgTable(
     ),
     uniqueIndex("payable_owe_lines_part_unit_uidx")
       .on(table.liquidatableUnitId)
-      .where(sql`${table.kind} in ('part_markup', 'part_delivery')`),
+      .where(
+        sql`${table.kind} in ('part_markup', 'part_delivery', 'part_base')`,
+      ),
     uniqueIndex("payable_owe_lines_labor_assignment_uidx")
       .on(table.liquidatableUnitId, table.laborAssignmentId)
       .where(sql`${table.laborAssignmentId} is not null`),
@@ -1405,7 +1410,7 @@ export const payableOweLines = pgTable(
       sql`(
         (${table.kind} = 'labor' and ${table.laborAssignmentId} is not null)
         or (
-          ${table.kind} in ('part_markup', 'part_delivery')
+          ${table.kind} in ('part_markup', 'part_delivery', 'part_base')
           and ${table.laborAssignmentId} is null
         )
       )`,
@@ -1414,7 +1419,17 @@ export const payableOweLines = pgTable(
       "payable_owe_lines_status_assignee",
       sql`(
         (
+          ${table.status} = 'shop'
+          and ${table.kind} = 'part_base'
+          and ${table.assigneeKind} is null
+          and ${table.memberUserId} is null
+          and ${table.providerId} is null
+          and ${table.paidAt} is null
+          and ${table.cajaMovementId} is null
+        )
+        or (
           ${table.status} = 'free'
+          and ${table.kind} <> 'part_base'
           and ${table.assigneeKind} is null
           and ${table.memberUserId} is null
           and ${table.providerId} is null
@@ -1423,6 +1438,7 @@ export const payableOweLines = pgTable(
         )
         or (
           ${table.status} = 'assigned'
+          and ${table.kind} <> 'part_base'
           and (
             (
               ${table.assigneeKind} = 'member'
@@ -1440,6 +1456,7 @@ export const payableOweLines = pgTable(
         )
         or (
           ${table.status} = 'paid'
+          and ${table.kind} <> 'part_base'
           and (
             (
               ${table.assigneeKind} = 'member'

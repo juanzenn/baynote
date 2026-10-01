@@ -34,7 +34,7 @@ Do **not** use “Payroll” / “Nómina” as the umbrella for the whole loop.
 4. **Backfill** credits for already-`completed` liquidaciones (shops already issuing receipts).
 5. Owner-only UI/actions (`requireWorkshopOwner`) until ADR 0005 / #116.
 
-### Layer 2 — Payable owe lines
+### Layer 2 — Payable owe lines + shop recovery lines
 
 Created from **liquidated** `liquidatable_units` after a liquidación completes:
 
@@ -42,11 +42,14 @@ Created from **liquidated** `liquidatable_units` after a liquidación completes:
 | --- | --- |
 | `labor` | **Auto-assigned** to members via `labor_assignments.share_bps` and `laborShareCents`; named-worker shares start **free** |
 | `part_markup` / `part_delivery` | **Free** until the owner assigns to a **member** or a **service provider** |
-| `part_base` | Remains shop recovery inside Caja / utilidad — no person owe line by default |
+| `part_base` | **Shop recovery line** (`status = shop`) — always recorded, **never assignable**, never paid via Nómina/Proveedores |
 
-- Pay by **assignee**, not by line kind: members from Nómina (`/caja/nomina`), providers from Proveedores (#180).
+**`part_base` locked decision (2026-10-01):** Base cost of parts is transactional shop recovery, not “money owed to someone” and **not** a Caja payout path. Cash from the liquidación already entered Caja as the full paid total; the `part_base` line is an accounting history row so Resumen (#181) can show **parts vs profit** (and related breakdowns) for the owner/admin. Do **not** put `part_base` in Por asignar, Nómina, or Proveedor pay. Do **not** invent a separate Caja debit for base recovery.
+
+- Pay **person** lines by **assignee**, not by line kind: members from Nómina (`/caja/nomina`), providers from Proveedores (#180).
 - Payout UX (Slice 3): **bulk by member** — select unpaid lines for one member, pick a required destination, one Caja `nomina_payout` debit, mark lines paid.
-- UI placement: **Caja sections** — Movimientos · Nómina · Por asignar (not a new Finanzas leaf). Thin member self-view at `/nomina` until Resumen.
+- UI placement: **Caja sections** — Movimientos · Nómina · Por asignar (person payables only; not a new Finanzas leaf). Thin member self-view at `/nomina` until Resumen.
+- **Resumen** (#181) owns owner/admin history of shop recovery (`part_base`) alongside earnings / parts-vs-profit.
 
 ### Destinations / Cuentas
 
@@ -62,12 +65,13 @@ Created from **liquidated** `liquidatable_units` after a liquidación completes:
 2. **Cuentas + Proveedores** (#177) — member accounts (owner → Pagos) + providers (Finanzas) ✅  
 3. **Owe lines + Nómina** (#178) — create/assign/pay member lines; debit Caja ✅  
 4. **Proveedores + Utilidad** (#180) — pay providers; profit retiro  
-5. **Resumen** (#181) — overview (owner/member)
+5. **Resumen** (#181) — overview (owner/member), including `part_base` shop-recovery history / parts vs profit
 
 ## Consequences
 
 - Supersedes #141’s reading of permanent markup/shop/member **accounts**. Those amounts appear as owe-line kinds / filters, not separate cash ledgers.
 - Do not debit Caja without a recorded payout tied to destinations (when pay slices land).
+- Do **not** assign or “pay” `part_base` shop lines; they are history for Resumen, not payables.
 - Do not put provider or member outbound destinations under Ajustes → Pagos.
 - Do not invent admin RBAC while ADR 0005 is Deferred.
 - Update ADR 0004’s owner-only table when Caja (and later pay modules) ship.

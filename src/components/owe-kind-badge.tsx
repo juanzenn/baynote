@@ -1,4 +1,4 @@
-import { Bike, Percent, Wrench, type LucideIcon } from "lucide-react";
+import { Bike, Package, Percent, Wrench, type LucideIcon } from "lucide-react";
 
 import { copy } from "@/lib/copy";
 import type { PayableOweKind } from "@/lib/economics-types";
@@ -6,6 +6,7 @@ import type { PayableOweKind } from "@/lib/economics-types";
 const KIND_ICONS: Record<PayableOweKind, LucideIcon> = {
   part_delivery: Bike,
   part_markup: Percent,
+  part_base: Package,
   labor: Wrench,
 };
 
