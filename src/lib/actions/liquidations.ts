@@ -6,7 +6,9 @@ import { revalidatePath } from "next/cache";
 
 import { creditCajaForLiquidation } from "@/lib/caja";
 import { createOweLinesForLiquidation } from "@/lib/owe-lines-create";
+import { cajaCreditCentsFromUnits } from "@/lib/calculations/caja";
 import { copy } from "@/lib/copy";
+import type { LiquidatableKind } from "@/lib/economics-types";
 import { attachFreeUnitsToLiquidation } from "@/lib/liquidatable-sync";
 import { routes } from "@/lib/routes";
 import {
@@ -320,7 +322,7 @@ export async function confirmLiquidation(
 
   const { data: attached, error: unitsError } = await auth.supabase
     .from("liquidatable_units")
-    .select("id, amount_cents")
+    .select("id, amount_cents, kind")
     .eq("workshop_id", auth.workshopId)
     .eq("liquidation_id", liquidationId)
     .eq("status", "attached");
@@ -336,9 +338,19 @@ export async function confirmLiquidation(
   }
 
   const selectedSet = new Set(selected);
-  const paidCents = (attached ?? [])
-    .filter((row) => selectedSet.has(row.id as string))
-    .reduce((sum, row) => sum + (row.amount_cents as number), 0);
+  const selectedUnits = (attached ?? []).filter((row) =>
+    selectedSet.has(row.id as string),
+  );
+  const paidCents = selectedUnits.reduce(
+    (sum, row) => sum + (row.amount_cents as number),
+    0,
+  );
+  const cajaCreditCents = cajaCreditCentsFromUnits(
+    selectedUnits.map((row) => ({
+      kind: row.kind as LiquidatableKind,
+      amountCents: row.amount_cents as number,
+    })),
+  );
 
   const releaseIds = (attached ?? [])
     .map((row) => row.id as string)
@@ -399,7 +411,7 @@ export async function confirmLiquidation(
     workshopId: auth.workshopId,
     createdBy: auth.user.id,
     liquidationId,
-    amountCents: paidCents,
+    amountCents: cajaCreditCents,
   });
   if (caja.error) {
     console.error("[caja] credit after confirm failed:", caja.error);
@@ -505,7 +517,7 @@ export async function reportManualPayment(
 
   const { data: attached, error: unitsError } = await auth.supabase
     .from("liquidatable_units")
-    .select("id, amount_cents")
+    .select("id, amount_cents, kind")
     .eq("workshop_id", auth.workshopId)
     .eq("liquidation_id", liquidationId)
     .eq("status", "attached");
@@ -524,6 +536,12 @@ export async function reportManualPayment(
   const paidCents = (attached ?? []).reduce(
     (sum, row) => sum + (row.amount_cents as number),
     0,
+  );
+  const cajaCreditCents = cajaCreditCentsFromUnits(
+    (attached ?? []).map((row) => ({
+      kind: row.kind as LiquidatableKind,
+      amountCents: row.amount_cents as number,
+    })),
   );
   const now = new Date().toISOString();
 
@@ -569,7 +587,7 @@ export async function reportManualPayment(
     workshopId: auth.workshopId,
     createdBy: auth.user.id,
     liquidationId,
-    amountCents: paidCents,
+    amountCents: cajaCreditCents,
   });
   if (caja.error) {
     console.error("[caja] credit after manual report failed:", caja.error);

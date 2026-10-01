@@ -49,10 +49,11 @@ After deploy:
    ```bash
    npm run db:push
    npm run db:backfill-caja
+   npm run db:backfill-caja-exclude-part-base
    npm run db:backfill-owe
    ```
 
-   (`db:push` applies tables + RLS from `db/schema.ts` and extras from `db/extras.sql`. `db:backfill-caja` credits Caja for already-`completed` liquidaciones — safe to re-run. `db:backfill-owe` creates payable owe lines for already-liquidated units — safe to re-run.)
+   (`db:push` applies tables + RLS from `db/schema.ts` and extras from `db/extras.sql`. `db:backfill-caja` credits Caja for already-`completed` liquidaciones excluding `part_base` — safe to re-run. `db:backfill-caja-exclude-part-base` rewrites existing full-total credits to drop `part_base` — safe to re-run. `db:backfill-owe` creates payable/shop lines for already-liquidated units — safe to re-run.)
 
    For older labor-assignment schema work that still needs a pre-push migrate:
 

@@ -29,9 +29,9 @@ Do **not** use “Payroll” / “Nómina” as the umbrella for the whole loop.
 ### Layer 1 — Caja (cash)
 
 1. One workshop-scoped ledger of movements (integer cents). Balance is **derived** (credits − debits), not a stored counter.
-2. **Credit** when a liquidación reaches `completed` via owner confirm or manual report — amount = that liquidación’s paid `total_cents`. Idempotent per `liquidation_id`.
+2. **Credit** when a liquidación reaches `completed` via owner confirm or manual report — amount = sum of liquidated units **excluding `part_base`** (shop recovery is not Caja cash). Idempotent per `liquidation_id`.
 3. **Debit** when the owner records a payout (nómina, proveedor, or utilidad retiro).
-4. **Backfill** credits for already-`completed` liquidaciones (shops already issuing receipts).
+4. **Backfill** credits for already-`completed` liquidaciones (shops already issuing receipts), still excluding `part_base`. Existing full-total credits: `db:backfill-caja-exclude-part-base`.
 5. Owner-only UI/actions (`requireWorkshopOwner`) until ADR 0005 / #116.
 
 ### Layer 2 — Payable owe lines + shop recovery lines
@@ -44,7 +44,7 @@ Created from **liquidated** `liquidatable_units` after a liquidación completes:
 | `part_markup` / `part_delivery` | **Free** until the owner assigns to a **member** or a **service provider** |
 | `part_base` | **Shop recovery line** (`status = shop`) — always recorded, **never assignable**, never paid via Nómina/Proveedores |
 
-**`part_base` locked decision (2026-10-01):** Base cost of parts is transactional shop recovery, not “money owed to someone” and **not** a Caja payout path. Cash from the liquidación already entered Caja as the full paid total; the `part_base` line is an accounting history row so Resumen (#181) can show **parts vs profit** (and related breakdowns) for the owner/admin. Do **not** put `part_base` in Por asignar, Nómina, or Proveedor pay. Do **not** invent a separate Caja debit for base recovery.
+**`part_base` locked decision (2026-10-01):** Base cost of parts is transactional shop recovery, not “money owed to someone” and **not** Caja cash. Caja liquidation credits **exclude** `part_base`; the `part_base` line is an accounting history row so Resumen (#181) can show **parts vs profit** (and related breakdowns) for the owner/admin. Do **not** put `part_base` in Por asignar, Nómina, or Proveedor pay. Do **not** invent a Caja debit for base recovery.
 
 - Pay **person** lines by **assignee**, not by line kind: members from Nómina (`/caja/nomina`), providers from Proveedores (#180).
 - Payout UX (Slice 3): **bulk by member** — select unpaid lines for one member, pick a required destination, one Caja `nomina_payout` debit, mark lines paid.

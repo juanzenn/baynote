@@ -246,9 +246,9 @@ export const copy = {
     title: "Caja",
     balance: "Saldo",
     helper:
-      "Las liquidaciones confirmadas o reportadas manualmente entran a Caja como ingreso.",
+      "Las liquidaciones confirmadas o reportadas entran a Caja como ingreso (sin la base de repuestos).",
     helperTooltip:
-      "Cada liquidación completada acredita su total una sola vez. Los egresos de nómina se registran desde la pestaña Nómina.",
+      "Cada liquidación completada acredita mano de obra, recargo y entrega una sola vez. La base del repuesto no entra a Caja: es recuperación del taller (historial en Resumen).",
     history: "Movimientos",
     empty: "Todavía no hay movimientos en Caja.",
     emptyHint:

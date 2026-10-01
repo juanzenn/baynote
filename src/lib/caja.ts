@@ -63,6 +63,8 @@ function asSingle<T>(value: T | T[] | null | undefined): T | null {
 /**
  * Idempotent credit when a liquidación completes.
  * Unique (workshop_id, liquidation_id) makes re-runs safe.
+ * Amount must exclude part_base (shop recovery — ADR 0009).
+ * Zero/negative amounts are a no-op (e.g. base-only liquidación).
  */
 export async function creditCajaForLiquidation(
   supabase: SupabaseClient,
@@ -74,7 +76,7 @@ export async function creditCajaForLiquidation(
   },
 ): Promise<{ error?: string }> {
   if (params.amountCents <= 0) {
-    return { error: copy.caja.errors.credit };
+    return {};
   }
 
   const { error } = await supabase.from("caja_movements").insert({
