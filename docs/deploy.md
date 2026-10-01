@@ -53,7 +53,7 @@ After deploy:
    npm run db:backfill-owe
    ```
 
-   (`db:push` applies tables + RLS from `db/schema.ts` and extras from `db/extras.sql` — extras also heal owe-line enums `part_base`/`shop` and checks. `db:backfill-caja` credits Caja for already-`completed` liquidaciones excluding `part_base` — safe to re-run. `db:backfill-caja-exclude-part-base` rewrites existing full-total credits to drop `part_base` — safe to re-run. `db:backfill-owe` creates payable/shop lines for already-liquidated units — safe to re-run; if it complains about missing enum values, re-run `db:push` first.)
+   (`db:push` applies tables + RLS from `db/schema.ts` and extras from `db/extras.sql` — extras also heal owe-line enums `part_base`/`shop` and checks. `db:backfill-caja` credits Caja for already-`completed` liquidaciones excluding `part_base` — safe to re-run. `db:backfill-caja-exclude-part-base` rewrites existing full-total credits to drop `part_base` — safe to re-run. `db:backfill-owe` creates payable/shop lines for already-liquidated units — safe to re-run; it self-heals stale `payable_owe_lines_kind_shape` / `status_assignee` when drizzle left the pre-`part_base` checks, then prints a kind/status + Caja credit review.)
 
    For older labor-assignment schema work that still needs a pre-push migrate:
 
