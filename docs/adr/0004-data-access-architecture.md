@@ -31,9 +31,10 @@ Until #116 lands a full matrix, treat these as **Accepted product behavior**:
 | Liquidaciones (list/detail/confirm) | `requireWorkshopOwner`; public token path for customer payment (ADR 0008) |
 | Caja cash ledger (`/caja`) | `requireWorkshopOwner` (ADR 0009 / #176); members have no access |
 | Cuentas (`/cuentas`) — member outbound payment accounts; owner reuses Ajustes → Pagos | `requireWorkshopOwner` (ADR 0009 / #177) |
-| Proveedores log book (`/proveedores`) | `requireWorkshopOwner` (ADR 0009 / #177); pay UI lands with #180 |
-| Payable owe lines + Nómina (`/caja/nomina`, `/caja/asignar`) | `requireWorkshopOwner` (ADR 0009 / #178); members self-read own lines at `/nomina` |
-| Finanzas pay modules (utilidad, resumen — when shipped) | `requireWorkshopOwner` (ADR 0009); member self-read only on Resumen |
+| Proveedores log book + pay (`/proveedores`, `/proveedores/pagar`) | `requireWorkshopOwner` (ADR 0009 / #177–#180) |
+| Payable owe lines + Nómina (`/caja/nomina`, `/caja/asignar`) | `requireWorkshopOwner` (ADR 0009 / #178); members self-read via Resumen |
+| Utilidad retiro (`/utilidad`) | `requireWorkshopOwner` (ADR 0009 / #180); destination from Ajustes → Pagos |
+| Resumen (`/resumen`) | Owner: workshop-wide overview (`requireWorkshopOwner` data). Member: self earnings only (`requireWorkshop`) |
 | Team list, invite create/revoke, member role changes | `requireWorkshopOwner` (`src/lib/actions/team.ts`) |
 | Labor entry create/update/delete on a job | `requireWorkshopOwner` (`src/lib/actions/labor.ts`); members get a read-only list of lines they are assigned to (no line money, no assignment widget) |
 | Labor assignment (worker share) create/update/delete on a job | `requireWorkshopOwner` (`src/lib/actions/labor-assignments.ts`); UI hides the assignment widget for members |

@@ -13,7 +13,7 @@ import {
 } from "@/lib/shell-nav";
 
 describe("buildShellNav", () => {
-  it("gives members leaf links including Mi nómina (no Finanzas section)", () => {
+  it("gives members leaf links including Resumen (no Finanzas section)", () => {
     const entries = buildShellNav(false);
     expect(entries.every((entry) => entry.kind === "link")).toBe(true);
     expect(flattenShellNav(entries).map((item) => item.href)).toEqual([
@@ -21,12 +21,12 @@ describe("buildShellNav", () => {
       routes.customers,
       routes.vehicles,
       routes.works,
-      routes.myNomina,
+      routes.resumen,
       routes.settings,
     ]);
   });
 
-  it("gives owners a Finanzas section containing Liquidaciones, Caja, Cuentas, and Proveedores", () => {
+  it("gives owners a Finanzas section with Caja, Proveedores, Utilidad, and Resumen", () => {
     const entries = buildShellNav(true);
     const finances = entries.find((entry) => entry.id === "finances");
     expect(finances?.kind).toBe("section");
@@ -58,6 +58,18 @@ describe("buildShellNav", () => {
         href: routes.providers,
         label: copy.nav.providers,
       },
+      {
+        kind: "link",
+        id: "utilidad",
+        href: routes.utilidad,
+        label: copy.nav.utilidad,
+      },
+      {
+        kind: "link",
+        id: "resumen",
+        href: routes.resumen,
+        label: copy.nav.resumen,
+      },
     ]);
 
     expect(flattenShellNav(entries).map((item) => item.href)).toEqual([
@@ -69,6 +81,8 @@ describe("buildShellNav", () => {
       routes.caja,
       routes.cuentas,
       routes.providers,
+      routes.utilidad,
+      routes.resumen,
       routes.settings,
     ]);
   });
@@ -109,11 +123,11 @@ describe("mobile bar vs Más menu", () => {
     ]);
   });
 
-  it("puts Vehículos, Mi nómina, and Ajustes in Más for members (no Finanzas)", () => {
+  it("puts Vehículos, Resumen, and Ajustes in Más for members (no Finanzas)", () => {
     const menu = mobileMenuEntries(buildShellNav(false));
     expect(menu.map((entry) => entry.id)).toEqual([
       "vehicles",
-      "my-nomina",
+      "resumen",
       "settings",
     ]);
   });
@@ -139,6 +153,8 @@ describe("nav active helpers", () => {
     expect(isSectionActive("/caja", finances)).toBe(true);
     expect(isSectionActive("/cuentas", finances)).toBe(true);
     expect(isSectionActive("/proveedores/nuevo", finances)).toBe(true);
+    expect(isSectionActive("/utilidad", finances)).toBe(true);
+    expect(isSectionActive("/resumen", finances)).toBe(true);
     expect(isSectionActive("/inicio", finances)).toBe(false);
   });
 });

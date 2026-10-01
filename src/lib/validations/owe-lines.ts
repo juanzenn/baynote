@@ -68,3 +68,15 @@ export const payNominaSchema = z.object({
 });
 
 export type PayNominaValues = z.infer<typeof payNominaSchema>;
+
+export const payProveedorSchema = z.object({
+  providerId: z.string().uuid(),
+  lineIds: z
+    .array(z.string().uuid())
+    .min(1, copy.oweLines.errors.selectLines),
+  destinationId: z.string().uuid({
+    message: copy.oweLines.errors.destination,
+  }),
+});
+
+export type PayProveedorValues = z.infer<typeof payProveedorSchema>;

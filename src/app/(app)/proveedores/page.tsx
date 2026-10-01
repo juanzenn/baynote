@@ -3,6 +3,7 @@ import { CircleHelp } from "lucide-react";
 import { redirect } from "next/navigation";
 
 import { EmptyState } from "@/components/empty-state";
+import { ProveedoresSubnav } from "@/components/proveedores-subnav";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -70,6 +71,8 @@ export default async function ProveedoresPage({
           <Link href={routes.providerNew}>{copy.providers.add}</Link>
         </Button>
       </div>
+
+      <ProveedoresSubnav />
 
       <div className="flex flex-wrap gap-2">
         {includeArchived ? (

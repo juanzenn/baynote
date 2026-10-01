@@ -37,6 +37,19 @@ export type NominaBoard = {
   recentPaid: OweLineRow[];
 };
 
+export type ProveedorPayGroup = {
+  providerId: string;
+  providerName: string;
+  unpaid: OweLineRow[];
+  unpaidTotalCents: number;
+  destinations: PaymentDestinationRow[];
+};
+
+export type ProveedorPayBoard = {
+  groups: ProveedorPayGroup[];
+  recentPaid: OweLineRow[];
+};
+
 export type FreeOweBoard = {
   lines: OweLineRow[];
   members: { userId: string; displayName: string }[];

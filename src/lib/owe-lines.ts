@@ -13,9 +13,11 @@ import type {
   NominaBoard,
   NominaMemberGroup,
   OweLineRow,
+  ProveedorPayBoard,
+  ProveedorPayGroup,
 } from "@/lib/owe-line-types";
 import { listWorkshopPaymentMethods } from "@/lib/payment-methods";
-import { listProviders } from "@/lib/providers";
+import { listProviderPaymentMethods, listProviders } from "@/lib/providers";
 import {
   requireWorkshop,
   requireWorkshopOwner,
@@ -27,6 +29,8 @@ export type {
   NominaBoard,
   NominaMemberGroup,
   OweLineRow,
+  ProveedorPayBoard,
+  ProveedorPayGroup,
 } from "@/lib/owe-line-types";
 
 type OweDbRow = {
@@ -168,6 +172,84 @@ export async function getNominaBoard(): Promise<NominaBoard> {
   groups.sort((a, b) => a.memberName.localeCompare(b.memberName, "es"));
 
   return { groups, recentPaid };
+}
+
+/** Owner Proveedores pay: unpaid provider-assigned lines grouped + recent paid. */
+export async function getProveedorPayBoard(): Promise<ProveedorPayBoard> {
+  const auth = await requireWorkshopOwner();
+  if ("error" in auth) {
+    throw new Error(auth.error);
+  }
+
+  const { data, error } = await auth.supabase
+    .from("payable_owe_lines")
+    .select(OWE_SELECT)
+    .eq("workshop_id", auth.workshopId)
+    .eq("assignee_kind", "provider")
+    .in("status", ["assigned", "paid"])
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    throw new Error(error.message || copy.oweLines.errors.load);
+  }
+
+  const rows = ((data as OweDbRow[] | null) ?? []).map(mapOweRow);
+  const unpaid = rows.filter((row) => row.status === "assigned");
+  const recentPaid = rows.filter((row) => row.status === "paid").slice(0, 20);
+
+  const byProvider = new Map<string, OweLineRow[]>();
+  for (const row of unpaid) {
+    if (!row.providerId) continue;
+    const list = byProvider.get(row.providerId) ?? [];
+    list.push(row);
+    byProvider.set(row.providerId, list);
+  }
+
+  const groups: ProveedorPayGroup[] = [];
+  for (const [providerId, lines] of byProvider) {
+    const destinations = (
+      await listProviderPaymentMethods(providerId)
+    ).filter((m) => m.enabled && m.id);
+
+    groups.push({
+      providerId,
+      providerName:
+        lines[0]?.providerName?.trim() || copy.providers.title,
+      unpaid: lines,
+      unpaidTotalCents: lines.reduce((sum, line) => sum + line.amountCents, 0),
+      destinations,
+    });
+  }
+
+  groups.sort((a, b) => a.providerName.localeCompare(b.providerName, "es"));
+
+  return { groups, recentPaid };
+}
+
+/**
+ * Sum of free + assigned person payables (excludes shop part_base and paid).
+ * Used for utilidad remainder math.
+ */
+export async function getUnpaidPersonPayablesCents(): Promise<number> {
+  const auth = await requireWorkshopOwner();
+  if ("error" in auth) {
+    throw new Error(auth.error);
+  }
+
+  const { data, error } = await auth.supabase
+    .from("payable_owe_lines")
+    .select("amount_cents")
+    .eq("workshop_id", auth.workshopId)
+    .in("status", ["free", "assigned"]);
+
+  if (error) {
+    throw new Error(error.message || copy.oweLines.errors.load);
+  }
+
+  return (data ?? []).reduce(
+    (sum, row) => sum + (row.amount_cents as number),
+    0,
+  );
 }
 
 /** Free (unassigned) owe lines + assignee options. */

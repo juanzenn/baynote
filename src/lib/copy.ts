@@ -16,6 +16,8 @@ export const copy = {
     caja: "Caja",
     cuentas: "Cuentas",
     providers: "Proveedores",
+    utilidad: "Utilidad",
+    resumen: "Resumen",
     myNomina: "Mi nómina",
     addWork: "Agregar trabajo",
     settings: "Ajustes",
@@ -197,9 +199,9 @@ export const copy = {
   providers: {
     title: "Proveedores",
     helper:
-      "Registro de conductores, casas de repuestos y talleres de máquina. Cada uno necesita al menos una cuenta de pago.",
+      "Registro de conductores, casas de repuestos y talleres de máquina. Pagá las líneas asignadas con cargo a Caja; cada pago necesita una cuenta de destino.",
     helperTooltip:
-      "Los proveedores viven en Finanzas. Más adelante podrás pagarles desde aquí con cargo a Caja.",
+      "Asigná recargo o entrega a un proveedor en Caja → Por asignar. Luego registrá el pago aquí: se descuenta Caja y las líneas quedan pagadas.",
     add: "Nuevo proveedor",
     edit: "Editar proveedor",
     empty: "Todavía no hay proveedores.",
@@ -231,6 +233,32 @@ export const copy = {
       machine_shop: "Taller de máquina",
       other: "Otro",
     },
+    nav: {
+      label: "Secciones de Proveedores",
+      registry: "Registro",
+      pay: "Pagar",
+    },
+    payTitle: "Pagar proveedores",
+    payHelper:
+      "Pagá a cada proveedor las líneas que le asignaste. Cada pago sale de Caja y necesita una cuenta de destino del proveedor.",
+    payEmpty: "No hay pagos pendientes a proveedores.",
+    payEmptyHint:
+      "Asigná recargo o entrega a un proveedor en Caja → Por asignar para verlos aquí.",
+    unpaid: "Pendiente",
+    pay: "Registrar pago",
+    paying: "Registrando…",
+    paid: "Pago a proveedor registrado.",
+    destination: "Cuenta de destino",
+    destinationPlaceholder: "Elegir cuenta…",
+    noDestinations:
+      "Este proveedor no tiene cuentas activas. Configuralas en su ficha.",
+    openEdit: "Editar proveedor",
+    selectAll: "Todas",
+    selectNone: "Ninguna",
+    selectedTotal: "Total a pagar",
+    recentPaid: "Pagos recientes",
+    lineCount: (count: number) =>
+      count === 1 ? "1 línea" : `${count} líneas`,
     errors: {
       name: "Indica el nombre del proveedor.",
       notes: "Las notas son demasiado largas.",
@@ -239,6 +267,74 @@ export const copy = {
       notFound: "No encontramos ese proveedor.",
       archive: "No se pudo archivar el proveedor.",
       restore: "No se pudo restaurar el proveedor.",
+      providerMismatch:
+        "Todas las líneas deben ser del mismo proveedor.",
+    },
+  },
+
+  utilidad: {
+    title: "Utilidad",
+    helper:
+      "Retirá la utilidad del taller desde Caja. Solo el remanente libre después de lo que aún se debe a miembros y proveedores.",
+    helperTooltip:
+      "La base del repuesto no es efectivo en Caja ni se retira aquí: es recuperación del taller (historial en Resumen). La utilidad disponible = saldo de Caja − líneas por pagar (sin asignar + asignadas).",
+    balance: "Saldo en Caja",
+    reserved: "Reservado (por pagar)",
+    available: "Utilidad disponible",
+    amount: "Monto a retirar",
+    amountPlaceholder: "0.00",
+    destination: "Cuenta de destino",
+    destinationPlaceholder: "Elegir cuenta…",
+    notes: "Notas",
+    notesPlaceholder: "Opcional",
+    withdraw: "Registrar retiro",
+    withdrawing: "Registrando…",
+    withdrawn: "Retiro de utilidad registrado.",
+    noDestinations:
+      "Configurá al menos una cuenta activa en Ajustes → Pagos para retirar utilidad.",
+    openPagos: "Ir a Pagos",
+    emptyAvailable: "No hay utilidad disponible para retirar.",
+    emptyAvailableHint:
+      "Cuando Caja tenga remanente después de cubrir lo por pagar, podrás retirar.",
+    recent: "Retiros recientes",
+    partBaseNote:
+      "La base de repuestos no entra a Caja ni a esta utilidad: es historial de costo en Resumen.",
+    errors: {
+      amount: "Indica un monto válido mayor que cero.",
+      overAvailable: "El monto supera la utilidad disponible.",
+      withdraw: "No se pudo registrar el retiro de utilidad.",
+      load: "No se pudo cargar Utilidad.",
+    },
+  },
+
+  resumen: {
+    title: "Resumen",
+    helperOwner:
+      "Vista del taller: efectivo en Caja, lo por pagar, lo ya pagado, recuperación de base y partes vs utilidad.",
+    helperMember: "Lo que el taller te debe y lo que ya te pagó.",
+    helperTooltip:
+      "La base del repuesto (parts) es recuperación del taller, no un pago a nadie. Markup, entrega y mano de obra alimentan Caja y las líneas por pagar.",
+    cajaBalance: "Saldo en Caja",
+    unpaidPayables: "Por pagar",
+    paidMembers: "Pagado a miembros",
+    paidProviders: "Pagado a proveedores",
+    utilidadWithdrawn: "Utilidad retirada",
+    partsVsProfit: "Partes vs utilidad",
+    parts: "Base (partes)",
+    profit: "Utilidad (MO + recargo + entrega)",
+    shopRecovery: "Recuperación de base",
+    shopRecoveryEmpty: "Todavía no hay líneas de base registradas.",
+    shopRecoveryEmptyHint:
+      "Al completar liquidaciones con repuestos, la base aparece aquí como historial.",
+    unpaid: "Por cobrar",
+    paid: "Pagado",
+    emptyMember: "Todavía no tienes montos registrados.",
+    emptyMemberHint:
+      "Cuando te asignen mano de obra en un trabajo liquidado, verás el detalle aquí.",
+    recentPaid: "Pagos recientes",
+    kindTotals: "Totales por tipo",
+    errors: {
+      load: "No se pudo cargar el resumen.",
     },
   },
 
@@ -302,6 +398,7 @@ export const copy = {
       destination: "Elegí una cuenta de pago activa.",
       selectLines: "Elegí al menos una línea para pagar.",
       memberMismatch: "Todas las líneas deben ser del mismo miembro.",
+      providerMismatch: "Todas las líneas deben ser del mismo proveedor.",
     },
   },
 

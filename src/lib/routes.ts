@@ -46,16 +46,21 @@ export const routes = {
   cajaNomina: "/caja/nomina",
   /** Free owe-line assignment under Caja (ADR 0009 / #178). */
   cajaAssign: "/caja/asignar",
-  /** Member self-view of own nómina lines (temporary until Resumen). */
-  myNomina: "/nomina",
   /** Owner outbound member payment accounts (ADR 0009 / #177). Owner uses Pagos. */
   cuentas: "/cuentas",
   cuentaMember: (userId: string) => `/cuentas/${userId}` as const,
-  /** Owner service-provider log book (ADR 0009 / #177). */
+  /** Owner service-provider log book + pay (ADR 0009 / #177–#180). */
   providers: "/proveedores",
   providerNew: "/proveedores/nuevo",
+  providerPay: "/proveedores/pagar",
   provider: (id: string) => `/proveedores/${id}` as const,
   providerEdit: (id: string) => `/proveedores/${id}/editar` as const,
+  /** Owner take-profit / utilidad retiro (ADR 0009 / #180). */
+  utilidad: "/utilidad",
+  /** Earnings / shop-recovery overview (ADR 0009 / #181). */
+  resumen: "/resumen",
+  /** Legacy member nómina path — redirects to Resumen. */
+  myNomina: "/nomina",
   /** Multi-use workshop invite accept (raw token in path). */
   invite: (token: string) => `/invitar/${token}` as const,
   /** Unauthenticated client job share view (`share_token`). */
@@ -109,6 +114,8 @@ export const appRoutes = [
   routes.caja,
   routes.cuentas,
   routes.providers,
+  routes.utilidad,
+  routes.resumen,
   routes.myNomina,
   routes.settings,
 ] as const;

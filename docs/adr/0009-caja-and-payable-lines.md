@@ -1,6 +1,6 @@
 # ADR 0009: Caja cash ledger + payable owe lines
 
-- **Status:** Accepted (product model); Slices 1–3 shipped (#176 Caja, #177 destinations, #178 owe lines / Nómina)
+- **Status:** Accepted (product model); Slices 1–5 shipped (#176 Caja, #177 destinations, #178 owe lines / Nómina, #180 proveedores / utilidad, #181 resumen)
 - **Date:** 2026-09-29
 - **Related:** [#139](https://github.com/juanzenn/baynote/issues/139) (liquidaciones); [#176](https://github.com/juanzenn/baynote/issues/176) Caja; [#177](https://github.com/juanzenn/baynote/issues/177) destinations; [#178](https://github.com/juanzenn/baynote/issues/178) owe lines/nómina; [#180](https://github.com/juanzenn/baynote/issues/180) proveedores/utilidad; [#181](https://github.com/juanzenn/baynote/issues/181) resumen; ADR 0002 (cents); ADR 0004 (owner gates); ADR 0008 (liquidaciones)
 
@@ -22,7 +22,7 @@ After client liquidaciones, the shop holds cash that must later pay members (lab
 | **Nómina** | Pay **member-assigned** owe lines (may later be a Caja section/tab, not a separate leaf) |
 | **Proveedores** | Service-provider log + pay provider-assigned lines (Finanzas, not Ajustes) |
 | **Utilidad** | Owner take-profit / unallocated remainder |
-| **Resumen** | Member/admin earnings overview (later; may absorb thin member nómina views) |
+| **Resumen** | Owner workshop overview + member self earnings (`/resumen`; absorbs thin `/nomina`) |
 
 Do **not** use “Payroll” / “Nómina” as the umbrella for the whole loop. Ajustes → **Pagos** stays the workshop’s configured payment methods for *client* payment (ADR 0008) and is **also** the owner’s outbound payout account. Other members’ outbound accounts live under Finanzas → Cuentas; providers under Finanzas → Proveedores.
 
@@ -46,26 +46,31 @@ Created from **liquidated** `liquidatable_units` after a liquidación completes:
 
 **`part_base` locked decision (2026-10-01):** Base cost of parts is transactional shop recovery, not “money owed to someone” and **not** Caja cash. Caja liquidation credits **exclude** `part_base`; the `part_base` line is an accounting history row so Resumen (#181) can show **parts vs profit** (and related breakdowns) for the owner/admin. Do **not** put `part_base` in Por asignar, Nómina, or Proveedor pay. Do **not** invent a Caja debit for base recovery.
 
-- Pay **person** lines by **assignee**, not by line kind: members from Nómina (`/caja/nomina`), providers from Proveedores (#180).
-- Payout UX (Slice 3): **bulk by member** — select unpaid lines for one member, pick a required destination, one Caja `nomina_payout` debit, mark lines paid.
-- UI placement: **Caja sections** — Movimientos · Nómina · Por asignar (person payables only; not a new Finanzas leaf). Thin member self-view at `/nomina` until Resumen.
-- **Resumen** (#181) owns owner/admin history of shop recovery (`part_base`) alongside earnings / parts-vs-profit.
+- Pay **person** lines by **assignee**, not by line kind: members from Nómina (`/caja/nomina`), providers from Proveedores (`/proveedores/pagar`).
+- Payout UX: **bulk by assignee** — select unpaid lines for one member/provider, pick a required destination, one Caja debit (`nomina_payout` / `proveedor_payout`), mark lines paid.
+- UI placement: **Caja sections** — Movimientos · Nómina · Por asignar (person payables only). Proveedores hosts Registro · Pagar. Utilidad is a Finanzas leaf (`/utilidad`) for owner take-profit (`utilidad_retiro`).
+- **Resumen** (`/resumen`) — owner workshop overview (incl. `part_base` shop-recovery / parts vs profit) + member self earnings (absorbs thin `/nomina`).
 
 ### Destinations / Cuentas
 
 - Member payment methods and provider payment destinations reuse `payment_method_kind` + field shape of `workshop_payment_methods`.
 - A **destination is required** to record a payout (always need somewhere to send money).
-- The **workshop owner** does **not** get a separate `member_payment_methods` row set — they **share** Ajustes → Pagos (`workshop_payment_methods`) for outbound payouts as well as inbound client payment.
+- The **workshop owner** does **not** get a separate `member_payment_methods` row set — they **share** Ajustes → Pagos (`workshop_payment_methods`) for outbound payouts (nómina self-pay and utilidad) as well as inbound client payment.
 - Other members configure accounts under Finanzas → **Cuentas** (`/cuentas`).
-- Service providers: name, kind (`delivery` / `parts_store` / `machine_shop` / `other`), notes, bonded destinations. Owner CRUD under **Finanzas**.
+- Service providers: name, kind (`delivery` / `parts_store` / `machine_shop` / `other`), notes, bonded destinations. Owner CRUD + pay under **Finanzas → Proveedores**.
+
+### Utilidad remainder
+
+- Available utilidad = `max(0, caja_balance − unpaid_person_payables)` where unpaid = free + assigned lines (not shop, not paid).
+- `part_base` is **not** in Caja and is **not** withdrawable. Do not invent a Caja debit for base recovery.
 
 ### Slice order
 
 1. **Caja** (#176) — schema + credit on confirm/manual + backfill + owner balance UI ✅  
 2. **Cuentas + Proveedores** (#177) — member accounts (owner → Pagos) + providers (Finanzas) ✅  
 3. **Owe lines + Nómina** (#178) — create/assign/pay member lines; debit Caja ✅  
-4. **Proveedores + Utilidad** (#180) — pay providers; profit retiro  
-5. **Resumen** (#181) — overview (owner/member), including `part_base` shop-recovery history / parts vs profit
+4. **Proveedores + Utilidad** (#180) — pay providers; profit retiro ✅  
+5. **Resumen** (#181) — overview (owner/member), including `part_base` shop-recovery history / parts vs profit ✅
 
 ## Consequences
 
@@ -79,6 +84,5 @@ Created from **liquidated** `liquidatable_units` after a liquidación completes:
 
 ## Non-goals (this ADR)
 
-- Implementing schema or UI in the same change as accepting the model (tracked by slice issues).
 - Fiscal e-invoicing, Stripe, subscriptions (#118).
 - Full member Finanzas write access.
