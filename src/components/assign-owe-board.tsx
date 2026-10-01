@@ -185,24 +185,9 @@ export function AssignOweBoard({
           role="region"
           aria-label={copy.assignOwe.assign}
         >
-          <div className="mx-auto grid max-w-3xl gap-3">
-            <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-              <p>
-                <span className="font-medium">
-                  {copy.assignOwe.selectedCount(selected.size)}
-                </span>
-                <span className="text-muted-foreground">
-                  {" "}
-                  · {copy.assignOwe.selectedTotal}{" "}
-                  <span className="numeric text-foreground">
-                    {formatUsd(selectedTotal)}
-                  </span>
-                </span>
-              </p>
-            </div>
-
-            <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-              <div className="grid gap-1.5">
+          <div className="mx-auto flex max-w-3xl flex-wrap items-end justify-between gap-3">
+            <div className="flex min-w-0 flex-wrap items-end gap-2">
+              <div className="grid w-[8.5rem] gap-1 sm:w-36">
                 <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                   {copy.assignOwe.assignTo}
                 </label>
@@ -227,7 +212,7 @@ export function AssignOweBoard({
               </div>
 
               {assigneeKind === "member" ? (
-                <div className="grid gap-1.5">
+                <div className="grid w-[9.5rem] gap-1 sm:w-40">
                   <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                     {copy.assignOwe.member}
                   </label>
@@ -256,7 +241,7 @@ export function AssignOweBoard({
                   )}
                 </div>
               ) : (
-                <div className="grid gap-1.5">
+                <div className="grid w-[9.5rem] gap-1 sm:w-40">
                   <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                     {copy.assignOwe.provider}
                   </label>
@@ -282,10 +267,22 @@ export function AssignOweBoard({
                   )}
                 </div>
               )}
+            </div>
 
+            <div className="ml-auto grid justify-items-end gap-1">
+              <p className="text-[11px] text-muted-foreground">
+                <span className="font-medium text-foreground">
+                  {copy.assignOwe.selectedCount(selected.size)}
+                </span>
+                {" · "}
+                {copy.assignOwe.selectedTotal}{" "}
+                <span className="numeric text-foreground">
+                  {formatUsd(selectedTotal)}
+                </span>
+              </p>
               <Button
                 type="button"
-                className="h-9 sm:min-w-28"
+                className="h-9 min-w-28"
                 disabled={pending || !canAssign}
                 onClick={onAssign}
               >
