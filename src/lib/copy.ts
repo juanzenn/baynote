@@ -202,9 +202,9 @@ export const copy = {
   providers: {
     title: "Proveedores",
     helper:
-      "Registro de conductores, casas de repuestos y talleres de máquina. Pagá las líneas asignadas con cargo a Caja; cada pago necesita una cuenta de destino.",
+      "Resumen del registro y pagos a conductores, casas de repuestos y talleres de máquina. En Pagar proveedores asignás y registrás el pago en un solo paso.",
     helperTooltip:
-      "Asigná recargo o entrega a un proveedor en Caja → Por asignar. Luego registrá el pago aquí: se descuenta Caja y las líneas quedan pagadas.",
+      "Recargo y entrega sin asignar se pagan aquí: elegís proveedor y cuenta, y la línea queda pagada con cargo a Caja. Los pagos recientes viven en Resumen.",
     add: "Nuevo proveedor",
     edit: "Editar proveedor",
     empty: "Todavía no hay proveedores.",
@@ -238,18 +238,24 @@ export const copy = {
     },
     nav: {
       label: "Secciones de Proveedores",
-      registry: "Registro",
-      pay: "Pagar",
+      summary: "Resumen",
+      pay: "Pagar proveedores",
     },
     payTitle: "Pagar proveedores",
     payHelper:
-      "Pagá a cada proveedor las líneas que le asignaste. Cada pago sale de Caja y necesita una cuenta de destino del proveedor.",
-    payEmpty: "No hay pagos pendientes a proveedores.",
+      "Elegí líneas sin asignar o ya pendientes, el proveedor y la cuenta. Al pagar se asignan y se descuenta Caja en un solo paso.",
+    payEmpty: "No hay líneas para pagar a proveedores.",
     payEmptyHint:
-      "Asigná recargo o entrega a un proveedor en Caja → Por asignar para verlos aquí.",
+      "Cuando completes liquidaciones con recargo o entrega, aparecerán aquí para asignar y pagar.",
     unpaid: "Pendiente",
-    pay: "Registrar pago",
-    paying: "Registrando…",
+    freeTitle: "Sin asignar",
+    freePayHint:
+      "Elegí proveedor y cuenta: al pagar se asigna y queda registrada como pagada.",
+    assignMember: "Asignar a miembro",
+    assignMemberHint: "O asigná a un miembro (pasa a Pago de nómina, sin pagar)",
+    noProvidersForPay: "Agregá un proveedor activo para poder pagar estas líneas.",
+    pay: "Pagar",
+    paying: "Pagando…",
     paid: "Pago a proveedor registrado.",
     destination: "Cuenta de destino",
     destinationPlaceholder: "Elegir cuenta…",
@@ -260,6 +266,9 @@ export const copy = {
     selectNone: "Ninguna",
     selectedTotal: "Total a pagar",
     recentPaid: "Pagos recientes",
+    recentPaidEmpty: "Todavía no hay pagos a proveedores.",
+    recentPaidEmptyHint:
+      "Cuando registres un pago en Pagar proveedores, aparece aquí.",
     lineCount: (count: number) =>
       count === 1 ? "1 línea" : `${count} líneas`,
     errors: {
@@ -271,7 +280,7 @@ export const copy = {
       archive: "No se pudo archivar el proveedor.",
       restore: "No se pudo restaurar el proveedor.",
       providerMismatch:
-        "Todas las líneas deben ser del mismo proveedor.",
+        "Todas las líneas deben ser del mismo proveedor o estar sin asignar.",
     },
   },
 
@@ -313,29 +322,26 @@ export const copy = {
   resumen: {
     title: "Resumen",
     helperOwner:
-      "Vista del taller: efectivo en Caja, lo por pagar, lo ya pagado, recuperación de base y partes vs utilidad.",
-    helperMember: "Lo que el taller te debe y lo que ya te pagó.",
+      "Lo que entró este mes, lo que aún debes a miembros y proveedores, y el historial de movimientos.",
+    helperMember:
+      "Lo que ganaste este mes, lo que el taller aún te debe, y tu historial de pagos.",
     helperTooltip:
-      "La base del repuesto (parts) es recuperación del taller, no un pago a nadie. Markup, entrega y mano de obra alimentan Caja y las líneas por pagar.",
-    cajaBalance: "Saldo en Caja",
-    unpaidPayables: "Por pagar",
-    paidMembers: "Pagado a miembros",
-    paidProviders: "Pagado a proveedores",
-    utilidadWithdrawn: "Utilidad retirada",
-    partsVsProfit: "Partes vs utilidad",
-    parts: "Base (partes)",
-    profit: "Utilidad (MO + recargo + entrega)",
-    shopRecovery: "Recuperación de base",
-    shopRecoveryEmpty: "Todavía no hay líneas de base registradas.",
-    shopRecoveryEmptyHint:
-      "Al completar liquidaciones con repuestos, la base aparece aquí como historial.",
+      "Ingresos del mes = liquidaciones acreditadas en Caja. Por pagar = líneas aún no pagadas (miembros y proveedores).",
+    monthIncome: "Ingresos del mes",
+    unpaidMembers: "Por pagar a miembros",
+    unpaidProviders: "Por pagar a proveedores",
+    unpaidFree: "Sin asignar",
+    monthEarned: "Ganado este mes",
     unpaid: "Por cobrar",
-    paid: "Pagado",
+    paid: "Historial de pagos",
     emptyMember: "Todavía no tienes montos registrados.",
     emptyMemberHint:
       "Cuando te asignen mano de obra en un trabajo liquidado, verás el detalle aquí.",
-    recentPaid: "Pagos recientes",
-    kindTotals: "Totales por tipo",
+    emptyPaid: "Todavía no hay pagos registrados.",
+    movements: "Movimientos",
+    movementsEmpty: "Todavía no hay movimientos.",
+    movementsEmptyHint: "Los ingresos y egresos de Caja aparecen aquí.",
+    openCaja: "Ver Caja",
     errors: {
       load: "No se pudo cargar el resumen.",
     },
@@ -401,23 +407,23 @@ export const copy = {
       destination: "Elegí una cuenta de pago activa.",
       selectLines: "Elegí al menos una línea para pagar.",
       memberMismatch: "Todas las líneas deben ser del mismo miembro.",
-      providerMismatch: "Todas las líneas deben ser del mismo proveedor.",
+      providerMismatch:
+        "Todas las líneas deben ser del mismo proveedor o estar sin asignar.",
     },
   },
 
   cajaNav: {
     label: "Secciones de Caja",
     movements: "Movimientos",
-    nomina: "Nómina",
-    assign: "Por asignar",
+    nomina: "Pago de nómina",
   },
 
   nomina: {
-    title: "Nómina",
+    title: "Pago de nómina",
     helper:
       "Pagá a los miembros las líneas que les corresponden. Cada pago sale de Caja y necesita una cuenta de destino.",
     helperTooltip:
-      "La mano de obra se asigna sola según el reparto del trabajo. Recargo y entrega se asignan en Por asignar. El pago marca las líneas como pagadas y descuenta Caja.",
+      "La mano de obra se asigna sola según el reparto del trabajo. Recargo y entrega se asignan al pagar a un proveedor o al asignarlos a un miembro desde Pagar proveedores.",
     empty: "No hay pagos pendientes de nómina.",
     emptyHint:
       "Cuando completes una liquidación con mano de obra asignada a miembros, aparecerán aquí.",
@@ -446,11 +452,11 @@ export const copy = {
   },
 
   assignOwe: {
-    title: "Por asignar",
+    title: "Sin asignar",
     helper:
-      "Recargo y entrega quedan libres hasta que los asignes. La base del repuesto se registra sola como recuperación (no se asigna; el detalle vive en Resumen).",
+      "Recargo y entrega quedan libres hasta que los asignes o pagues a un proveedor.",
     helperTooltip:
-      "Asignar a un miembro las mueve a Nómina. Asignar a un proveedor las deja listas para pagar en Proveedores. La base del repuesto no es un pago a nadie: es historial de costo para el taller.",
+      "En Pagar proveedores podés asignar y pagar en un solo paso. Asignar a un miembro las mueve a Pago de nómina.",
     empty: "No hay líneas sin asignar.",
     emptyHint: "Las líneas libres aparecen al completar liquidaciones.",
     assignTo: "Asignar a",
@@ -468,7 +474,7 @@ export const copy = {
     selectedCount: (count: number) =>
       count === 1 ? "1 seleccionada" : `${count} seleccionadas`,
     selectedTotal: "Total",
-    pickHint: "Elegí una o más líneas para asignar.",
+    pickHint: "Elegí una o más líneas.",
     noMembers: "No hay miembros en el taller.",
     noProviders: "No hay proveedores. Créalos en Proveedores.",
   },

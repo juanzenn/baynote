@@ -57,8 +57,11 @@ export const routes = {
   providerEdit: (id: string) => `/proveedores/${id}/editar` as const,
   /** Owner take-profit / utilidad retiro (ADR 0009 / #180). */
   utilidad: "/utilidad",
-  /** Earnings / shop-recovery overview (ADR 0009 / #181). */
+  /** Earnings / shop overview (ADR 0009 / #181). */
   resumen: "/resumen",
+  /** Owner Resumen movement list page (`page` is 1-based; page 1 omits the query). */
+  resumenPage: (page: number) =>
+    page <= 1 ? ("/resumen" as const) : (`/resumen?page=${page}` as const),
   /** Legacy member nómina path — redirects to Resumen. */
   myNomina: "/nomina",
   /** Multi-use workshop invite accept (raw token in path). */

@@ -44,12 +44,12 @@ Created from **liquidated** `liquidatable_units` after a liquidación completes:
 | `part_markup` / `part_delivery` | **Free** until the owner assigns to a **member** or a **service provider** |
 | `part_base` | **Shop recovery line** (`status = shop`) — always recorded, **never assignable**, never paid via Nómina/Proveedores |
 
-**`part_base` locked decision (2026-10-01):** Base cost of parts is transactional shop recovery, not “money owed to someone” and **not** Caja cash. Caja liquidation credits **exclude** `part_base`; the `part_base` line is an accounting history row so Resumen (#181) can show **parts vs profit** (and related breakdowns) for the owner/admin. Do **not** put `part_base` in Por asignar, Nómina, or Proveedor pay. Do **not** invent a Caja debit for base recovery.
+**`part_base` locked decision (2026-10-01):** Base cost of parts is transactional shop recovery, not “money owed to someone” and **not** Caja cash. Caja liquidation credits **exclude** `part_base`; the `part_base` line is an accounting history row (not shown on the Resumen dashboard). Do **not** put `part_base` in Pago de nómina or Pagar proveedores. Do **not** invent a Caja debit for base recovery.
 
-- Pay **person** lines by **assignee**, not by line kind: members from Nómina (`/caja/nomina`), providers from Proveedores (`/proveedores/pagar`).
+- Pay **person** lines by **assignee**, not by line kind: members from Pago de nómina (`/caja/nomina`), providers from Pagar proveedores (`/proveedores/pagar`, free lines can assign+pay in one step).
 - Payout UX: **bulk by assignee** — select unpaid lines for one member/provider, pick a required destination, one Caja debit (`nomina_payout` / `proveedor_payout`), mark lines paid.
-- UI placement: **Caja sections** — Movimientos · Nómina · Por asignar (person payables only). Proveedores hosts Registro · Pagar. Utilidad is a Finanzas leaf (`/utilidad`) for owner take-profit (`utilidad_retiro`).
-- **Resumen** (`/resumen`) — owner workshop overview (incl. `part_base` shop-recovery / parts vs profit) + member self earnings (absorbs thin `/nomina`).
+- UI placement: **Caja sections** — Movimientos · Pago de nómina. Proveedores hosts Resumen · Pagar proveedores. Utilidad is a Finanzas leaf (`/utilidad`) for owner take-profit (`utilidad_retiro`).
+- **Resumen** (`/resumen`) — owner month income + amounts still owed + compact Caja movement history; member month earned + owed + payment history (absorbs thin `/nomina`).
 
 ### Destinations / Cuentas
 

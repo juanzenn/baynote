@@ -332,11 +332,12 @@ export async function payProveedor(input: unknown) {
   }
 
   for (const line of lines) {
-    if (
-      line.status !== "assigned" ||
-      line.assignee_kind !== "provider" ||
-      line.provider_id !== providerId
-    ) {
+    const freeOk = line.status === "free";
+    const assignedOk =
+      line.status === "assigned" &&
+      line.assignee_kind === "provider" &&
+      line.provider_id === providerId;
+    if (!freeOk && !assignedOk) {
       return { error: copy.oweLines.errors.providerMismatch };
     }
   }
@@ -369,6 +370,9 @@ export async function payProveedor(input: unknown) {
     .from("payable_owe_lines")
     .update({
       status: "paid",
+      assignee_kind: "provider",
+      provider_id: providerId,
+      member_user_id: null,
       paid_at: now,
       paid_by: auth.user.id,
       caja_movement_id: debit.movementId,
@@ -378,9 +382,8 @@ export async function payProveedor(input: unknown) {
       updated_at: now,
     })
     .eq("workshop_id", auth.workshopId)
-    .eq("provider_id", providerId)
-    .eq("status", "assigned")
-    .in("id", lineIds);
+    .in("id", lineIds)
+    .in("status", ["free", "assigned"]);
 
   if (payError) {
     console.error("[proveedor] mark paid failed after caja debit:", payError);

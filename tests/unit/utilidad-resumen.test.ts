@@ -3,8 +3,11 @@ import { describe, expect, it } from "vitest";
 import { utilidadAvailableCents } from "@/lib/calculations/utilidad";
 import {
   memberEarningsCents,
-  partsVsProfitCents,
+  memberMonthSummaryCents,
+  monthIncomeCents,
   resumenKindTotals,
+  startOfLocalMonth,
+  unpaidOwedCents,
 } from "@/lib/calculations/resumen";
 
 describe("utilidadAvailableCents", () => {
@@ -36,38 +39,98 @@ describe("utilidadAvailableCents", () => {
   });
 });
 
-describe("resumenKindTotals / partsVsProfitCents", () => {
-  it("splits part_base from profit-like kinds", () => {
-    const totals = resumenKindTotals([
-      { kind: "part_base", amountCents: 8_000 },
-      { kind: "part_markup", amountCents: 1_500 },
-      { kind: "part_delivery", amountCents: 500 },
-      { kind: "labor", amountCents: 3_000 },
-    ]);
-    expect(totals).toEqual({
+describe("resumenKindTotals", () => {
+  it("sums by kind", () => {
+    expect(
+      resumenKindTotals([
+        { kind: "part_base", amountCents: 8_000 },
+        { kind: "part_markup", amountCents: 1_500 },
+        { kind: "part_delivery", amountCents: 500 },
+        { kind: "labor", amountCents: 3_000 },
+      ]),
+    ).toEqual({
       partBaseCents: 8_000,
       partMarkupCents: 1_500,
       partDeliveryCents: 500,
       laborCents: 3_000,
     });
-    expect(partsVsProfitCents(totals)).toEqual({
-      partsCents: 8_000,
-      profitCents: 5_000,
-    });
+  });
+});
+
+describe("monthIncomeCents / unpaidOwedCents", () => {
+  it("sums liquidation credits in the current month", () => {
+    const start = startOfLocalMonth(new Date("2026-10-15T12:00:00"));
+    expect(
+      monthIncomeCents(
+        [
+          {
+            kind: "liquidation_credit",
+            direction: "credit",
+            amountCents: 5_000,
+            createdAt: "2026-10-02T10:00:00.000Z",
+          },
+          {
+            kind: "liquidation_credit",
+            direction: "credit",
+            amountCents: 2_000,
+            createdAt: "2026-09-20T10:00:00.000Z",
+          },
+          {
+            kind: "nomina_payout",
+            direction: "debit",
+            amountCents: 1_000,
+            createdAt: "2026-10-03T10:00:00.000Z",
+          },
+        ],
+        start,
+      ),
+    ).toBe(5_000);
   });
 
-  it("skips non-positive amounts", () => {
+  it("splits unpaid by assignee", () => {
     expect(
-      resumenKindTotals([
-        { kind: "labor", amountCents: 0 },
-        { kind: "part_base", amountCents: -10 },
+      unpaidOwedCents([
+        { amountCents: 1_000, status: "assigned", assigneeKind: "member" },
+        { amountCents: 2_000, status: "assigned", assigneeKind: "provider" },
+        { amountCents: 500, status: "free", assigneeKind: null },
+        { amountCents: 900, status: "paid", assigneeKind: "member" },
       ]),
     ).toEqual({
-      partBaseCents: 0,
-      partMarkupCents: 0,
-      partDeliveryCents: 0,
-      laborCents: 0,
+      unpaidMembersCents: 1_000,
+      unpaidProvidersCents: 2_000,
+      unpaidFreeCents: 500,
     });
+  });
+});
+
+describe("memberMonthSummaryCents", () => {
+  it("counts month earned and unpaid owed", () => {
+    const start = startOfLocalMonth(new Date("2026-10-15T12:00:00"));
+    expect(
+      memberMonthSummaryCents(
+        [
+          {
+            amountCents: 1_000,
+            status: "assigned",
+            createdAt: "2026-10-02T00:00:00.000Z",
+            paidAt: null,
+          },
+          {
+            amountCents: 2_000,
+            status: "paid",
+            createdAt: "2026-09-01T00:00:00.000Z",
+            paidAt: "2026-10-05T00:00:00.000Z",
+          },
+          {
+            amountCents: 500,
+            status: "paid",
+            createdAt: "2026-08-01T00:00:00.000Z",
+            paidAt: "2026-08-10T00:00:00.000Z",
+          },
+        ],
+        start,
+      ),
+    ).toEqual({ monthEarnedCents: 3_000, unpaidCents: 1_000 });
   });
 });
 

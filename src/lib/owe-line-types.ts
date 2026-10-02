@@ -46,7 +46,18 @@ export type ProveedorPayGroup = {
 };
 
 export type ProveedorPayBoard = {
+  /** Free markup/delivery lines — assign + pay in one step on Pagar proveedores. */
+  freeLines: OweLineRow[];
   groups: ProveedorPayGroup[];
+  providers: {
+    id: string;
+    name: string;
+    destinations: PaymentDestinationRow[];
+  }[];
+  members: { userId: string; displayName: string }[];
+};
+
+export type ProveedorRecentPaid = {
   recentPaid: OweLineRow[];
 };
 

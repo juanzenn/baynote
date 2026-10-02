@@ -8,7 +8,7 @@ import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 const items = [
-  { href: routes.providers, label: copy.providers.nav.registry, exact: true },
+  { href: routes.providers, label: copy.providers.nav.summary, exact: true },
   { href: routes.providerPay, label: copy.providers.nav.pay, exact: false },
 ] as const;
 

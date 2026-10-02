@@ -4,17 +4,20 @@ import { redirect } from "next/navigation";
 
 import { EmptyState } from "@/components/empty-state";
 import { OweKindBadge } from "@/components/owe-kind-badge";
+import { Button } from "@/components/ui/button";
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { parseCajaPage } from "@/lib/caja";
 import { copy } from "@/lib/copy";
 import { centsToDollarString } from "@/lib/money";
 import { getResumenView } from "@/lib/resumen";
 import { routes } from "@/lib/routes";
 import { requireWorkshop } from "@/lib/workshop";
+import { cn } from "@/lib/utils";
 
 export const instant = false;
 
@@ -30,20 +33,32 @@ function formatDate(iso: string) {
   }).format(new Date(iso));
 }
 
-export default async function ResumenPage() {
+function formatMovementDate(iso: string) {
+  return new Intl.DateTimeFormat("es-VE", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(iso));
+}
+
+export default async function ResumenPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
   const auth = await requireWorkshop();
   if ("error" in auth) {
     redirect(routes.signIn);
   }
 
-  const view = await getResumenView();
+  const params = await searchParams;
+  const view = await getResumenView(parseCajaPage(params.page));
 
   if (view.role === "member") {
     return (
       <div className="page-frame">
         <div className="grid gap-1">
           <h1 className="font-display text-2xl uppercase tracking-[0.06em] md:text-3xl">
-            {copy.resumen.title}
+            {copy.nav.resumenMember}
           </h1>
           <p className="max-w-xl text-sm text-muted-foreground">
             {copy.resumen.helperMember}
@@ -53,15 +68,15 @@ export default async function ResumenPage() {
         <div className="grid gap-2 border border-border bg-border sm:grid-cols-2">
           <div className="grid gap-1 bg-background px-4 py-4">
             <p className="stat-value text-3xl md:text-4xl">
-              {formatUsd(view.unpaidTotalCents)}
+              {formatUsd(view.monthEarnedCents)}
             </p>
-            <p className="section-label">{copy.resumen.unpaid}</p>
+            <p className="section-label">{copy.resumen.monthEarned}</p>
           </div>
           <div className="grid gap-1 bg-background px-4 py-4">
             <p className="stat-value text-3xl md:text-4xl">
-              {formatUsd(view.paidTotalCents)}
+              {formatUsd(view.unpaidTotalCents)}
             </p>
-            <p className="section-label">{copy.resumen.paid}</p>
+            <p className="section-label">{copy.resumen.unpaid}</p>
           </div>
         </div>
 
@@ -77,10 +92,10 @@ export default async function ResumenPage() {
               {view.unpaid.map((row) => (
                 <li
                   key={row.id}
-                  className="flex flex-wrap items-center justify-between gap-3 border border-border px-4 py-3"
+                  className="flex flex-wrap items-center justify-between gap-3 border border-border px-3 py-2.5"
                 >
-                  <div className="grid min-w-0 gap-1">
-                    <p className="font-medium">{row.label}</p>
+                  <div className="grid min-w-0 gap-0.5">
+                    <p className="truncate text-sm font-medium">{row.label}</p>
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                       <OweKindBadge kind={row.kind} />
                       {row.customerName ? (
@@ -97,17 +112,21 @@ export default async function ResumenPage() {
           )}
         </section>
 
-        {view.paid.length > 0 ? (
-          <section className="grid gap-3">
-            <h2 className="section-label">{copy.resumen.paid}</h2>
-            <ul className="grid gap-2">
+        <section className="grid gap-3">
+          <h2 className="section-label">{copy.resumen.paid}</h2>
+          {view.paid.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {copy.resumen.emptyPaid}
+            </p>
+          ) : (
+            <ul className="grid gap-1.5">
               {view.paid.map((row) => (
                 <li
                   key={row.id}
-                  className="flex flex-wrap items-center justify-between gap-3 border border-border px-4 py-3"
+                  className="flex flex-wrap items-center justify-between gap-3 border border-border/80 px-3 py-2"
                 >
-                  <div className="grid min-w-0 gap-1">
-                    <p className="font-medium">{row.label}</p>
+                  <div className="grid min-w-0 gap-0.5">
+                    <p className="truncate text-sm font-medium">{row.label}</p>
                     <p className="text-xs text-muted-foreground">
                       {row.paidAt ? formatDate(row.paidAt) : null}
                       {row.customerName ? ` · ${row.customerName}` : ""}
@@ -119,11 +138,13 @@ export default async function ResumenPage() {
                 </li>
               ))}
             </ul>
-          </section>
-        ) : null}
+          )}
+        </section>
       </div>
     );
   }
+
+  const { ledger } = view;
 
   return (
     <div className="page-frame">
@@ -158,154 +179,135 @@ export default async function ResumenPage() {
       <div className="grid gap-2 border border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
         <div className="grid gap-1 bg-background px-4 py-4">
           <p className="stat-value text-3xl md:text-4xl">
-            {formatUsd(view.cajaBalanceCents)}
+            {formatUsd(view.monthIncomeCents)}
           </p>
-          <p className="section-label">{copy.resumen.cajaBalance}</p>
+          <p className="section-label">{copy.resumen.monthIncome}</p>
         </div>
         <div className="grid gap-1 bg-background px-4 py-4">
           <p className="stat-value text-3xl md:text-4xl">
-            {formatUsd(view.unpaidPayablesCents)}
+            {formatUsd(view.unpaidMembersCents)}
           </p>
-          <p className="section-label">{copy.resumen.unpaidPayables}</p>
+          <p className="section-label">{copy.resumen.unpaidMembers}</p>
         </div>
         <div className="grid gap-1 bg-background px-4 py-4">
           <p className="stat-value text-3xl md:text-4xl">
-            {formatUsd(view.utilidadWithdrawnCents)}
+            {formatUsd(view.unpaidProvidersCents + view.unpaidFreeCents)}
           </p>
-          <p className="section-label">{copy.resumen.utilidadWithdrawn}</p>
-        </div>
-        <div className="grid gap-1 bg-background px-4 py-4">
-          <p className="stat-value text-3xl md:text-4xl">
-            {formatUsd(view.paidMembersCents)}
-          </p>
-          <p className="section-label">{copy.resumen.paidMembers}</p>
-        </div>
-        <div className="grid gap-1 bg-background px-4 py-4">
-          <p className="stat-value text-3xl md:text-4xl">
-            {formatUsd(view.paidProvidersCents)}
-          </p>
-          <p className="section-label">{copy.resumen.paidProviders}</p>
+          <p className="section-label">{copy.resumen.unpaidProviders}</p>
         </div>
       </div>
 
-      <section className="grid gap-3 border border-border px-4 py-4">
-        <h2 className="section-label">{copy.resumen.partsVsProfit}</h2>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <div className="grid gap-1">
-            <p className="numeric text-2xl font-medium">
-              {formatUsd(view.partsCents)}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              {copy.resumen.parts}
-            </p>
-          </div>
-          <div className="grid gap-1">
-            <p className="numeric text-2xl font-medium">
-              {formatUsd(view.profitCents)}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              {copy.resumen.profit}
-            </p>
-          </div>
-        </div>
-        <ul className="grid gap-1 text-sm text-muted-foreground sm:grid-cols-2">
-          <li>
-            {copy.oweLines.kinds.part_base}:{" "}
-            <span className="numeric text-foreground">
-              {formatUsd(view.kindTotals.partBaseCents)}
-            </span>
-          </li>
-          <li>
-            {copy.oweLines.kinds.labor}:{" "}
-            <span className="numeric text-foreground">
-              {formatUsd(view.kindTotals.laborCents)}
-            </span>
-          </li>
-          <li>
-            {copy.oweLines.kinds.part_markup}:{" "}
-            <span className="numeric text-foreground">
-              {formatUsd(view.kindTotals.partMarkupCents)}
-            </span>
-          </li>
-          <li>
-            {copy.oweLines.kinds.part_delivery}:{" "}
-            <span className="numeric text-foreground">
-              {formatUsd(view.kindTotals.partDeliveryCents)}
-            </span>
-          </li>
-        </ul>
-      </section>
+      {view.unpaidFreeCents > 0 ? (
+        <p className="text-xs text-muted-foreground">
+          {copy.resumen.unpaidFree}:{" "}
+          <span className="numeric text-foreground">
+            {formatUsd(view.unpaidFreeCents)}
+          </span>{" "}
+          (
+          <Link
+            href={routes.providerPay}
+            className="underline-offset-2 hover:underline"
+          >
+            {copy.providers.nav.pay}
+          </Link>
+          )
+        </p>
+      ) : null}
 
       <section className="grid gap-3">
-        <h2 className="section-label">{copy.resumen.shopRecovery}</h2>
-        {view.shopRecovery.length === 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="section-label">{copy.resumen.movements}</h2>
+          <Button asChild variant="outline" className="h-8">
+            <Link href={routes.caja}>{copy.resumen.openCaja}</Link>
+          </Button>
+        </div>
+
+        {ledger.totalCount === 0 ? (
           <EmptyState
-            title={copy.resumen.shopRecoveryEmpty}
-            description={copy.resumen.shopRecoveryEmptyHint}
+            title={copy.resumen.movementsEmpty}
+            description={copy.resumen.movementsEmptyHint}
+            action={{
+              href: routes.liquidations,
+              label: copy.nav.liquidations,
+            }}
           />
         ) : (
-          <ul className="grid gap-2">
-            {view.shopRecovery.map((row) => (
-              <li
-                key={row.id}
-                className="flex flex-wrap items-center justify-between gap-3 border border-border px-4 py-3"
-              >
-                <div className="grid min-w-0 gap-1">
-                  <p className="font-medium">{row.label}</p>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                    <OweKindBadge kind={row.kind} />
-                    <span>{copy.oweLines.status.shop}</span>
-                    {row.customerName ? <span>· {row.customerName}</span> : null}
-                    {row.liquidationId ? (
-                      <Link
-                        href={routes.liquidation(row.liquidationId)}
-                        className="underline-offset-2 hover:underline"
-                      >
-                        {copy.caja.linkedLiquidation}
-                      </Link>
-                    ) : null}
-                  </div>
-                </div>
-                <p className="numeric text-sm font-medium">
-                  {formatUsd(row.amountCents)}
+          <>
+            <ul className="grid gap-1.5">
+              {ledger.movements.map((row) => {
+                const credit = row.direction === "credit";
+                const amountLabel = `${credit ? "+" : "−"}${formatUsd(row.amountCents)}`;
+                return (
+                  <li
+                    key={row.id}
+                    className="flex flex-wrap items-center justify-between gap-2 border border-border/80 px-3 py-2"
+                  >
+                    <div className="grid min-w-0 gap-0.5">
+                      <p className="truncate text-sm font-medium">
+                        {copy.caja.kinds[row.kind]}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {formatMovementDate(row.createdAt)}
+                        {row.customerName ? ` · ${row.customerName}` : ""}
+                      </p>
+                    </div>
+                    <p
+                      className={cn(
+                        "numeric text-sm font-medium",
+                        credit ? "text-emerald-700" : "text-destructive",
+                      )}
+                    >
+                      {amountLabel}
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
+
+            {ledger.totalCount > ledger.pageSize ? (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-muted-foreground">
+                  {copy.caja.pageStatus(ledger.page, ledger.totalPages)}
                 </p>
-              </li>
-            ))}
-          </ul>
+                <div className="flex gap-2">
+                  {ledger.page <= 1 ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-8"
+                      disabled
+                    >
+                      {copy.caja.pagePrev}
+                    </Button>
+                  ) : (
+                    <Button asChild variant="outline" className="h-8">
+                      <Link href={routes.resumenPage(ledger.page - 1)}>
+                        {copy.caja.pagePrev}
+                      </Link>
+                    </Button>
+                  )}
+                  {ledger.page >= ledger.totalPages ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-8"
+                      disabled
+                    >
+                      {copy.caja.pageNext}
+                    </Button>
+                  ) : (
+                    <Button asChild variant="outline" className="h-8">
+                      <Link href={routes.resumenPage(ledger.page + 1)}>
+                        {copy.caja.pageNext}
+                      </Link>
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ) : null}
+          </>
         )}
       </section>
-
-      {view.recentPaid.length > 0 ? (
-        <section className="grid gap-3">
-          <h2 className="section-label">{copy.resumen.recentPaid}</h2>
-          <ul className="grid gap-2">
-            {view.recentPaid.map((row) => (
-              <li
-                key={row.id}
-                className="flex flex-wrap items-center justify-between gap-3 border border-border px-4 py-3"
-              >
-                <div className="grid min-w-0 gap-1">
-                  <p className="font-medium">{row.label}</p>
-                  <div className="flex flex-wrap gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                    <span>
-                      {row.assigneeKind === "provider"
-                        ? (row.providerName ?? copy.nav.providers)
-                        : (row.memberName ?? copy.oweLines.unnamedMember)}
-                    </span>
-                    {row.paidAt ? <span>{formatDate(row.paidAt)}</span> : null}
-                    {row.customerName ? (
-                      <span>· {row.customerName}</span>
-                    ) : null}
-                  </div>
-                </div>
-                <p className="numeric text-sm font-medium text-muted-foreground">
-                  {formatUsd(row.amountCents)}
-                </p>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
     </div>
   );
 }

@@ -10,7 +10,6 @@ import { cn } from "@/lib/utils";
 const items = [
   { href: routes.caja, label: copy.cajaNav.movements, exact: true },
   { href: routes.cajaNomina, label: copy.cajaNav.nomina, exact: false },
-  { href: routes.cajaAssign, label: copy.cajaNav.assign, exact: false },
 ] as const;
 
 export function CajaSubnav() {

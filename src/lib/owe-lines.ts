@@ -15,6 +15,7 @@ import type {
   OweLineRow,
   ProveedorPayBoard,
   ProveedorPayGroup,
+  ProveedorRecentPaid,
 } from "@/lib/owe-line-types";
 import { listWorkshopPaymentMethods } from "@/lib/payment-methods";
 import { listProviderPaymentMethods, listProviders } from "@/lib/providers";
@@ -31,6 +32,7 @@ export type {
   OweLineRow,
   ProveedorPayBoard,
   ProveedorPayGroup,
+  ProveedorRecentPaid,
 } from "@/lib/owe-line-types";
 
 type OweDbRow = {
@@ -174,8 +176,115 @@ export async function getNominaBoard(): Promise<NominaBoard> {
   return { groups, recentPaid };
 }
 
-/** Owner Proveedores pay: unpaid provider-assigned lines grouped + recent paid. */
+/** Owner Proveedores pay: free lines + unpaid provider-assigned groups. */
 export async function getProveedorPayBoard(): Promise<ProveedorPayBoard> {
+  const auth = await requireWorkshopOwner();
+  if ("error" in auth) {
+    throw new Error(auth.error);
+  }
+
+  const [
+    { data, error },
+    { data: freeData, error: freeError },
+    { data: members, error: membersError },
+    providers,
+  ] = await Promise.all([
+    auth.supabase
+      .from("payable_owe_lines")
+      .select(OWE_SELECT)
+      .eq("workshop_id", auth.workshopId)
+      .eq("assignee_kind", "provider")
+      .eq("status", "assigned")
+      .order("created_at", { ascending: false }),
+    auth.supabase
+      .from("payable_owe_lines")
+      .select(OWE_SELECT)
+      .eq("workshop_id", auth.workshopId)
+      .eq("status", "free")
+      .order("created_at", { ascending: false }),
+    auth.supabase
+      .from("workshop_members")
+      .select("user_id, profiles(display_name)")
+      .eq("workshop_id", auth.workshopId)
+      .order("created_at", { ascending: true }),
+    listProviders(),
+  ]);
+
+  if (error) {
+    throw new Error(error.message || copy.oweLines.errors.load);
+  }
+  if (freeError) {
+    throw new Error(freeError.message || copy.oweLines.errors.load);
+  }
+  if (membersError) {
+    throw new Error(membersError.message || copy.oweLines.errors.load);
+  }
+
+  const unpaid = ((data as OweDbRow[] | null) ?? []).map(mapOweRow);
+  const freeLines = ((freeData as OweDbRow[] | null) ?? []).map(mapOweRow);
+
+  const byProvider = new Map<string, OweLineRow[]>();
+  for (const row of unpaid) {
+    if (!row.providerId) continue;
+    const list = byProvider.get(row.providerId) ?? [];
+    list.push(row);
+    byProvider.set(row.providerId, list);
+  }
+
+  const providersWithDestinations: ProveedorPayBoard["providers"] = [];
+  for (const provider of providers) {
+    const destinations = (
+      await listProviderPaymentMethods(provider.id)
+    ).filter((m) => m.enabled && m.id);
+    providersWithDestinations.push({
+      id: provider.id,
+      name: provider.name,
+      destinations,
+    });
+  }
+
+  const groups: ProveedorPayGroup[] = [];
+  for (const [providerId, lines] of byProvider) {
+    const providerMeta = providersWithDestinations.find(
+      (p) => p.id === providerId,
+    );
+    groups.push({
+      providerId,
+      providerName:
+        providerMeta?.name ??
+        lines[0]?.providerName?.trim() ??
+        copy.providers.title,
+      unpaid: lines,
+      unpaidTotalCents: lines.reduce((sum, line) => sum + line.amountCents, 0),
+      destinations: providerMeta?.destinations ?? [],
+    });
+  }
+
+  groups.sort((a, b) => a.providerName.localeCompare(b.providerName, "es"));
+
+  const memberOptions = (members ?? []).map((row) => {
+    const profile = asSingle(
+      row.profiles as
+        | { display_name: string | null }
+        | { display_name: string | null }[]
+        | null,
+    );
+    return {
+      userId: row.user_id as string,
+      displayName: profile?.display_name?.trim() || copy.oweLines.unnamedMember,
+    };
+  });
+
+  return {
+    freeLines,
+    groups,
+    providers: providersWithDestinations,
+    members: memberOptions,
+  };
+}
+
+/** Recent provider payouts for Proveedores → Resumen. */
+export async function getProveedorRecentPaid(): Promise<ProveedorRecentPaid> {
   const auth = await requireWorkshopOwner();
   if ("error" in auth) {
     throw new Error(auth.error);
@@ -186,44 +295,17 @@ export async function getProveedorPayBoard(): Promise<ProveedorPayBoard> {
     .select(OWE_SELECT)
     .eq("workshop_id", auth.workshopId)
     .eq("assignee_kind", "provider")
-    .in("status", ["assigned", "paid"])
-    .order("created_at", { ascending: false });
+    .eq("status", "paid")
+    .order("paid_at", { ascending: false })
+    .limit(30);
 
   if (error) {
     throw new Error(error.message || copy.oweLines.errors.load);
   }
 
-  const rows = ((data as OweDbRow[] | null) ?? []).map(mapOweRow);
-  const unpaid = rows.filter((row) => row.status === "assigned");
-  const recentPaid = rows.filter((row) => row.status === "paid").slice(0, 20);
-
-  const byProvider = new Map<string, OweLineRow[]>();
-  for (const row of unpaid) {
-    if (!row.providerId) continue;
-    const list = byProvider.get(row.providerId) ?? [];
-    list.push(row);
-    byProvider.set(row.providerId, list);
-  }
-
-  const groups: ProveedorPayGroup[] = [];
-  for (const [providerId, lines] of byProvider) {
-    const destinations = (
-      await listProviderPaymentMethods(providerId)
-    ).filter((m) => m.enabled && m.id);
-
-    groups.push({
-      providerId,
-      providerName:
-        lines[0]?.providerName?.trim() || copy.providers.title,
-      unpaid: lines,
-      unpaidTotalCents: lines.reduce((sum, line) => sum + line.amountCents, 0),
-      destinations,
-    });
-  }
-
-  groups.sort((a, b) => a.providerName.localeCompare(b.providerName, "es"));
-
-  return { groups, recentPaid };
+  return {
+    recentPaid: ((data as OweDbRow[] | null) ?? []).map(mapOweRow),
+  };
 }
 
 /**

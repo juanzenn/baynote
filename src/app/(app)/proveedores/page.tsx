@@ -12,6 +12,8 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { copy } from "@/lib/copy";
+import { centsToDollarString } from "@/lib/money";
+import { getProveedorRecentPaid } from "@/lib/owe-lines";
 import { listProviders } from "@/lib/providers";
 import { routes } from "@/lib/routes";
 import { requireWorkshopOwner } from "@/lib/workshop";
@@ -22,6 +24,16 @@ import { requireWorkshopOwner } from "@/lib/workshop";
 export const instant = false;
 
 export const metadata = { title: copy.providers.title };
+
+function formatUsd(cents: number) {
+  return `$${centsToDollarString(cents)}`;
+}
+
+function formatPaidDate(iso: string) {
+  return new Intl.DateTimeFormat("es-VE", {
+    dateStyle: "medium",
+  }).format(new Date(iso));
+}
 
 export default async function ProveedoresPage({
   searchParams,
@@ -35,7 +47,10 @@ export default async function ProveedoresPage({
 
   const params = await searchParams;
   const includeArchived = params.archived === "1";
-  const providers = await listProviders({ includeArchived });
+  const [providers, recent] = await Promise.all([
+    listProviders({ includeArchived }),
+    getProveedorRecentPaid(),
+  ]);
 
   return (
     <div className="page-frame">
@@ -124,6 +139,50 @@ export default async function ProveedoresPage({
           ))}
         </ul>
       )}
+
+      <section className="grid gap-3">
+        <h2 className="section-label">{copy.providers.recentPaid}</h2>
+        {recent.recentPaid.length === 0 ? (
+          <EmptyState
+            title={copy.providers.recentPaidEmpty}
+            description={copy.providers.recentPaidEmptyHint}
+            action={{
+              href: routes.providerPay,
+              label: copy.providers.nav.pay,
+            }}
+          />
+        ) : (
+          <ul className="grid gap-2">
+            {recent.recentPaid.map((row) => (
+              <li
+                key={row.id}
+                className="flex flex-wrap items-center justify-between gap-3 border border-border px-4 py-3"
+              >
+                <div className="grid min-w-0 gap-1">
+                  <p className="font-medium">{row.label}</p>
+                  <div className="flex flex-wrap gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                    <span>{row.providerName ?? copy.providers.title}</span>
+                    {row.paidAt ? (
+                      <span>{formatPaidDate(row.paidAt)}</span>
+                    ) : null}
+                    {row.liquidationId ? (
+                      <Link
+                        href={routes.liquidation(row.liquidationId)}
+                        className="underline-offset-2 hover:underline"
+                      >
+                        {row.customerName ?? copy.caja.linkedLiquidation}
+                      </Link>
+                    ) : null}
+                  </div>
+                </div>
+                <p className="numeric text-sm font-medium text-muted-foreground">
+                  {formatUsd(row.amountCents)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }
