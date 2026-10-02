@@ -12,13 +12,86 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { copy } from "@/lib/copy";
-import { getProveedorPayBoard } from "@/lib/owe-lines";
+import type { PayableOweKind } from "@/lib/economics-types";
+import {
+  getProveedorPayBoard,
+  type ProveedorPayBoard,
+  type ProveedorPayGroup,
+} from "@/lib/owe-lines";
 import { routes } from "@/lib/routes";
 import { requireWorkshopOwner } from "@/lib/workshop";
 
 export const instant = false;
 
 export const metadata = { title: copy.providers.payTitle };
+
+function groupsForKinds(
+  groups: ProveedorPayGroup[],
+  kinds: ReadonlySet<PayableOweKind>,
+): ProveedorPayGroup[] {
+  return groups
+    .map((group) => {
+      const unpaid = group.unpaid.filter((line) => kinds.has(line.kind));
+      return {
+        ...group,
+        unpaid,
+        unpaidTotalCents: unpaid.reduce(
+          (sum, line) => sum + line.amountCents,
+          0,
+        ),
+      };
+    })
+    .filter((group) => group.unpaid.length > 0);
+}
+
+function KindPaySection({
+  title,
+  kinds,
+  board,
+  sectionKey,
+}: {
+  title: string;
+  kinds: ReadonlySet<PayableOweKind>;
+  board: ProveedorPayBoard;
+  sectionKey: string;
+}) {
+  const freeLines = board.freeLines.filter((line) => kinds.has(line.kind));
+  const groups = groupsForKinds(board.groups, kinds);
+  const empty = freeLines.length === 0 && groups.length === 0;
+
+  return (
+    <section className="grid gap-3">
+      <h2 className="section-label">{title}</h2>
+      {empty ? (
+        <p className="text-sm text-muted-foreground">
+          {copy.providers.sectionEmpty}
+        </p>
+      ) : (
+        <div className="grid gap-3">
+          {freeLines.length > 0 ? (
+            <ProveedorFreePayBoard
+              key={sectionKey}
+              title={copy.providers.freeTitle}
+              lines={freeLines}
+              providers={board.providers}
+              members={board.members}
+            />
+          ) : null}
+          {groups.length > 0 ? (
+            <ul className="grid gap-3">
+              {groups.map((group) => (
+                <ProveedorPayCard
+                  key={`${sectionKey}-${group.providerId}`}
+                  group={group}
+                />
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      )}
+    </section>
+  );
+}
 
 export default async function ProveedoresPagarPage() {
   const auth = await requireWorkshopOwner();
@@ -28,6 +101,14 @@ export default async function ProveedoresPagarPage() {
 
   const board = await getProveedorPayBoard();
   const empty = board.freeLines.length === 0 && board.groups.length === 0;
+  const otherKinds = new Set<PayableOweKind>(
+    [...board.freeLines, ...board.groups.flatMap((g) => g.unpaid)]
+      .map((line) => line.kind)
+      .filter(
+        (kind): kind is PayableOweKind =>
+          kind !== "part_delivery" && kind !== "part_markup",
+      ),
+  );
 
   return (
     <div className="page-frame">
@@ -71,27 +152,26 @@ export default async function ProveedoresPagarPage() {
           }}
         />
       ) : (
-        <div className="grid gap-6">
-          {board.freeLines.length > 0 ? (
-            <section className="grid gap-3">
-              <h2 className="section-label">{copy.providers.freeTitle}</h2>
-              <ProveedorFreePayBoard
-                lines={board.freeLines}
-                providers={board.providers}
-                members={board.members}
-              />
-            </section>
-          ) : null}
-
-          {board.groups.length > 0 ? (
-            <section className="grid gap-3">
-              <h2 className="section-label">{copy.providers.unpaid}</h2>
-              <ul className="grid gap-3">
-                {board.groups.map((group) => (
-                  <ProveedorPayCard key={group.providerId} group={group} />
-                ))}
-              </ul>
-            </section>
+        <div className="grid gap-8">
+          <KindPaySection
+            title={copy.providers.deliverySection}
+            sectionKey="delivery"
+            kinds={new Set<PayableOweKind>(["part_delivery"])}
+            board={board}
+          />
+          <KindPaySection
+            title={copy.providers.markupSection}
+            sectionKey="markup"
+            kinds={new Set<PayableOweKind>(["part_markup"])}
+            board={board}
+          />
+          {otherKinds.size > 0 ? (
+            <KindPaySection
+              title={copy.oweLines.kinds.labor}
+              sectionKey="other"
+              kinds={otherKinds}
+              board={board}
+            />
           ) : null}
         </div>
       )}

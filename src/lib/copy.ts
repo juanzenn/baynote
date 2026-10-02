@@ -249,6 +249,9 @@ export const copy = {
       "Cuando completes liquidaciones con recargo o entrega, aparecerán aquí para asignar y pagar.",
     unpaid: "Pendiente",
     freeTitle: "Sin asignar",
+    deliverySection: "Entrega",
+    markupSection: "Recargo",
+    sectionEmpty: "No hay líneas en esta sección.",
     freePayHint:
       "Elegí proveedor y cuenta: al pagar se asigna y queda registrada como pagada.",
     assignMember: "Asignar a miembro",

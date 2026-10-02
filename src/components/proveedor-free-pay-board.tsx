@@ -41,10 +41,12 @@ export function ProveedorFreePayBoard({
   lines,
   providers,
   members,
+  title = copy.providers.freeTitle,
 }: {
   lines: OweLineRow[];
   providers: ProviderOption[];
   members: { userId: string; displayName: string }[];
+  title?: string;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -127,7 +129,7 @@ export function ProveedorFreePayBoard({
     <div className="grid gap-3 border border-border px-4 py-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div className="grid gap-0.5">
-          <p className="font-medium">{copy.providers.freeTitle}</p>
+          <p className="font-medium">{title}</p>
           <p className="text-xs text-muted-foreground">
             {copy.providers.lineCount(lines.length)} · {formatUsd(
               lines.reduce((sum, line) => sum + line.amountCents, 0),
