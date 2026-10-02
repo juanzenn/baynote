@@ -17,7 +17,10 @@ export const copy = {
     cuentas: "Cuentas",
     providers: "Proveedores",
     utilidad: "Utilidad",
+    /** Owner Finanzas mega-menu leaf. */
     resumen: "Resumen",
+    /** Member leaf in Más / desktop bar (self earnings). */
+    resumenMember: "Resumen Financiero",
     myNomina: "Mi nómina",
     addWork: "Agregar trabajo",
     settings: "Ajustes",
