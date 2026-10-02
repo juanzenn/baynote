@@ -1,4 +1,7 @@
-import type { CajaMovementDirection } from "@/lib/economics-types";
+import type {
+  CajaMovementDirection,
+  LiquidatableKind,
+} from "@/lib/economics-types";
 
 /** Pure balance: credits − debits (integer cents). */
 export function cajaBalanceCents(
@@ -16,6 +19,21 @@ export function cajaBalanceCents(
     }
   }
   return balance;
+}
+
+/**
+ * Caja credit for a completed liquidación excludes `part_base` (shop recovery
+ * history only — ADR 0009). Sum of non-base liquidated unit amounts.
+ */
+export function cajaCreditCentsFromUnits(
+  units: ReadonlyArray<{ kind: LiquidatableKind; amountCents: number }>,
+): number {
+  let total = 0;
+  for (const unit of units) {
+    if (unit.kind === "part_base") continue;
+    if (unit.amountCents > 0) total += unit.amountCents;
+  }
+  return total;
 }
 
 /** Parse 1-based `?page=` into a positive integer (default 1). */

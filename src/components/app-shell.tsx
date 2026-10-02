@@ -3,8 +3,10 @@
 import {
   Banknote,
   Car,
+  ChartPie,
   ChevronDown,
   ClipboardList,
+  HandCoins,
   Home,
   Landmark,
   Menu,
@@ -60,6 +62,9 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   caja: PiggyBank,
   cuentas: Landmark,
   providers: Truck,
+  utilidad: HandCoins,
+  resumen: ChartPie,
+  "my-nomina": HandCoins,
 };
 
 /**

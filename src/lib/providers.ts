@@ -182,3 +182,32 @@ export async function getProvider(
 export function emptyProviderMethods(): PaymentDestinationRow[] {
   return paymentMethodKinds.map(emptyMethod);
 }
+
+/**
+ * Enabled payment destinations for one provider (owner pay UX).
+ */
+export async function listProviderPaymentMethods(
+  providerId: string,
+): Promise<PaymentDestinationRow[]> {
+  const auth = await requireWorkshopOwner();
+  if ("error" in auth) {
+    return [];
+  }
+
+  const { data, error } = await auth.supabase
+    .from("provider_payment_methods")
+    .select(METHOD_SELECT)
+    .eq("workshop_id", auth.workshopId)
+    .eq("provider_id", providerId)
+    .eq("enabled", true);
+
+  if (error) {
+    console.error(
+      "[provider-payment-methods] list enabled failed:",
+      error.message,
+    );
+    return [];
+  }
+
+  return ((data ?? []) as PaymentMethodDbRow[]).map(mapMethod);
+}

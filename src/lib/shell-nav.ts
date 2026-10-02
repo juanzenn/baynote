@@ -23,8 +23,10 @@ export const MOBILE_PRIMARY_IDS = ["home", "customers", "jobs"] as const;
 /**
  * App shell IA: leaf links plus named sections.
  * Mobile bar: Inicio · Clientes · Trabajos · Más. Vehículos, owner Finanzas
- * (Liquidaciones + Caja / Cuentas / Proveedores — ADR 0009 slices), and Ajustes live in the Más drawer.
- * Desktop: leaf links stay flat; Finanzas opens as a mega menu (not flattened into the bar).
+ * (Resumen → Caja → Liquidaciones → Proveedores → Utilidad → Cuentas), and
+ * Ajustes live in the Más drawer. Members get **Resumen Financiero** for self
+ * earnings (ADR 0009 / #181). Desktop: leaf links stay flat; Finanzas opens as
+ * a mega menu (not flattened into the bar).
  */
 export function buildShellNav(isOwner: boolean): ShellNavEntry[] {
   const entries: ShellNavEntry[] = [
@@ -62,9 +64,9 @@ export function buildShellNav(isOwner: boolean): ShellNavEntry[] {
       items: [
         {
           kind: "link",
-          id: "liquidations",
-          href: routes.liquidations,
-          label: copy.nav.liquidations,
+          id: "resumen",
+          href: routes.resumen,
+          label: copy.nav.resumen,
         },
         {
           kind: "link",
@@ -74,9 +76,9 @@ export function buildShellNav(isOwner: boolean): ShellNavEntry[] {
         },
         {
           kind: "link",
-          id: "cuentas",
-          href: routes.cuentas,
-          label: copy.nav.cuentas,
+          id: "liquidations",
+          href: routes.liquidations,
+          label: copy.nav.liquidations,
         },
         {
           kind: "link",
@@ -84,7 +86,26 @@ export function buildShellNav(isOwner: boolean): ShellNavEntry[] {
           href: routes.providers,
           label: copy.nav.providers,
         },
+        {
+          kind: "link",
+          id: "utilidad",
+          href: routes.utilidad,
+          label: copy.nav.utilidad,
+        },
+        {
+          kind: "link",
+          id: "cuentas",
+          href: routes.cuentas,
+          label: copy.nav.cuentas,
+        },
       ],
+    });
+  } else {
+    entries.push({
+      kind: "link",
+      id: "resumen",
+      href: routes.resumen,
+      label: copy.nav.resumenMember,
     });
   }
 

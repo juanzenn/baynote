@@ -13,19 +13,27 @@ import {
 } from "@/lib/shell-nav";
 
 describe("buildShellNav", () => {
-  it("gives members leaf links only (no Finanzas section)", () => {
+  it("gives members a Resumen Financiero leaf (no Finanzas section)", () => {
     const entries = buildShellNav(false);
     expect(entries.every((entry) => entry.kind === "link")).toBe(true);
+    const resumen = entries.find((entry) => entry.id === "resumen");
+    expect(resumen).toEqual({
+      kind: "link",
+      id: "resumen",
+      href: routes.resumen,
+      label: copy.nav.resumenMember,
+    });
     expect(flattenShellNav(entries).map((item) => item.href)).toEqual([
       routes.home,
       routes.customers,
       routes.vehicles,
       routes.works,
+      routes.resumen,
       routes.settings,
     ]);
   });
 
-  it("gives owners a Finanzas section containing Liquidaciones, Caja, Cuentas, and Proveedores", () => {
+  it("orders owner Finanzas: Resumen, Caja, Liquidaciones, Proveedores, Utilidad, Cuentas", () => {
     const entries = buildShellNav(true);
     const finances = entries.find((entry) => entry.id === "finances");
     expect(finances?.kind).toBe("section");
@@ -35,9 +43,9 @@ describe("buildShellNav", () => {
     expect(finances.items).toEqual([
       {
         kind: "link",
-        id: "liquidations",
-        href: routes.liquidations,
-        label: copy.nav.liquidations,
+        id: "resumen",
+        href: routes.resumen,
+        label: copy.nav.resumen,
       },
       {
         kind: "link",
@@ -47,15 +55,27 @@ describe("buildShellNav", () => {
       },
       {
         kind: "link",
-        id: "cuentas",
-        href: routes.cuentas,
-        label: copy.nav.cuentas,
+        id: "liquidations",
+        href: routes.liquidations,
+        label: copy.nav.liquidations,
       },
       {
         kind: "link",
         id: "providers",
         href: routes.providers,
         label: copy.nav.providers,
+      },
+      {
+        kind: "link",
+        id: "utilidad",
+        href: routes.utilidad,
+        label: copy.nav.utilidad,
+      },
+      {
+        kind: "link",
+        id: "cuentas",
+        href: routes.cuentas,
+        label: copy.nav.cuentas,
       },
     ]);
 
@@ -64,10 +84,12 @@ describe("buildShellNav", () => {
       routes.customers,
       routes.vehicles,
       routes.works,
-      routes.liquidations,
+      routes.resumen,
       routes.caja,
-      routes.cuentas,
+      routes.liquidations,
       routes.providers,
+      routes.utilidad,
+      routes.cuentas,
       routes.settings,
     ]);
   });
@@ -108,9 +130,17 @@ describe("mobile bar vs Más menu", () => {
     ]);
   });
 
-  it("puts Vehículos and Ajustes in Más for members (no Finanzas)", () => {
+  it("puts Vehículos, Resumen Financiero, and Ajustes in Más for members (no Finanzas)", () => {
     const menu = mobileMenuEntries(buildShellNav(false));
-    expect(menu.map((entry) => entry.id)).toEqual(["vehicles", "settings"]);
+    expect(menu.map((entry) => entry.id)).toEqual([
+      "vehicles",
+      "resumen",
+      "settings",
+    ]);
+    const resumen = menu.find((entry) => entry.id === "resumen");
+    expect(resumen?.kind === "link" && resumen.label).toBe(
+      copy.nav.resumenMember,
+    );
   });
 });
 
@@ -134,6 +164,8 @@ describe("nav active helpers", () => {
     expect(isSectionActive("/caja", finances)).toBe(true);
     expect(isSectionActive("/cuentas", finances)).toBe(true);
     expect(isSectionActive("/proveedores/nuevo", finances)).toBe(true);
+    expect(isSectionActive("/utilidad", finances)).toBe(true);
+    expect(isSectionActive("/resumen", finances)).toBe(true);
     expect(isSectionActive("/inicio", finances)).toBe(false);
   });
 });

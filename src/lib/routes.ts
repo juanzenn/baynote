@@ -42,14 +42,28 @@ export const routes = {
   /** Caja movement list page (`page` is 1-based; page 1 omits the query). */
   cajaPage: (page: number) =>
     page <= 1 ? ("/caja" as const) : (`/caja?page=${page}` as const),
+  /** Owner Nómina under Caja (ADR 0009 / #178). */
+  cajaNomina: "/caja/nomina",
+  /** Free owe-line assignment under Caja (ADR 0009 / #178). */
+  cajaAssign: "/caja/asignar",
   /** Owner outbound member payment accounts (ADR 0009 / #177). Owner uses Pagos. */
   cuentas: "/cuentas",
   cuentaMember: (userId: string) => `/cuentas/${userId}` as const,
-  /** Owner service-provider log book (ADR 0009 / #177). */
+  /** Owner service-provider log book + pay (ADR 0009 / #177–#180). */
   providers: "/proveedores",
   providerNew: "/proveedores/nuevo",
+  providerPay: "/proveedores/pagar",
   provider: (id: string) => `/proveedores/${id}` as const,
   providerEdit: (id: string) => `/proveedores/${id}/editar` as const,
+  /** Owner take-profit / utilidad retiro (ADR 0009 / #180). */
+  utilidad: "/utilidad",
+  /** Earnings / shop overview (ADR 0009 / #181). */
+  resumen: "/resumen",
+  /** Owner Resumen movement list page (`page` is 1-based; page 1 omits the query). */
+  resumenPage: (page: number) =>
+    page <= 1 ? ("/resumen" as const) : (`/resumen?page=${page}` as const),
+  /** Legacy member nómina path — redirects to Resumen. */
+  myNomina: "/nomina",
   /** Multi-use workshop invite accept (raw token in path). */
   invite: (token: string) => `/invitar/${token}` as const,
   /** Unauthenticated client job share view (`share_token`). */
@@ -103,6 +117,9 @@ export const appRoutes = [
   routes.caja,
   routes.cuentas,
   routes.providers,
+  routes.utilidad,
+  routes.resumen,
+  routes.myNomina,
   routes.settings,
 ] as const;
 

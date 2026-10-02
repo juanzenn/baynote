@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   cajaBalanceCents,
+  cajaCreditCentsFromUnits,
   clampCajaPage,
   parseCajaPage,
 } from "@/lib/calculations/caja";
@@ -28,6 +29,25 @@ describe("cajaBalanceCents", () => {
         { direction: "debit", amountCents: 250 },
       ]),
     ).toBe(-150);
+  });
+});
+
+describe("cajaCreditCentsFromUnits", () => {
+  it("excludes part_base from the Caja credit", () => {
+    expect(
+      cajaCreditCentsFromUnits([
+        { kind: "part_base", amountCents: 8_000 },
+        { kind: "part_markup", amountCents: 1_500 },
+        { kind: "part_delivery", amountCents: 500 },
+        { kind: "labor", amountCents: 3_000 },
+      ]),
+    ).toBe(5_000);
+  });
+
+  it("returns 0 when only part_base is present", () => {
+    expect(
+      cajaCreditCentsFromUnits([{ kind: "part_base", amountCents: 2_000 }]),
+    ).toBe(0);
   });
 });
 

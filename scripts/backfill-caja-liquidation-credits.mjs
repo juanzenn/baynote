@@ -2,11 +2,13 @@
 /**
  * One-shot: credit Caja for every completed liquidación (ADR 0009 / #176).
  *
- * Inserts `liquidation_credit` movements for rows where
- * `liquidations.status = 'completed'` and `total_cents` is set.
+ * Inserts `liquidation_credit` movements for completed liquidaciones.
+ * Credit amount = sum of liquidated units excluding `part_base` (shop recovery).
  * Idempotent via unique (workshop_id, liquidation_id).
  *
  * Run AFTER `npm run db:push` so `caja_movements` exists.
+ * For shops that already have full-total credits, also run
+ * `npm run db:backfill-caja-exclude-part-base`.
  *
  * Usage:
  *   node --env-file=.env scripts/backfill-caja-liquidation-credits.mjs \
@@ -53,15 +55,24 @@ async function main() {
   if (!(await tableExists("liquidations"))) {
     fail("liquidations table is missing.");
   }
+  if (!(await tableExists("liquidatable_units"))) {
+    fail("liquidatable_units table is missing.");
+  }
 
   const eligible = await client.query(
     `select count(*)::int as n
-     from liquidations
-     where status = 'completed'
-       and total_cents is not null
-       and total_cents > 0`,
+     from liquidations l
+     where l.status = 'completed'
+       and exists (
+         select 1
+         from liquidatable_units u
+         where u.liquidation_id = l.id
+           and u.status = 'liquidated'
+           and u.kind <> 'part_base'
+           and u.amount_cents > 0
+       )`,
   );
-  console.log(`completed liquidaciones with total: ${eligible.rows[0].n}`);
+  console.log(`completed liquidaciones with non-base units: ${eligible.rows[0].n}`);
 
   const existing = await client.query(
     `select count(*)::int as n
@@ -87,14 +98,20 @@ async function main() {
        coalesce(l.confirmed_by, l.created_by),
        'credit',
        'liquidation_credit',
-       l.total_cents,
+       credit.amount_cents,
        l.id,
        coalesce(l.confirmed_at, l.updated_at, l.created_at),
        now()
      from liquidations l
+     join lateral (
+       select coalesce(sum(u.amount_cents), 0)::int as amount_cents
+       from liquidatable_units u
+       where u.liquidation_id = l.id
+         and u.status = 'liquidated'
+         and u.kind <> 'part_base'
+         and u.amount_cents > 0
+     ) credit on credit.amount_cents > 0
      where l.status = 'completed'
-       and l.total_cents is not null
-       and l.total_cents > 0
        and not exists (
          select 1
          from caja_movements m
