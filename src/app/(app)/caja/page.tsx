@@ -15,7 +15,7 @@ import { getCajaLedger, parseCajaPage } from "@/lib/caja";
 import { copy } from "@/lib/copy";
 import { centsToDollarString } from "@/lib/money";
 import { routes } from "@/lib/routes";
-import { requireWorkshopOwner } from "@/lib/workshop";
+import { requireWorkshopManager } from "@/lib/workshop";
 import { cn } from "@/lib/utils";
 
 // @next-codemod-ignore Cache Components adoption: this segment temporarily allows blocking.
@@ -41,7 +41,7 @@ export default async function CajaPage({
 }: {
   searchParams: Promise<{ page?: string }>;
 }) {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     redirect(routes.home);
   }

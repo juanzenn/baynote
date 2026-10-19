@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { SettingsNav } from "@/components/settings-nav";
 import { copy } from "@/lib/copy";
 import { getSessionUser, getWorkshopProfile } from "@/lib/profile";
+import { isOwnerRole } from "@/lib/workshop-roles";
 
 // @next-codemod-ignore Cache Components adoption: this segment temporarily allows blocking.
 // Remove this opt-out after verifying the segment passes validation without it.
@@ -19,7 +20,7 @@ export default async function SettingsLayout({
     getWorkshopProfile(),
     getSessionUser(),
   ]);
-  const isOwner = (profile?.role ?? "owner") === "owner";
+  const isOwner = isOwnerRole(profile?.role ?? "owner");
   const email = user?.email ?? null;
   const needsDisplayName = profile?.needsDisplayName ?? false;
 

@@ -10,12 +10,13 @@ import {
 } from "@/lib/invite-token";
 import { routes } from "@/lib/routes";
 import { requireWorkshopOwner } from "@/lib/workshop";
+import { parseWorkshopRole, type WorkshopRole } from "@/lib/workshop-roles";
 
 export type TeamMember = {
   userId: string;
   displayName: string | null;
   email: string | null;
-  role: "owner" | "member";
+  role: WorkshopRole;
 };
 
 export type ActiveInvite = {
@@ -55,7 +56,7 @@ export async function listTeamMembers(): Promise<
       userId: row.user_id as string,
       displayName: typed?.display_name ?? null,
       email: typed?.email ?? null,
-      role: row.role as "owner" | "member",
+      role: parseWorkshopRole(row.role),
     };
   });
 

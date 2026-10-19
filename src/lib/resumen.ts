@@ -18,8 +18,9 @@ import type {
 } from "@/lib/economics-types";
 import type { OweLineRow } from "@/lib/owe-line-types";
 import {
+  isManagerRole,
   requireWorkshop,
-  requireWorkshopOwner,
+  requireWorkshopManager,
 } from "@/lib/workshop";
 
 export type OwnerResumenView = {
@@ -102,7 +103,7 @@ const OWE_SELECT =
   "id, kind, label, amount_cents, status, assignee_kind, member_user_id, provider_id, worker_name_snapshot, liquidation_id, paid_at, created_at, member:profiles!member_user_id(display_name), provider:service_providers!provider_id(name), liquidations(customers(name))";
 
 async function getOwnerResumen(pageInput: number): Promise<OwnerResumenView> {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     throw new Error(auth.error);
   }
@@ -194,7 +195,7 @@ export async function getResumenView(pageInput = 1): Promise<ResumenView> {
     throw new Error(auth.error);
   }
 
-  if (auth.role === "owner") {
+  if (isManagerRole(auth.role)) {
     return getOwnerResumen(pageInput);
   }
   return getMemberResumen();

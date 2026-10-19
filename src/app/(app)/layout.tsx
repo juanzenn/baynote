@@ -15,12 +15,11 @@ export default async function AppGroupLayout({
   children: ReactNode;
 }) {
   const profile = await getWorkshopProfile();
-  const isOwner = (profile?.role ?? "owner") === "owner";
 
   return (
     <AppShell
       workshopName={workshopDisplayName(profile)}
-      navEntries={buildShellNav(isOwner)}
+      navEntries={buildShellNav(profile?.role ?? "owner")}
     >
       {children}
     </AppShell>

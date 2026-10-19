@@ -8,7 +8,7 @@ import {
   listMemberPaymentMethods,
 } from "@/lib/member-payment-methods";
 import { routes } from "@/lib/routes";
-import { requireWorkshopOwner } from "@/lib/workshop";
+import { requireWorkshopManager } from "@/lib/workshop";
 
 // @next-codemod-ignore Cache Components adoption: this segment temporarily allows blocking.
 // Remove this opt-out after verifying the segment passes validation without it.
@@ -22,7 +22,7 @@ export default async function CuentaMemberPage({
 }: {
   params: Promise<{ userId: string }>;
 }) {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     redirect(routes.home);
   }
@@ -36,7 +36,9 @@ export default async function CuentaMemberPage({
 
   // Owner shares Ajustes → Pagos; no separate member accounts.
   if (member.usesWorkshopPagos) {
-    redirect(routes.settingsSection("pagos"));
+    redirect(
+      auth.role === "owner" ? routes.settingsSection("pagos") : routes.cuentas,
+    );
   }
 
   const methods = await listMemberPaymentMethods(userId);

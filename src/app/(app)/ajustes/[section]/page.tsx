@@ -20,6 +20,7 @@ import {
   type SettingsSectionId,
 } from "@/lib/settings-sections";
 import { getSessionUser, getWorkshopProfile } from "@/lib/profile";
+import { isOwnerRole } from "@/lib/workshop-roles";
 
 // @next-codemod-ignore Cache Components adoption: this segment temporarily allows blocking.
 // Remove this opt-out after verifying the segment passes validation without it.
@@ -36,7 +37,7 @@ export default async function SettingsSectionPage({
     getWorkshopProfile(),
     getSessionUser(),
   ]);
-  const isOwner = (profile?.role ?? "owner") === "owner";
+  const isOwner = isOwnerRole(profile?.role ?? "owner");
   const fallback = routes.settingsSection(defaultSettingsSection(isOwner));
 
   if (!isSettingsSectionId(rawSection)) {

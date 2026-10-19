@@ -99,7 +99,7 @@ function AssignmentForm({
   roles: LaborRoleRow[];
   members: AssignmentMemberOption[];
   assignment?: LaborAssignmentRow;
-  onRoleCreated: (role: LaborRoleRow) => void;
+  onRoleCreated?: (role: LaborRoleRow) => void;
   onDone: () => void;
 }) {
   const router = useRouter();
@@ -258,7 +258,7 @@ export function LaborEntryAssignments({
   members: AssignmentMemberOption[];
   laborLineCents: number;
   canManageAssignments?: boolean;
-  onRoleCreated: (role: LaborRoleRow) => void;
+  onRoleCreated?: (role: LaborRoleRow) => void;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);

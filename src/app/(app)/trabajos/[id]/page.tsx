@@ -38,6 +38,7 @@ import { getMaintenanceRecord } from "@/lib/maintenance";
 import { listRecordParts } from "@/lib/parts";
 import { listRecordPhotos } from "@/lib/photos";
 import { getWorkshopProfile } from "@/lib/profile";
+import { isManagerRole, isOwnerRole } from "@/lib/workshop-roles";
 import { routes, workFromListParam } from "@/lib/routes";
 import { formatDateDisplay } from "@/lib/validations/maintenance";
 
@@ -103,7 +104,8 @@ export default async function TrabajoDetailPage({
       hourlyRateCents: l.hourlyRateCents,
     })),
   );
-  const isOwner = (profile?.role ?? "owner") === "owner";
+  const role = profile?.role ?? "owner";
+  const isManager = isManagerRole(role);
   const shareLabor = labor.map((l) => ({
     id: l.id,
     durationMinutes: l.durationMinutes,
@@ -257,7 +259,7 @@ export default async function TrabajoDetailPage({
           lineLocks={lineLocks.parts}
         />
 
-        {isOwner ? (
+        {isManager ? (
           <RecordLaborSection
             recordId={record.id}
             entries={labor}
@@ -266,6 +268,7 @@ export default async function TrabajoDetailPage({
             roles={roles}
             members={assignmentMembers}
             canManageAssignments
+            canCreateRoles={isOwnerRole(role)}
             lineLocks={lineLocks.labor}
           />
         ) : (
@@ -273,7 +276,7 @@ export default async function TrabajoDetailPage({
         )}
       </div>
 
-      {isOwner ? (
+      {isManager ? (
         <RecordCostSummaryCard
           summary={costSummary}
           laborTakeaway={ownerLaborTakeaway}

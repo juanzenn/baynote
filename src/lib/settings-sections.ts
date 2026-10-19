@@ -13,7 +13,7 @@ export function isSettingsSectionId(value: string): value is SettingsSectionId {
   return (settingsSectionIds as readonly string[]).includes(value);
 }
 
-/** Owner-only panes; members only see `cuenta`. */
+/** Owner-only panes (ADR 0005); administrators and members only see `cuenta`. */
 export function settingsSectionsForRole(isOwner: boolean): SettingsSectionId[] {
   return isOwner ? [...settingsSectionIds] : ["cuenta"];
 }

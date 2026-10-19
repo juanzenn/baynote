@@ -13,7 +13,7 @@ import {
 import { copy } from "@/lib/copy";
 import { listCuentasMembers } from "@/lib/member-payment-methods";
 import { routes } from "@/lib/routes";
-import { requireWorkshopOwner } from "@/lib/workshop";
+import { isOwnerRole, requireWorkshopManager } from "@/lib/workshop";
 
 // @next-codemod-ignore Cache Components adoption: this segment temporarily allows blocking.
 // Remove this opt-out after verifying the segment passes validation without it.
@@ -23,12 +23,13 @@ export const instant = false;
 export const metadata = { title: copy.cuentas.title };
 
 export default async function CuentasPage() {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     redirect(routes.home);
   }
 
   const members = await listCuentasMembers();
+  const viewerIsOwner = isOwnerRole(auth.role);
 
   return (
     <div className="page-frame">
@@ -67,10 +68,14 @@ export default async function CuentasPage() {
           <EmptyState
             title={copy.cuentas.empty}
             description={copy.cuentas.emptyHint}
-            action={{
-              href: routes.settingsSection("equipo"),
-              label: copy.settings.sections.equipo,
-            }}
+            action={
+              viewerIsOwner
+                ? {
+                    href: routes.settingsSection("equipo"),
+                    label: copy.settings.sections.equipo,
+                  }
+                : undefined
+            }
           />
         ) : (
           <ul className="grid gap-2">
@@ -97,11 +102,13 @@ export default async function CuentasPage() {
                       </div>
                     </div>
                     {member.usesWorkshopPagos ? (
-                      <Button asChild variant="outline" className="h-8">
-                        <Link href={routes.settingsSection("pagos")}>
-                          {copy.cuentas.openPagos}
-                        </Link>
-                      </Button>
+                      viewerIsOwner ? (
+                        <Button asChild variant="outline" className="h-8">
+                          <Link href={routes.settingsSection("pagos")}>
+                            {copy.cuentas.openPagos}
+                          </Link>
+                        </Button>
+                      ) : null
                     ) : (
                       <Button asChild variant="outline" className="h-8">
                         <Link href={routes.cuentaMember(member.userId)}>

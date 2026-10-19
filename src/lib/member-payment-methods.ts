@@ -5,7 +5,8 @@ import {
   type PaymentDestinationRow,
   type PaymentMethodKind,
 } from "@/lib/economics-types";
-import { requireWorkshopOwner } from "@/lib/workshop";
+import { requireWorkshopManager } from "@/lib/workshop";
+import { parseWorkshopRole, type WorkshopRole } from "@/lib/workshop-roles";
 
 type PaymentMethodDbRow = {
   id: string;
@@ -24,7 +25,7 @@ export type CuentasMember = {
   userId: string;
   displayName: string | null;
   email: string | null;
-  role: "owner" | "member";
+  role: WorkshopRole;
   /** Owner reuses Ajustes → Pagos; members use member_payment_methods. */
   usesWorkshopPagos: boolean;
   enabledCount: number;
@@ -62,14 +63,14 @@ const SELECT =
   "id, kind, enabled, banco, telefono, cedula, numero_cuenta, email, binance_id";
 
 /**
- * Owner-visible member payment accounts ordered by kind catalog.
+ * Manager-visible member payment accounts ordered by kind catalog.
  * Missing kinds are virtual until saved.
  * Do not use for the workshop owner — they share Ajustes → Pagos.
  */
 export async function listMemberPaymentMethods(
   memberUserId: string,
 ): Promise<PaymentDestinationRow[]> {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     return paymentMethodKinds.map(emptyMethod);
   }
@@ -102,7 +103,7 @@ export async function listMemberPaymentMethods(
 }
 
 async function countEnabledWorkshopPagos(
-  auth: Exclude<Awaited<ReturnType<typeof requireWorkshopOwner>>, { error: string }>,
+  auth: Exclude<Awaited<ReturnType<typeof requireWorkshopManager>>, { error: string }>,
 ): Promise<number> {
   const { data, error } = await auth.supabase
     .from("workshop_payment_methods")
@@ -122,7 +123,7 @@ async function countEnabledWorkshopPagos(
 
 /** Team roster with enabled account counts (owner → Pagos). */
 export async function listCuentasMembers(): Promise<CuentasMember[]> {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     return [];
   }
@@ -170,7 +171,7 @@ export async function listCuentasMembers(): Promise<CuentasMember[]> {
       | null
       | undefined;
     const userId = row.user_id as string;
-    const role = row.role as "owner" | "member";
+    const role = parseWorkshopRole(row.role);
     const usesWorkshopPagos = role === "owner";
     return {
       userId,

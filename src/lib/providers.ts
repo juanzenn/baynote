@@ -6,7 +6,7 @@ import {
   type PaymentMethodKind,
   type ServiceProviderKind,
 } from "@/lib/economics-types";
-import { requireWorkshopOwner } from "@/lib/workshop";
+import { requireWorkshopManager } from "@/lib/workshop";
 
 type PaymentMethodDbRow = {
   id: string;
@@ -64,7 +64,7 @@ const METHOD_SELECT =
 export async function listProviders(opts?: {
   includeArchived?: boolean;
 }): Promise<ProviderRow[]> {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     return [];
   }
@@ -125,7 +125,7 @@ export async function listProviders(opts?: {
 export async function getProvider(
   providerId: string,
 ): Promise<(ProviderRow & { methods: PaymentDestinationRow[] }) | null> {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     return null;
   }
@@ -189,7 +189,7 @@ export function emptyProviderMethods(): PaymentDestinationRow[] {
 export async function listProviderPaymentMethods(
   providerId: string,
 ): Promise<PaymentDestinationRow[]> {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     return [];
   }

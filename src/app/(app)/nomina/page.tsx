@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { routes } from "@/lib/routes";
-import { requireWorkshop } from "@/lib/workshop";
+import { isManagerRole, requireWorkshop } from "@/lib/workshop";
 
 export const instant = false;
 
@@ -11,7 +11,7 @@ export default async function MyNominaRedirectPage() {
   if ("error" in auth) {
     redirect(routes.signIn);
   }
-  if (auth.role === "owner") {
+  if (isManagerRole(auth.role)) {
     redirect(routes.cajaNomina);
   }
   redirect(routes.resumen);

@@ -5,7 +5,7 @@ import {
   type PaymentMethodKind,
   type WorkshopPaymentMethodRow,
 } from "@/lib/economics-types";
-import { requireWorkshopOwner } from "@/lib/workshop";
+import { requireWorkshopManager } from "@/lib/workshop";
 
 type PaymentMethodDbRow = {
   id: string;
@@ -63,7 +63,7 @@ const SELECT =
 export async function listWorkshopPaymentMethods(): Promise<
   WorkshopPaymentMethodRow[]
 > {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     return [];
   }

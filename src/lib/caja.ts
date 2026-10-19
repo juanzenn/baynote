@@ -12,7 +12,7 @@ import type {
   CajaMovementDirection,
   CajaMovementKind,
 } from "@/lib/economics-types";
-import { requireWorkshopOwner } from "@/lib/workshop";
+import { requireWorkshopManager } from "@/lib/workshop";
 
 export { parseCajaPage };
 
@@ -158,7 +158,7 @@ function mapMovement(row: MovementDbRow): CajaMovementRow {
 }
 
 export async function getCajaLedger(pageInput = 1): Promise<CajaLedger> {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     throw new Error(auth.error);
   }

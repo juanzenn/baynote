@@ -12,7 +12,7 @@ import {
   providerFormSchema,
   providerToColumns,
 } from "@/lib/validations/providers";
-import { requireWorkshopOwner } from "@/lib/workshop";
+import { requireWorkshopManager } from "@/lib/workshop";
 
 function revalidateProviders(providerId?: string) {
   revalidatePath(routes.providers);
@@ -23,7 +23,7 @@ function revalidateProviders(providerId?: string) {
 }
 
 async function upsertProviderMethod(
-  auth: Exclude<Awaited<ReturnType<typeof requireWorkshopOwner>>, { error: string }>,
+  auth: Exclude<Awaited<ReturnType<typeof requireWorkshopManager>>, { error: string }>,
   providerId: string,
   values: PaymentMethodFormValues,
 ) {
@@ -61,7 +61,7 @@ async function upsertProviderMethod(
 }
 
 async function upsertAllMethods(
-  auth: Exclude<Awaited<ReturnType<typeof requireWorkshopOwner>>, { error: string }>,
+  auth: Exclude<Awaited<ReturnType<typeof requireWorkshopManager>>, { error: string }>,
   providerId: string,
   methods: PaymentMethodFormValues[],
 ) {
@@ -75,7 +75,7 @@ async function upsertAllMethods(
 }
 
 export async function createProvider(input: unknown) {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     return { error: auth.error };
   }
@@ -120,7 +120,7 @@ export async function createProvider(input: unknown) {
 }
 
 export async function updateProvider(providerId: string, input: unknown) {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     return { error: auth.error };
   }
@@ -173,7 +173,7 @@ export async function updateProvider(providerId: string, input: unknown) {
 }
 
 export async function archiveProvider(providerId: string) {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     return { error: auth.error };
   }
@@ -207,7 +207,7 @@ export async function archiveProvider(providerId: string) {
 }
 
 export async function restoreProvider(providerId: string) {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     return { error: auth.error };
   }

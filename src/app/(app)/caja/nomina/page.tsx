@@ -15,7 +15,7 @@ import { copy } from "@/lib/copy";
 import { centsToDollarString } from "@/lib/money";
 import { getNominaBoard } from "@/lib/owe-lines";
 import { routes } from "@/lib/routes";
-import { requireWorkshopOwner } from "@/lib/workshop";
+import { requireWorkshopManager } from "@/lib/workshop";
 
 export const instant = false;
 
@@ -32,7 +32,7 @@ function formatPaidDate(iso: string) {
 }
 
 export default async function CajaNominaPage() {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     redirect(routes.home);
   }
@@ -85,7 +85,11 @@ export default async function CajaNominaPage() {
         ) : (
           <ul className="grid gap-3">
             {board.groups.map((group) => (
-              <NominaMemberCard key={group.memberUserId} group={group} />
+              <NominaMemberCard
+                key={group.memberUserId}
+                group={group}
+                canEditWorkshopPagos={auth.role === "owner"}
+              />
             ))}
           </ul>
         )}

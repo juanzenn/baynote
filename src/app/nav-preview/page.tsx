@@ -9,7 +9,7 @@ import { buildShellNav } from "@/lib/shell-nav";
  */
 export default function NavPreviewPage() {
   return (
-    <AppShell workshopName="Taller Demo" navEntries={buildShellNav(true)}>
+    <AppShell workshopName="Taller Demo" navEntries={buildShellNav("owner")}>
       <div className="space-y-3">
         <h1 className="font-display text-2xl uppercase tracking-[0.06em]">
           Vista previa · navegación

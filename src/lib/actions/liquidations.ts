@@ -22,7 +22,7 @@ import {
   reportManualPaymentSchema,
   sendLiquidationSchema,
 } from "@/lib/validations/liquidations";
-import { requireWorkshopOwner } from "@/lib/workshop";
+import { requireWorkshopManager } from "@/lib/workshop";
 
 function revalidateLiquidationPaths(id?: string) {
   revalidatePath(routes.liquidations);
@@ -33,7 +33,7 @@ function revalidateLiquidationPaths(id?: string) {
 }
 
 export async function createLiquidation(input: unknown) {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     return { error: auth.error };
   }
@@ -107,7 +107,7 @@ export async function sendLiquidationForPayment(
   liquidationId: string,
   input: unknown,
 ) {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     return { error: auth.error };
   }
@@ -189,7 +189,7 @@ export async function sendLiquidationForPayment(
 }
 
 export async function reopenLiquidation(liquidationId: string) {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     return { error: auth.error };
   }
@@ -239,7 +239,7 @@ export async function reopenLiquidation(liquidationId: string) {
 }
 
 export async function returnLiquidationToWaiting(liquidationId: string) {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     return { error: auth.error };
   }
@@ -293,7 +293,7 @@ export async function confirmLiquidation(
   liquidationId: string,
   input: unknown,
 ) {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     return { error: auth.error };
   }
@@ -440,7 +440,7 @@ export async function reportManualPayment(
   liquidationId: string,
   formData: FormData,
 ) {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     return { error: auth.error };
   }
