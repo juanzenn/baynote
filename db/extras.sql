@@ -78,10 +78,45 @@ as $$
   );
 $$;
 
+-- ADR 0005: heal the administrator enum value if drizzle-kit push skipped it.
+do $$
+begin
+  if exists (select 1 from pg_type where typname = 'workshop_member_role')
+     and not exists (
+       select 1
+       from pg_enum e
+       join pg_type t on t.oid = e.enumtypid
+       where t.typname = 'workshop_member_role' and e.enumlabel = 'administrator'
+     ) then
+    execute 'alter type public.workshop_member_role add value ''administrator''';
+  end if;
+end;
+$$;
+
+-- Owner or administrator (ADR 0005). Compares as text: this file runs in one
+-- transaction, and a freshly added enum value cannot be referenced as a literal.
+create or replace function public.is_workshop_manager(p_workshop_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.workshop_members wm
+    where wm.workshop_id = p_workshop_id
+      and wm.user_id = auth.uid()
+      and wm.role::text in ('owner', 'administrator')
+  );
+$$;
+
 revoke all on function public.is_workshop_member(uuid) from public;
 revoke all on function public.is_workshop_owner(uuid) from public;
+revoke all on function public.is_workshop_manager(uuid) from public;
 grant execute on function public.is_workshop_member(uuid) to authenticated;
 grant execute on function public.is_workshop_owner(uuid) to authenticated;
+grant execute on function public.is_workshop_manager(uuid) to authenticated;
 
 -- Storage policy helper: anon cannot SELECT liquidations under RLS, so the
 -- payment-proof insert policy must check status via SECURITY DEFINER.
@@ -191,10 +226,18 @@ begin
       using (public.is_workshop_owner(workshop_id))
       with check (public.is_workshop_owner(workshop_id));
 
+    -- Administrators read the owner's payout destinations for nómina.
+    drop policy if exists "workshop_payment_methods_manager_select" on public.workshop_payment_methods;
+    create policy "workshop_payment_methods_manager_select"
+      on public.workshop_payment_methods
+      for select
+      to authenticated
+      using (public.is_workshop_manager(workshop_id));
+
     grant select, insert, update, delete on table public.workshop_payment_methods to authenticated;
   end if;
 
-  -- Economics: liquidations — owner only (public access via RPCs below).
+  -- Economics: liquidations — manager writes (public access via RPCs below).
   if to_regclass('public.liquidations') is not null then
     alter table public.liquidations enable row level security;
 
@@ -203,12 +246,9 @@ begin
     drop policy if exists "liquidations_owner_update" on public.liquidations;
     drop policy if exists "liquidations_owner_delete" on public.liquidations;
     drop policy if exists "liquidations_owner_all" on public.liquidations;
-
-    create policy "liquidations_owner_select"
-      on public.liquidations
-      for select
-      to authenticated
-      using (public.is_workshop_owner(workshop_id));
+    drop policy if exists "liquidations_manager_insert" on public.liquidations;
+    drop policy if exists "liquidations_manager_update" on public.liquidations;
+    drop policy if exists "liquidations_manager_delete" on public.liquidations;
 
     drop policy if exists "liquidations_member_select" on public.liquidations;
     create policy "liquidations_member_select"
@@ -217,24 +257,24 @@ begin
       to authenticated
       using (public.is_workshop_member(workshop_id));
 
-    create policy "liquidations_owner_insert"
+    create policy "liquidations_manager_insert"
       on public.liquidations
       for insert
       to authenticated
-      with check (public.is_workshop_owner(workshop_id) and created_by = auth.uid());
+      with check (public.is_workshop_manager(workshop_id) and created_by = auth.uid());
 
-    create policy "liquidations_owner_update"
+    create policy "liquidations_manager_update"
       on public.liquidations
       for update
       to authenticated
-      using (public.is_workshop_owner(workshop_id))
-      with check (public.is_workshop_owner(workshop_id));
+      using (public.is_workshop_manager(workshop_id))
+      with check (public.is_workshop_manager(workshop_id));
 
-    create policy "liquidations_owner_delete"
+    create policy "liquidations_manager_delete"
       on public.liquidations
       for delete
       to authenticated
-      using (public.is_workshop_owner(workshop_id));
+      using (public.is_workshop_manager(workshop_id));
 
     grant select, insert, update, delete on table public.liquidations to authenticated;
   end if;
@@ -277,7 +317,7 @@ begin
     grant select, insert, update, delete on table public.liquidatable_units to authenticated;
   end if;
 
-  -- Economics: Caja ledger — owner only (ADR 0009 / #176).
+  -- Economics: Caja ledger — managers (ADR 0005 / 0009); utilidad retiro owner only.
   if to_regclass('public.caja_movements') is not null then
     alter table public.caja_movements enable row level security;
 
@@ -286,66 +326,73 @@ begin
     drop policy if exists "caja_movements_owner_update" on public.caja_movements;
     drop policy if exists "caja_movements_owner_delete" on public.caja_movements;
     drop policy if exists "caja_movements_owner_all" on public.caja_movements;
+    drop policy if exists "caja_movements_manager_all" on public.caja_movements;
 
-    create policy "caja_movements_owner_all"
+    create policy "caja_movements_manager_all"
       on public.caja_movements
       for all
       to authenticated
-      using (public.is_workshop_owner(workshop_id))
-      with check (public.is_workshop_owner(workshop_id));
+      using (public.is_workshop_manager(workshop_id))
+      with check (
+        public.is_workshop_manager(workshop_id)
+        and (kind <> 'utilidad_retiro' or public.is_workshop_owner(workshop_id))
+      );
 
     grant select, insert, update, delete on table public.caja_movements to authenticated;
   end if;
 
-  -- Economics: member outbound destinations — owner only (ADR 0009 / #177).
+  -- Economics: member outbound destinations — managers (ADR 0005 / 0009 / #177).
   if to_regclass('public.member_payment_methods') is not null then
     alter table public.member_payment_methods enable row level security;
 
     drop policy if exists "member_payment_methods_owner_all" on public.member_payment_methods;
+    drop policy if exists "member_payment_methods_manager_all" on public.member_payment_methods;
 
-    create policy "member_payment_methods_owner_all"
+    create policy "member_payment_methods_manager_all"
       on public.member_payment_methods
       for all
       to authenticated
-      using (public.is_workshop_owner(workshop_id))
-      with check (public.is_workshop_owner(workshop_id));
+      using (public.is_workshop_manager(workshop_id))
+      with check (public.is_workshop_manager(workshop_id));
 
     grant select, insert, update, delete on table public.member_payment_methods to authenticated;
   end if;
 
-  -- Economics: service providers — owner only (ADR 0009 / #177).
+  -- Economics: service providers — managers (ADR 0005 / 0009 / #177).
   if to_regclass('public.service_providers') is not null then
     alter table public.service_providers enable row level security;
 
     drop policy if exists "service_providers_owner_all" on public.service_providers;
+    drop policy if exists "service_providers_manager_all" on public.service_providers;
 
-    create policy "service_providers_owner_all"
+    create policy "service_providers_manager_all"
       on public.service_providers
       for all
       to authenticated
-      using (public.is_workshop_owner(workshop_id))
-      with check (public.is_workshop_owner(workshop_id));
+      using (public.is_workshop_manager(workshop_id))
+      with check (public.is_workshop_manager(workshop_id));
 
     grant select, insert, update, delete on table public.service_providers to authenticated;
   end if;
 
-  -- Economics: provider destinations — owner only (ADR 0009 / #177).
+  -- Economics: provider destinations — managers (ADR 0005 / 0009 / #177).
   if to_regclass('public.provider_payment_methods') is not null then
     alter table public.provider_payment_methods enable row level security;
 
     drop policy if exists "provider_payment_methods_owner_all" on public.provider_payment_methods;
+    drop policy if exists "provider_payment_methods_manager_all" on public.provider_payment_methods;
 
-    create policy "provider_payment_methods_owner_all"
+    create policy "provider_payment_methods_manager_all"
       on public.provider_payment_methods
       for all
       to authenticated
-      using (public.is_workshop_owner(workshop_id))
-      with check (public.is_workshop_owner(workshop_id));
+      using (public.is_workshop_manager(workshop_id))
+      with check (public.is_workshop_manager(workshop_id));
 
     grant select, insert, update, delete on table public.provider_payment_methods to authenticated;
   end if;
 
-  -- Economics: payable owe lines — owner all; members read own assigned/paid (ADR 0009 / #178).
+  -- Economics: payable owe lines — managers all; members read own assigned/paid (ADR 0005 / 0009 / #178).
   if to_regclass('public.payable_owe_lines') is not null then
     -- Heal enums drizzle-kit push may leave stale on existing types.
     if exists (select 1 from pg_type where typname = 'payable_owe_kind')
@@ -453,14 +500,15 @@ begin
     alter table public.payable_owe_lines enable row level security;
 
     drop policy if exists "payable_owe_lines_owner_all" on public.payable_owe_lines;
+    drop policy if exists "payable_owe_lines_manager_all" on public.payable_owe_lines;
     drop policy if exists "payable_owe_lines_member_select" on public.payable_owe_lines;
 
-    create policy "payable_owe_lines_owner_all"
+    create policy "payable_owe_lines_manager_all"
       on public.payable_owe_lines
       for all
       to authenticated
-      using (public.is_workshop_owner(workshop_id))
-      with check (public.is_workshop_owner(workshop_id));
+      using (public.is_workshop_manager(workshop_id))
+      with check (public.is_workshop_manager(workshop_id));
 
     create policy "payable_owe_lines_member_select"
       on public.payable_owe_lines
@@ -485,7 +533,6 @@ declare
     'maintenance_records',
     'parts',
     'labor_entries',
-    'labor_roles',
     'labor_assignments',
     'photos',
     'vehicle_photos'
@@ -523,6 +570,108 @@ begin
   end loop;
 end;
 $$;
+
+-- Labor roles catalog: workshop configuration — members read, owner writes (ADR 0005).
+do $$
+begin
+  if to_regclass('public.labor_roles') is null then
+    return;
+  end if;
+
+  alter table public.labor_roles enable row level security;
+
+  drop policy if exists "labor_roles_workshop" on public.labor_roles;
+  drop policy if exists "labor_roles_workshop_select" on public.labor_roles;
+  drop policy if exists "labor_roles_workshop_insert" on public.labor_roles;
+  drop policy if exists "labor_roles_workshop_update" on public.labor_roles;
+  drop policy if exists "labor_roles_workshop_delete" on public.labor_roles;
+  drop policy if exists "labor_roles_owner_insert" on public.labor_roles;
+  drop policy if exists "labor_roles_owner_update" on public.labor_roles;
+  drop policy if exists "labor_roles_owner_delete" on public.labor_roles;
+
+  create policy "labor_roles_workshop_select"
+    on public.labor_roles
+    for select
+    to authenticated
+    using (public.is_workshop_member(workshop_id));
+
+  create policy "labor_roles_owner_insert"
+    on public.labor_roles
+    for insert
+    to authenticated
+    with check (public.is_workshop_owner(workshop_id) and created_by = auth.uid());
+
+  create policy "labor_roles_owner_update"
+    on public.labor_roles
+    for update
+    to authenticated
+    using (public.is_workshop_owner(workshop_id))
+    with check (public.is_workshop_owner(workshop_id));
+
+  create policy "labor_roles_owner_delete"
+    on public.labor_roles
+    for delete
+    to authenticated
+    using (public.is_workshop_owner(workshop_id));
+end;
+$$;
+
+-- Owner-only role changer (ADR 0005): member <-> administrator. Never touches
+-- the owner row and never grants owner. Text comparisons avoid referencing a
+-- freshly added enum value in the same transaction.
+create or replace function public.set_workshop_member_role(
+  p_user_id uuid,
+  p_role text
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  caller_workshop uuid;
+  target_role text;
+begin
+  if auth.uid() is null then
+    raise exception 'not_authenticated';
+  end if;
+
+  if p_role is null or p_role not in ('member', 'administrator') then
+    raise exception 'invalid_role';
+  end if;
+
+  select wm.workshop_id into caller_workshop
+  from public.workshop_members wm
+  where wm.user_id = auth.uid()
+    and wm.role::text = 'owner';
+
+  if caller_workshop is null then
+    raise exception 'forbidden';
+  end if;
+
+  select wm.role::text into target_role
+  from public.workshop_members wm
+  where wm.workshop_id = caller_workshop
+    and wm.user_id = p_user_id
+  for update;
+
+  if target_role is null then
+    raise exception 'member_not_found';
+  end if;
+
+  if target_role = 'owner' then
+    raise exception 'cannot_change_owner';
+  end if;
+
+  update public.workshop_members
+  set role = p_role::public.workshop_member_role
+  where workshop_id = caller_workshop
+    and user_id = p_user_id;
+end;
+$$;
+
+revoke all on function public.set_workshop_member_role(uuid, text) from public;
+grant execute on function public.set_workshop_member_role(uuid, text) to authenticated;
 
 -- Seed profile (+ workshop/owner for non-invite signup) from auth metadata.
 -- Keys must stay in sync with signupProfileMetadataKeys in db/schema.ts.
