@@ -15,8 +15,8 @@
 | [0001](./adr/0001-tenancy-membership.md) | Accepted | Tenancy and membership |
 | [0002](./adr/0002-money-cents-and-markup.md) | Accepted | Money — cents, markup, client presentation |
 | [0003](./adr/0003-public-job-share-and-client-quote.md) | Accepted | Public job share and PDF quote |
-| [0004](./adr/0004-data-access-architecture.md) | Accepted | Data access architecture (+ v0 owner gates) |
-| [0005](./adr/0005-permission-matrix.md) | Deferred | Permission matrix → #116 |
+| [0004](./adr/0004-data-access-architecture.md) | Accepted | Data access architecture (+ role gates) |
+| [0005](./adr/0005-permission-matrix.md) | Accepted | Permission matrix (owner / administrator / member) → #116 |
 | [0006](./adr/0006-subscription-tiers.md) | Deferred | Subscriptions / tiers → #118 |
 | [0007](./adr/0007-encryption-at-rest.md) | Deferred | Encryption at rest → #114 |
 | [0008](./adr/0008-liquidations-resource.md) | Accepted | Liquidaciones resource + public payment page → #139 |
