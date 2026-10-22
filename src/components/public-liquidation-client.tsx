@@ -68,7 +68,7 @@ function PublicJobSection({
       >
         <span className="flex min-w-0 items-center gap-2">
           <CollapseChevron open={open} />
-          <span className="truncate text-sm font-medium">{jobTitle}</span>
+          <span className="text-sm font-medium">{jobTitle}</span>
         </span>
         <span className="numeric shrink-0 text-sm font-medium">
           {formatUsd(totalCents)}
@@ -82,9 +82,7 @@ function PublicJobSection({
               key={line.key}
               className="flex items-center justify-between gap-3 px-3 py-2"
             >
-              <p className="truncate text-sm text-muted-foreground">
-                {line.label}
-              </p>
+              <p className="text-sm text-muted-foreground">{line.label}</p>
               <p className="numeric text-sm text-foreground">
                 {formatUsd(line.amountCents)}
               </p>
@@ -243,7 +241,9 @@ export function PublicLiquidationClient({
           >
             <div className="overflow-hidden rounded-xl border border-border">
               <div className="grid gap-1.5 p-3">
-                <Label htmlFor="method">{copy.liquidations.public.method}</Label>
+                <Label htmlFor="method">
+                  {copy.liquidations.public.method}
+                </Label>
                 <Select value={methodId} onValueChange={setMethodId}>
                   <SelectTrigger id="method" className="h-10 w-full bg-field">
                     <SelectValue />
