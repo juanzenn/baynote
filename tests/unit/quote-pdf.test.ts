@@ -40,11 +40,49 @@ describe("buildQuotePdfModel", () => {
     expect(model.ownerNotes).toBe("Traer filtros originales");
     expect(model.parts[0]).toMatchObject({
       name: "Filtro",
+      brand: null,
+      notes: null,
       itemCostCents: 1350,
       lineTotalCents: 1350,
     });
-    expect(model.labor[0]?.lineTotalCents).toBe(4000);
+    expect(model.labor[0]).toMatchObject({
+      description: "Cambio",
+      lineTotalCents: 4000,
+    });
+    expect(model.labor[0]).not.toHaveProperty("durationMinutes");
     expect(model.totalCents).toBe(5350);
+  });
+
+  it("maps part brand and notes into the PDF model", () => {
+    const quote = buildClientQuote(
+      [
+        {
+          name: "Filtro",
+          brand: "Mann",
+          notes: "Traer original",
+          quantity: "1",
+          unitCostCents: 1000,
+          markupBps: 0,
+          deliveryCostCents: 0,
+        },
+      ],
+      [],
+    );
+
+    const model = buildQuotePdfModel({
+      workshopName: "Taller Norte",
+      jobTitle: "Servicio",
+      date: "2026-09-28",
+      km: 1000,
+      description: "Cambio",
+      quote,
+    });
+
+    expect(model.parts[0]).toMatchObject({
+      name: "Filtro",
+      brand: "Mann",
+      notes: "Traer original",
+    });
   });
 
   it("trims empty workshop name and optional fields", () => {
@@ -127,8 +165,6 @@ describe("buildQuotePdf", () => {
       laborEmpty: "Sin mano de obra",
       quantity: "Cantidad",
       itemCost: "Costo",
-      duration: "Duración",
-      minutes: "min",
       partsSubtotal: "Repuestos",
       laborSubtotal: "Mano de obra",
       total: "Total",

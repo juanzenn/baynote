@@ -9,6 +9,7 @@ export type ClientPartLineInput = PartLineInput & {
   name: string;
   brand?: string | null;
   partNumber?: string | null;
+  notes?: string | null;
 };
 
 export type ClientLaborLineInput = LaborLineInput & {
@@ -23,6 +24,7 @@ export type ClientPartLine = {
   name: string;
   brand: string | null;
   partNumber: string | null;
+  notes: string | null;
   quantity: string;
   /** Marked-up cost plus delivery (no separate recargo or entrega). */
   itemCostCents: number;
@@ -63,6 +65,7 @@ export function buildClientQuote(
       name: line.name,
       brand: line.brand ?? null,
       partNumber: line.partNumber ?? null,
+      notes: line.notes?.trim() ? line.notes.trim() : null,
       quantity: line.quantity,
       itemCostCents,
       lineTotalCents: itemCostCents,

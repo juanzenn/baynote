@@ -8,6 +8,8 @@ export type PublicLiquidationUnitRaw = {
   jobTitle: string;
   partId: string | null;
   laborEntryId: string | null;
+  brand?: string | null;
+  notes?: string | null;
 };
 
 export type PublicLiquidationLineGroup = "part" | "labor";
@@ -18,6 +20,8 @@ export type PublicLiquidationDisplayLine = {
   label: string;
   jobTitle: string;
   amountCents: number;
+  brand: string | null;
+  notes: string | null;
 };
 
 export type PublicLiquidationJobGroup = {
@@ -42,6 +46,11 @@ function sortByLabel(
   return a.label.localeCompare(b.label, "es");
 }
 
+function trimOrNull(value: string | null | undefined): string | null {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : null;
+}
+
 export function foldPublicLiquidationLines(
   units: PublicLiquidationUnitRaw[],
 ): PublicLiquidationDisplayLine[] {
@@ -54,6 +63,12 @@ export function foldPublicLiquidationLines(
       const existing = partLines.get(foldKey);
       if (existing) {
         existing.amountCents += unit.amountCents;
+        if (!existing.brand) {
+          existing.brand = trimOrNull(unit.brand);
+        }
+        if (!existing.notes) {
+          existing.notes = trimOrNull(unit.notes);
+        }
       } else {
         partLines.set(foldKey, {
           key: `part:${foldKey}`,
@@ -61,6 +76,8 @@ export function foldPublicLiquidationLines(
           label: unit.label,
           jobTitle: unit.jobTitle,
           amountCents: unit.amountCents,
+          brand: trimOrNull(unit.brand),
+          notes: trimOrNull(unit.notes),
         });
       }
       continue;
@@ -74,6 +91,8 @@ export function foldPublicLiquidationLines(
       label: unit.label,
       jobTitle: unit.jobTitle,
       amountCents: unit.amountCents,
+      brand: null,
+      notes: null,
     });
   }
 

@@ -121,4 +121,7 @@ export type LiquidatableUnitRow = {
   amountCents: number;
   status: LiquidatableUnitStatus;
   liquidationId: string | null;
+  /** Live-joined from parts when partId is set (client-facing displays). */
+  brand?: string | null;
+  notes?: string | null;
 };

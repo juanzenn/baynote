@@ -65,7 +65,39 @@ describe("groupLiquidationUnits", () => {
       "part_delivery",
     ]);
     expect(groups[0]?.totalCents).toBe(1220);
+    expect(groups[0]?.brand).toBeNull();
+    expect(groups[0]?.notes).toBeNull();
     expect(groups[1]?.label).toBe("Mano de obra");
+  });
+
+  it("carries live-joined brand and notes onto part groups", () => {
+    const groups = groupLiquidationUnits([
+      unit({
+        id: "1",
+        partId: "p1",
+        kind: "part_base",
+        label: "Filtro",
+        amountCents: 1000,
+        brand: "Mann",
+        notes: "OEM",
+      }),
+      unit({
+        id: "2",
+        partId: "p1",
+        kind: "part_markup",
+        label: "Filtro",
+        amountCents: 120,
+        brand: "Mann",
+        notes: "OEM",
+      }),
+    ]);
+
+    expect(groups[0]).toMatchObject({
+      label: "Filtro",
+      brand: "Mann",
+      notes: "OEM",
+      totalCents: 1120,
+    });
   });
 });
 

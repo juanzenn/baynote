@@ -844,7 +844,17 @@ function GroupRows({
             >
               <CollapseChevron open={open} />
             </button>
-            <p className="font-medium">{group.label}</p>
+            <div className="grid gap-0.5">
+              <p className="font-medium">{group.label}</p>
+              {group.brand ? (
+                <p className="text-sm text-muted-foreground">{group.brand}</p>
+              ) : null}
+              {group.notes ? (
+                <p className="whitespace-pre-wrap text-sm text-muted-foreground">
+                  {group.notes}
+                </p>
+              ) : null}
+            </div>
           </div>
         </TableCell>
         <TableCell className="numeric text-right font-medium">
