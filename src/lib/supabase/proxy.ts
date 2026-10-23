@@ -9,9 +9,12 @@ import {
   routes,
 } from "@/lib/routes";
 
-/** Public client share links (`/t/<token>` job, `/t/l/<token>` liquidation). */
+/**
+ * Public client share links:
+ * `/t/<token>` job, `/t/l/<token>` liquidación, `/t/l/i/<token>` installment.
+ */
 function isPublicSharePath(pathname: string) {
-  return /^\/t\/(?:l\/)?[^/]+$/.test(pathname);
+  return /^\/t\/(?:l\/(?:i\/)?)?[^/]+$/.test(pathname);
 }
 
 /** Workshop invite accept (`/invitar/<token>`) is reachable logged out. */

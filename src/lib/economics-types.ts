@@ -44,6 +44,21 @@ export const liquidationStatuses = [
 
 export type LiquidationStatus = (typeof liquidationStatuses)[number];
 
+export const liquidationPaymentPlanStatuses = ["active", "settled"] as const;
+
+export type LiquidationPaymentPlanStatus =
+  (typeof liquidationPaymentPlanStatuses)[number];
+
+export const liquidationInstallmentStatuses = [
+  "waiting_on_payment",
+  "in_review",
+  "paid",
+  "cancelled",
+] as const;
+
+export type LiquidationInstallmentStatus =
+  (typeof liquidationInstallmentStatuses)[number];
+
 export const liquidatableKinds = [
   "part_base",
   "part_delivery",

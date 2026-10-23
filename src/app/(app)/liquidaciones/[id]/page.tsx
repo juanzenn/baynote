@@ -4,9 +4,10 @@ import { LiquidationDetailClient } from "@/components/liquidation-detail-client"
 import { copy } from "@/lib/copy";
 import { listEnabledPaymentMethods } from "@/lib/payment-methods";
 import { getLiquidation } from "@/lib/liquidations";
+import { getPaymentPlanForLiquidation } from "@/lib/payment-plans";
 import { getWorkshopProfile, workshopDisplayName } from "@/lib/profile";
 import { routes } from "@/lib/routes";
-import { requireWorkshopManager } from "@/lib/workshop";
+import { isOwnerRole, requireWorkshopManager } from "@/lib/workshop";
 
 // @next-codemod-ignore Cache Components adoption: this segment temporarily allows blocking.
 // Remove this opt-out after verifying the segment passes validation without it.
@@ -38,10 +39,11 @@ export default async function LiquidacionDetailPage({
   }
 
   const { id } = await params;
-  const [liquidation, methods, profile] = await Promise.all([
+  const [liquidation, methods, profile, paymentPlan] = await Promise.all([
     getLiquidation(id),
     listEnabledPaymentMethods(),
     getWorkshopProfile(),
+    getPaymentPlanForLiquidation(id),
   ]);
 
   if (!liquidation) {
@@ -54,6 +56,8 @@ export default async function LiquidacionDetailPage({
         liquidation={liquidation}
         paymentMethods={methods}
         workshopName={workshopDisplayName(profile)}
+        paymentPlan={paymentPlan}
+        isOwner={isOwnerRole(auth.role)}
       />
     </div>
   );

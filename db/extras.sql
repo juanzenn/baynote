@@ -1210,3 +1210,363 @@ $$;
 
 revoke all on function public.submit_liquidation_payment(uuid, uuid, text, text) from public;
 grant execute on function public.submit_liquidation_payment(uuid, uuid, text, text) to anon, authenticated;
+
+-- Payment plan installment proof: anon upload while installment is waiting.
+create or replace function public.installment_accepts_anon_payment_proof(
+  p_workshop_id uuid,
+  p_liquidation_id uuid,
+  p_installment_id uuid
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.liquidation_installments i
+    join public.liquidation_payment_plans p on p.id = i.plan_id
+    join public.liquidations l on l.id = i.liquidation_id
+    where i.id = p_installment_id
+      and i.liquidation_id = p_liquidation_id
+      and i.workshop_id = p_workshop_id
+      and i.status = 'waiting_on_payment'
+      and p.status = 'active'
+      and l.status = 'waiting_on_payment'
+  );
+$$;
+
+revoke all on function public.installment_accepts_anon_payment_proof(uuid, uuid, uuid) from public;
+grant execute on function public.installment_accepts_anon_payment_proof(uuid, uuid, uuid) to anon, authenticated;
+
+drop policy if exists "installment_payment_proof_anon_insert" on storage.objects;
+
+create policy "installment_payment_proof_anon_insert"
+  on storage.objects
+  for insert
+  to anon
+  with check (
+    bucket_id = 'workshop-media'
+    and split_part(name, '/', 2) = 'liquidations'
+    and split_part(name, '/', 4) = 'installments'
+    and split_part(name, '/', 6) = 'payment-proof'
+    and name ~* '^[0-9a-f-]{36}/liquidations/[0-9a-f-]{36}/installments/[0-9a-f-]{36}/payment-proof/[0-9a-f-]{36}\.jpg$'
+    and public.installment_accepts_anon_payment_proof(
+      nullif(split_part(name, '/', 1), '')::uuid,
+      nullif(split_part(name, '/', 3), '')::uuid,
+      nullif(split_part(name, '/', 5), '')::uuid
+    )
+  );
+
+-- Extend public liquidación payload with optional payment-plan summary (#191).
+create or replace function public.get_shared_liquidation(p_share_token uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  result jsonb;
+begin
+  if p_share_token is null then
+    return null;
+  end if;
+
+  select jsonb_build_object(
+    'id', l.id,
+    'share_token', l.share_token,
+    'status', l.status,
+    'workshop_id', l.workshop_id,
+    'workshop_name', w.name,
+    'customer_name', c.name,
+    'client_payment_method_kind', l.client_payment_method_kind,
+    'client_payment_reference', l.client_payment_reference,
+    'has_payment_proof', l.client_payment_proof_path is not null,
+    'client_submitted_at', l.client_submitted_at,
+    'confirmed_at', l.confirmed_at,
+    'total_cents', l.total_cents,
+    'units', coalesce((
+      select jsonb_agg(
+        jsonb_build_object(
+          'id', u.id,
+          'kind', u.kind,
+          'label', u.label,
+          'amount_cents', u.amount_cents,
+          'status', u.status,
+          'job_title', mr.title,
+          'part_id', u.part_id,
+          'labor_entry_id', u.labor_entry_id,
+          'brand', p.brand,
+          'notes', p.notes
+        )
+        order by u.created_at
+      )
+      from public.liquidatable_units u
+      join public.maintenance_records mr on mr.id = u.maintenance_record_id
+      left join public.parts p on p.id = u.part_id
+      where u.liquidation_id = l.id
+        and u.status in ('attached', 'liquidated')
+    ), '[]'::jsonb),
+    'payment_methods', coalesce((
+      select jsonb_agg(
+        jsonb_build_object(
+          'id', pm.id,
+          'kind', pm.kind,
+          'banco', pm.banco,
+          'telefono', pm.telefono,
+          'cedula', pm.cedula,
+          'numero_cuenta', pm.numero_cuenta,
+          'email', pm.email,
+          'binance_id', pm.binance_id
+        )
+        order by pm.kind
+      )
+      from public.workshop_payment_methods pm
+      where pm.workshop_id = l.workshop_id
+        and pm.enabled = true
+    ), '[]'::jsonb),
+    'payment_plan', (
+      select jsonb_build_object(
+        'id', plan.id,
+        'status', plan.status,
+        'order_total_cents', plan.order_total_cents,
+        'paid_to_date_cents', coalesce((
+          select sum(coalesce(i.paid_amount_cents, i.amount_cents))
+          from public.liquidation_installments i
+          where i.plan_id = plan.id
+            and i.status = 'paid'
+        ), 0),
+        'remaining_cents', greatest(
+          0,
+          plan.order_total_cents - coalesce((
+            select sum(coalesce(i.paid_amount_cents, i.amount_cents))
+            from public.liquidation_installments i
+            where i.plan_id = plan.id
+              and i.status = 'paid'
+          ), 0)
+        ),
+        'next_due_on', (
+          select i.due_on
+          from public.liquidation_installments i
+          where i.plan_id = plan.id
+            and i.status in ('waiting_on_payment', 'in_review')
+          order by i.seq
+          limit 1
+        ),
+        'installments', coalesce((
+          select jsonb_agg(
+            jsonb_build_object(
+              'id', i.id,
+              'seq', i.seq,
+              'due_on', i.due_on,
+              'percent_bps', i.percent_bps,
+              'amount_cents', i.amount_cents,
+              'status', i.status,
+              'client_payment_reference', i.client_payment_reference,
+              'paid_at', i.paid_at
+            )
+            order by i.seq
+          )
+          from public.liquidation_installments i
+          where i.plan_id = plan.id
+        ), '[]'::jsonb)
+      )
+      from public.liquidation_payment_plans plan
+      where plan.liquidation_id = l.id
+    )
+  )
+  into result
+  from public.liquidations l
+  join public.workshops w on w.id = l.workshop_id
+  join public.customers c on c.id = l.customer_id
+  where l.share_token = p_share_token;
+
+  return result;
+end;
+$$;
+
+revoke all on function public.get_shared_liquidation(uuid) from public;
+grant execute on function public.get_shared_liquidation(uuid) to anon, authenticated;
+
+create or replace function public.get_shared_liquidation_installment(p_share_token uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  result jsonb;
+begin
+  if p_share_token is null then
+    return null;
+  end if;
+
+  select jsonb_build_object(
+    'id', i.id,
+    'share_token', i.share_token,
+    'status', i.status,
+    'seq', i.seq,
+    'due_on', i.due_on,
+    'percent_bps', i.percent_bps,
+    'amount_cents', i.amount_cents,
+    'liquidation_id', l.id,
+    'liquidation_share_token', l.share_token,
+    'liquidation_status', l.status,
+    'workshop_id', i.workshop_id,
+    'workshop_name', w.name,
+    'customer_name', c.name,
+    'order_total_cents', plan.order_total_cents,
+    'paid_to_date_cents', coalesce((
+      select sum(coalesce(x.paid_amount_cents, x.amount_cents))
+      from public.liquidation_installments x
+      where x.plan_id = plan.id
+        and x.status = 'paid'
+    ), 0),
+    'remaining_cents', greatest(
+      0,
+      plan.order_total_cents - coalesce((
+        select sum(coalesce(x.paid_amount_cents, x.amount_cents))
+        from public.liquidation_installments x
+        where x.plan_id = plan.id
+          and x.status = 'paid'
+      ), 0)
+    ),
+    'next_due_on', (
+      select x.due_on
+      from public.liquidation_installments x
+      where x.plan_id = plan.id
+        and x.status in ('waiting_on_payment', 'in_review')
+      order by x.seq
+      limit 1
+    ),
+    'client_payment_method_kind', i.client_payment_method_kind,
+    'client_payment_reference', i.client_payment_reference,
+    'has_payment_proof', i.client_payment_proof_path is not null,
+    'client_submitted_at', i.client_submitted_at,
+    'paid_at', i.paid_at,
+    'payment_methods', coalesce((
+      select jsonb_agg(
+        jsonb_build_object(
+          'id', pm.id,
+          'kind', pm.kind,
+          'banco', pm.banco,
+          'telefono', pm.telefono,
+          'cedula', pm.cedula,
+          'numero_cuenta', pm.numero_cuenta,
+          'email', pm.email,
+          'binance_id', pm.binance_id
+        )
+        order by pm.kind
+      )
+      from public.workshop_payment_methods pm
+      where pm.workshop_id = i.workshop_id
+        and pm.enabled = true
+    ), '[]'::jsonb)
+  )
+  into result
+  from public.liquidation_installments i
+  join public.liquidation_payment_plans plan on plan.id = i.plan_id
+  join public.liquidations l on l.id = i.liquidation_id
+  join public.workshops w on w.id = i.workshop_id
+  join public.customers c on c.id = l.customer_id
+  where i.share_token = p_share_token;
+
+  return result;
+end;
+$$;
+
+revoke all on function public.get_shared_liquidation_installment(uuid) from public;
+grant execute on function public.get_shared_liquidation_installment(uuid) to anon, authenticated;
+
+create or replace function public.submit_installment_payment(
+  p_share_token uuid,
+  p_payment_method_id uuid,
+  p_payment_reference text,
+  p_payment_proof_path text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  inst public.liquidation_installments%rowtype;
+  liq_status public.liquidation_status;
+  plan_status public.liquidation_payment_plan_status;
+  method_kind public.payment_method_kind;
+  ref_text text;
+  proof_path text;
+  expected_prefix text;
+begin
+  if p_share_token is null or p_payment_method_id is null then
+    return jsonb_build_object('ok', false, 'error', 'invalid');
+  end if;
+
+  ref_text := nullif(btrim(coalesce(p_payment_reference, '')), '');
+  proof_path := nullif(btrim(coalesce(p_payment_proof_path, '')), '');
+
+  select * into inst
+  from public.liquidation_installments
+  where share_token = p_share_token
+  for update;
+
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'not_found');
+  end if;
+
+  select l.status, p.status into liq_status, plan_status
+  from public.liquidations l
+  join public.liquidation_payment_plans p on p.liquidation_id = l.id
+  where l.id = inst.liquidation_id
+    and p.id = inst.plan_id;
+
+  if inst.status <> 'waiting_on_payment'
+     or liq_status <> 'waiting_on_payment'
+     or plan_status <> 'active' then
+    return jsonb_build_object('ok', false, 'error', 'not_accepting');
+  end if;
+
+  select kind into method_kind
+  from public.workshop_payment_methods
+  where id = p_payment_method_id
+    and workshop_id = inst.workshop_id
+    and enabled = true;
+
+  if method_kind is null then
+    return jsonb_build_object('ok', false, 'error', 'method');
+  end if;
+
+  if method_kind <> 'efectivo' and ref_text is null then
+    return jsonb_build_object('ok', false, 'error', 'reference');
+  end if;
+
+  if proof_path is null then
+    return jsonb_build_object('ok', false, 'error', 'proof');
+  end if;
+
+  expected_prefix := inst.workshop_id::text
+    || '/liquidations/' || inst.liquidation_id::text
+    || '/installments/' || inst.id::text
+    || '/payment-proof/';
+  if proof_path !~* ('^' || expected_prefix || '[0-9a-f-]{36}\.jpg$') then
+    return jsonb_build_object('ok', false, 'error', 'proof');
+  end if;
+
+  update public.liquidation_installments
+  set
+    status = 'in_review',
+    client_payment_method_id = p_payment_method_id,
+    client_payment_method_kind = method_kind,
+    client_payment_reference = ref_text,
+    client_payment_proof_path = proof_path,
+    client_submitted_at = now(),
+    updated_at = now()
+  where id = inst.id;
+
+  return jsonb_build_object('ok', true, 'status', 'in_review');
+end;
+$$;
+
+revoke all on function public.submit_installment_payment(uuid, uuid, text, text) from public;
+grant execute on function public.submit_installment_payment(uuid, uuid, text, text) to anon, authenticated;

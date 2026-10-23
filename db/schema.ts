@@ -1104,6 +1104,175 @@ export const liquidatableUnits = pgTable(
 ).enableRLS();
 
 /**
+ * Payment plans (abonos) on a frozen liquidación — #191.
+ * Units stay attached until the plan settles; do not release remainders to free.
+ * Owner writes; managers may read. Public installment access is via share_token RPCs.
+ */
+export const liquidationPaymentPlanStatus = pgEnum(
+  "liquidation_payment_plan_status",
+  ["active", "settled"],
+);
+
+export const liquidationInstallmentStatus = pgEnum(
+  "liquidation_installment_status",
+  ["waiting_on_payment", "in_review", "paid", "cancelled"],
+);
+
+export const liquidationPaymentPlans = pgTable(
+  "liquidation_payment_plans",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workshopId: uuid("workshop_id")
+      .notNull()
+      .references(() => workshops.id, { onDelete: "cascade" }),
+    liquidationId: uuid("liquidation_id")
+      .notNull()
+      .references(() => liquidations.id, { onDelete: "cascade" }),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "restrict" }),
+    status: liquidationPaymentPlanStatus("status").notNull().default("active"),
+    /** Snapshot of attached unit sum when the plan was created. */
+    orderTotalCents: integer("order_total_cents").notNull(),
+    settledAt: timestamp("settled_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [
+    index("liquidation_payment_plans_workshop_id_idx").on(table.workshopId),
+    uniqueIndex("liquidation_payment_plans_liquidation_uidx").on(
+      table.liquidationId,
+    ),
+    check(
+      "liquidation_payment_plans_order_total_positive",
+      sql`${table.orderTotalCents} > 0`,
+    ),
+    pgPolicy("liquidation_payment_plans_manager_select", {
+      as: "permissive",
+      for: "select",
+      to: authenticatedRole,
+      using: managerOfWorkshop(table.workshopId),
+    }),
+    pgPolicy("liquidation_payment_plans_owner_insert", {
+      as: "permissive",
+      for: "insert",
+      to: authenticatedRole,
+      withCheck: sql`public.is_workshop_owner(${table.workshopId}) and ${table.createdBy} = ${authUid}`,
+    }),
+    pgPolicy("liquidation_payment_plans_owner_update", {
+      as: "permissive",
+      for: "update",
+      to: authenticatedRole,
+      using: ownerOfWorkshop(table.workshopId),
+      withCheck: ownerOfWorkshop(table.workshopId),
+    }),
+    pgPolicy("liquidation_payment_plans_owner_delete", {
+      as: "permissive",
+      for: "delete",
+      to: authenticatedRole,
+      using: ownerOfWorkshop(table.workshopId),
+    }),
+  ],
+).enableRLS();
+
+export const liquidationInstallments = pgTable(
+  "liquidation_installments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workshopId: uuid("workshop_id")
+      .notNull()
+      .references(() => workshops.id, { onDelete: "cascade" }),
+    planId: uuid("plan_id")
+      .notNull()
+      .references(() => liquidationPaymentPlans.id, { onDelete: "cascade" }),
+    liquidationId: uuid("liquidation_id")
+      .notNull()
+      .references(() => liquidations.id, { onDelete: "cascade" }),
+    seq: integer("seq").notNull(),
+    dueOn: date("due_on").notNull(),
+    percentBps: integer("percent_bps").notNull(),
+    amountCents: integer("amount_cents").notNull(),
+    shareToken: uuid("share_token").notNull().defaultRandom(),
+    status: liquidationInstallmentStatus("status")
+      .notNull()
+      .default("waiting_on_payment"),
+    clientPaymentMethodId: uuid("client_payment_method_id").references(
+      () => workshopPaymentMethods.id,
+      { onDelete: "set null" },
+    ),
+    clientPaymentMethodKind: paymentMethodKind("client_payment_method_kind"),
+    clientPaymentReference: text("client_payment_reference"),
+    clientPaymentProofPath: text("client_payment_proof_path"),
+    clientSubmittedAt: timestamp("client_submitted_at", { withTimezone: true }),
+    paidAmountCents: integer("paid_amount_cents"),
+    paidAt: timestamp("paid_at", { withTimezone: true }),
+    confirmedBy: uuid("confirmed_by").references(() => profiles.id, {
+      onDelete: "set null",
+    }),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancelledReason: text("cancelled_reason"),
+    notes: text("notes"),
+    ...timestamps,
+  },
+  (table) => [
+    index("liquidation_installments_workshop_id_idx").on(table.workshopId),
+    index("liquidation_installments_plan_id_idx").on(table.planId),
+    index("liquidation_installments_liquidation_id_idx").on(table.liquidationId),
+    uniqueIndex("liquidation_installments_share_token_uidx").on(
+      table.shareToken,
+    ),
+    uniqueIndex("liquidation_installments_plan_seq_uidx").on(
+      table.planId,
+      table.seq,
+    ),
+    check(
+      "liquidation_installments_seq_positive",
+      sql`${table.seq} > 0`,
+    ),
+    check(
+      "liquidation_installments_percent_bps_range",
+      sql`${table.percentBps} > 0 and ${table.percentBps} <= 10000`,
+    ),
+    check(
+      "liquidation_installments_amount_positive",
+      sql`${table.amountCents} > 0`,
+    ),
+    check(
+      "liquidation_installments_paid_amount_positive_when_set",
+      sql`${table.paidAmountCents} is null or ${table.paidAmountCents} > 0`,
+    ),
+    check(
+      "liquidation_installments_proof_path_not_blank",
+      sql`${table.clientPaymentProofPath} is null or btrim(${table.clientPaymentProofPath}) <> ''`,
+    ),
+    pgPolicy("liquidation_installments_manager_select", {
+      as: "permissive",
+      for: "select",
+      to: authenticatedRole,
+      using: managerOfWorkshop(table.workshopId),
+    }),
+    pgPolicy("liquidation_installments_owner_insert", {
+      as: "permissive",
+      for: "insert",
+      to: authenticatedRole,
+      withCheck: ownerOfWorkshop(table.workshopId),
+    }),
+    pgPolicy("liquidation_installments_owner_update", {
+      as: "permissive",
+      for: "update",
+      to: authenticatedRole,
+      using: ownerOfWorkshop(table.workshopId),
+      withCheck: ownerOfWorkshop(table.workshopId),
+    }),
+    pgPolicy("liquidation_installments_owner_delete", {
+      as: "permissive",
+      for: "delete",
+      to: authenticatedRole,
+      using: ownerOfWorkshop(table.workshopId),
+    }),
+  ],
+).enableRLS();
+
+/**
  * Workshop Caja cash ledger (ADR 0009 Slice 1 / #176).
  * Balance is derived (credits − debits). Owner-only until ADR 0005.
  * Payout kinds (nómina / proveedor / utilidad) used from Slice 3 (#178) onward.
@@ -1521,6 +1690,10 @@ export type VehiclePhoto = typeof vehiclePhotos.$inferSelect;
 export type WorkshopPaymentMethod = typeof workshopPaymentMethods.$inferSelect;
 export type Liquidation = typeof liquidations.$inferSelect;
 export type LiquidatableUnit = typeof liquidatableUnits.$inferSelect;
+export type LiquidationPaymentPlan =
+  typeof liquidationPaymentPlans.$inferSelect;
+export type LiquidationInstallment =
+  typeof liquidationInstallments.$inferSelect;
 export type CajaMovement = typeof cajaMovements.$inferSelect;
 export type MemberPaymentMethod = typeof memberPaymentMethods.$inferSelect;
 export type ServiceProvider = typeof serviceProviders.$inferSelect;

@@ -196,6 +196,50 @@ export function PublicLiquidationClient({
           ))}
         </div>
 
+        {liquidation.paymentPlan ? (
+          <div className="grid gap-3 rounded-xl border border-border p-4">
+            <p className="text-xs font-bold uppercase tracking-[0.08em]">
+              {copy.liquidations.public.planTitle}
+            </p>
+            <div className="flex flex-wrap gap-4 text-sm">
+              <span>
+                {copy.liquidations.public.paidToDate}:{" "}
+                <span className="numeric font-medium">
+                  {formatUsd(liquidation.paymentPlan.paidToDateCents)}
+                </span>
+              </span>
+              <span>
+                {copy.liquidations.public.remaining}:{" "}
+                <span className="numeric font-medium">
+                  {formatUsd(liquidation.paymentPlan.remainingCents)}
+                </span>
+              </span>
+              {liquidation.paymentPlan.nextDueOn ? (
+                <span>
+                  {copy.liquidations.public.nextDue}:{" "}
+                  {liquidation.paymentPlan.nextDueOn}
+                </span>
+              ) : null}
+            </div>
+            <ul className="grid gap-2 text-sm">
+              {liquidation.paymentPlan.installments.map((row) => (
+                <li
+                  key={row.id}
+                  className="flex flex-wrap items-baseline justify-between gap-2 border-t border-border pt-2 first:border-t-0 first:pt-0"
+                >
+                  <span>
+                    {copy.liquidations.plan.seq} {row.seq} · {row.dueOn} ·{" "}
+                    {copy.liquidations.plan.status[row.status]}
+                  </span>
+                  <span className="numeric font-medium">
+                    {formatUsd(row.amountCents)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
         {banner ? (
           <p className="rounded-xl border border-border bg-muted/50 px-4 py-3 text-sm">
             {banner}
@@ -249,6 +293,11 @@ export function PublicLiquidationClient({
               });
             }}
           >
+            {liquidation.paymentPlan ? (
+              <p className="text-sm text-muted-foreground">
+                {copy.liquidations.public.payRemainderHint}
+              </p>
+            ) : null}
             <div className="overflow-hidden rounded-xl border border-border">
               <div className="grid gap-1.5 p-3">
                 <Label htmlFor="method">
@@ -311,7 +360,11 @@ export function PublicLiquidationClient({
               className="h-10 w-full sm:w-fit"
               disabled={pending}
             >
-              {pending ? copy.common.loading : copy.liquidations.public.pay}
+              {pending
+                ? copy.common.loading
+                : liquidation.paymentPlan
+                  ? copy.liquidations.public.payRemainder
+                  : copy.liquidations.public.pay}
             </Button>
           </form>
         ) : null}

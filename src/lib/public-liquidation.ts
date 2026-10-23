@@ -12,6 +12,8 @@ import {
 import type {
   LiquidatableKind,
   LiquidatableUnitStatus,
+  LiquidationInstallmentStatus,
+  LiquidationPaymentPlanStatus,
   LiquidationStatus,
   PaymentMethodKind,
 } from "@/lib/economics-types";
@@ -35,6 +37,27 @@ export type PublicPaymentMethod = {
   binanceId: string | null;
 };
 
+export type PublicPlanInstallmentSummary = {
+  id: string;
+  seq: number;
+  dueOn: string;
+  percentBps: number;
+  amountCents: number;
+  status: LiquidationInstallmentStatus;
+  clientPaymentReference: string | null;
+  paidAt: string | null;
+};
+
+export type PublicPaymentPlanSummary = {
+  id: string;
+  status: LiquidationPaymentPlanStatus;
+  orderTotalCents: number;
+  paidToDateCents: number;
+  remainingCents: number;
+  nextDueOn: string | null;
+  installments: PublicPlanInstallmentSummary[];
+};
+
 export type PublicSharedLiquidation = {
   id: string;
   shareToken: string;
@@ -51,6 +74,7 @@ export type PublicSharedLiquidation = {
   /** Client-safe folded lines (no recargo/entrega breakdown). */
   lines: PublicLiquidationDisplayLine[];
   paymentMethods: PublicPaymentMethod[];
+  paymentPlan: PublicPaymentPlanSummary | null;
 };
 
 type RpcUnit = {
@@ -77,6 +101,27 @@ type RpcMethod = {
   binance_id: string | null;
 };
 
+type RpcPlanInstallment = {
+  id: string;
+  seq: number;
+  due_on: string;
+  percent_bps: number;
+  amount_cents: number;
+  status: LiquidationInstallmentStatus;
+  client_payment_reference: string | null;
+  paid_at: string | null;
+};
+
+type RpcPaymentPlan = {
+  id: string;
+  status: LiquidationPaymentPlanStatus;
+  order_total_cents: number;
+  paid_to_date_cents: number;
+  remaining_cents: number;
+  next_due_on: string | null;
+  installments: RpcPlanInstallment[] | null;
+};
+
 type RpcPayload = {
   id: string;
   share_token: string;
@@ -92,6 +137,7 @@ type RpcPayload = {
   total_cents: number | null;
   units: RpcUnit[] | null;
   payment_methods: RpcMethod[] | null;
+  payment_plan: RpcPaymentPlan | null;
 };
 
 const UUID_RE =
@@ -146,6 +192,7 @@ export async function getPublicSharedLiquidation(
 
   const payload = data as RpcPayload;
   const rawUnits = mapRawUnits(payload.units ?? []);
+  const plan = payload.payment_plan;
 
   return {
     id: payload.id,
@@ -171,6 +218,26 @@ export async function getPublicSharedLiquidation(
       email: method.email,
       binanceId: method.binance_id,
     })),
+    paymentPlan: plan
+      ? {
+          id: plan.id,
+          status: plan.status,
+          orderTotalCents: plan.order_total_cents,
+          paidToDateCents: Number(plan.paid_to_date_cents) || 0,
+          remainingCents: Number(plan.remaining_cents) || 0,
+          nextDueOn: plan.next_due_on,
+          installments: (plan.installments ?? []).map((row) => ({
+            id: row.id,
+            seq: row.seq,
+            dueOn: row.due_on,
+            percentBps: row.percent_bps,
+            amountCents: row.amount_cents,
+            status: row.status,
+            clientPaymentReference: row.client_payment_reference,
+            paidAt: row.paid_at,
+          })),
+        }
+      : null,
   };
 }
 
