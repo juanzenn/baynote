@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 
 import { revalidatePath } from "next/cache";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { creditCajaForLiquidation } from "@/lib/caja";
 import { createOweLinesForLiquidation } from "@/lib/owe-lines-create";
@@ -10,6 +11,10 @@ import { cajaCreditCentsFromUnits } from "@/lib/calculations/caja";
 import { copy } from "@/lib/copy";
 import type { LiquidatableKind } from "@/lib/economics-types";
 import { attachFreeUnitsToLiquidation } from "@/lib/liquidatable-sync";
+import {
+  cancelOpenInstallments,
+  settlePaymentPlan,
+} from "@/lib/payment-plans";
 import { routes } from "@/lib/routes";
 import {
   isLiquidationPaymentProofPath,
@@ -23,6 +28,49 @@ import {
   sendLiquidationSchema,
 } from "@/lib/validations/liquidations";
 import { requireWorkshopManager } from "@/lib/workshop";
+
+async function settleActivePlanIfAny(
+  supabase: SupabaseClient,
+  args: {
+    workshopId: string;
+    liquidationId: string;
+    now: string;
+    reason: string;
+  },
+) {
+  const { data: plan } = await supabase
+    .from("liquidation_payment_plans")
+    .select("id")
+    .eq("workshop_id", args.workshopId)
+    .eq("liquidation_id", args.liquidationId)
+    .eq("status", "active")
+    .maybeSingle();
+
+  if (!plan?.id) {
+    return { hadPlan: false as const, error: null };
+  }
+
+  const cancelled = await cancelOpenInstallments(supabase, {
+    workshopId: args.workshopId,
+    planId: plan.id as string,
+    reason: args.reason,
+    now: args.now,
+  });
+  if (cancelled.error) {
+    return { hadPlan: true as const, error: cancelled.error };
+  }
+
+  const settled = await settlePaymentPlan(supabase, {
+    workshopId: args.workshopId,
+    planId: plan.id as string,
+    now: args.now,
+  });
+  if (settled.error) {
+    return { hadPlan: true as const, error: settled.error };
+  }
+
+  return { hadPlan: true as const, error: null };
+}
 
 function revalidateLiquidationPaths(id?: string) {
   revalidatePath(routes.liquidations);
@@ -208,6 +256,18 @@ export async function reopenLiquidation(liquidationId: string) {
     return { error: copy.liquidations.errors.wrongStatus };
   }
 
+  const { data: activePlan } = await auth.supabase
+    .from("liquidation_payment_plans")
+    .select("id")
+    .eq("workshop_id", auth.workshopId)
+    .eq("liquidation_id", liquidationId)
+    .eq("status", "active")
+    .maybeSingle();
+
+  if (activePlan?.id) {
+    return { error: copy.liquidations.errors.wrongStatus };
+  }
+
   const { error } = await auth.supabase
     .from("liquidations")
     .update({
@@ -337,10 +397,21 @@ export async function confirmLiquidation(
     return { error: copy.liquidations.errors.selectUnits };
   }
 
-  const selectedSet = new Set(selected);
+  const { data: activePlan } = await auth.supabase
+    .from("liquidation_payment_plans")
+    .select("id")
+    .eq("workshop_id", auth.workshopId)
+    .eq("liquidation_id", liquidationId)
+    .eq("status", "active")
+    .maybeSingle();
+
+  // With an active payment plan, remainder settlement keeps every attached
+  // unit (do not release unpaid lines to free — #191).
+  const selectedSet = new Set(activePlan?.id ? [...attachedIds] : selected);
   const selectedUnits = (attached ?? []).filter((row) =>
     selectedSet.has(row.id as string),
   );
+  const paidUnitIds = selectedUnits.map((row) => row.id as string);
   const paidCents = selectedUnits.reduce(
     (sum, row) => sum + (row.amount_cents as number),
     0,
@@ -352,11 +423,25 @@ export async function confirmLiquidation(
     })),
   );
 
-  const releaseIds = (attached ?? [])
-    .map((row) => row.id as string)
-    .filter((id) => !selectedSet.has(id));
+  const releaseIds = activePlan?.id
+    ? []
+    : (attached ?? [])
+        .map((row) => row.id as string)
+        .filter((id) => !selectedSet.has(id));
 
   const now = new Date().toISOString();
+
+  if (activePlan?.id) {
+    const settled = await settleActivePlanIfAny(auth.supabase, {
+      workshopId: auth.workshopId,
+      liquidationId,
+      now,
+      reason: copy.liquidations.plan.cancelledReasonRemainder,
+    });
+    if (settled.error) {
+      return { error: copy.liquidations.errors.confirm };
+    }
+  }
 
   const { error: payError } = await auth.supabase
     .from("liquidatable_units")
@@ -366,7 +451,7 @@ export async function confirmLiquidation(
     })
     .eq("workshop_id", auth.workshopId)
     .eq("liquidation_id", liquidationId)
-    .in("id", selected);
+    .in("id", paidUnitIds);
 
   if (payError) {
     return { error: copy.liquidations.errors.confirm };
@@ -421,7 +506,7 @@ export async function confirmLiquidation(
     workshopId: auth.workshopId,
     createdBy: auth.user.id,
     liquidationId,
-    unitIds: selected,
+    unitIds: paidUnitIds,
   });
   if (owe.error) {
     console.error("[owe-lines] create after confirm failed:", owe.error);
@@ -545,6 +630,17 @@ export async function reportManualPayment(
   );
   const now = new Date().toISOString();
 
+  const settled = await settleActivePlanIfAny(auth.supabase, {
+    workshopId: auth.workshopId,
+    liquidationId,
+    now,
+    reason: copy.liquidations.plan.cancelledReasonFull,
+  });
+  if (settled.error) {
+    await auth.supabase.storage.from(WORKSHOP_MEDIA_BUCKET).remove([proofPath]);
+    return { error: copy.liquidations.errors.reportManual };
+  }
+
   const { error: payError } = await auth.supabase
     .from("liquidatable_units")
     .update({
@@ -604,5 +700,9 @@ export async function reportManualPayment(
   }
 
   revalidateLiquidationPaths(liquidationId);
-  return { success: copy.liquidations.reportedManual };
+  return {
+    success: settled.hadPlan
+      ? copy.liquidations.plan.reportedFull
+      : copy.liquidations.reportedManual,
+  };
 }

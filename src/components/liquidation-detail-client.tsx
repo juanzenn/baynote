@@ -17,6 +17,7 @@ import { ImagePicker } from "@/components/image-picker";
 import { LiquidationReceiptActions } from "@/components/liquidation-receipt-actions";
 import { LiquidationStatusBadge } from "@/components/liquidation-status-badge";
 import { PaymentMethodDestinations } from "@/components/payment-method-destinations";
+import { PaymentPlanSection } from "@/components/payment-plan-section";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -57,6 +58,7 @@ import {
 } from "@/lib/liquidation-line-groups";
 import type { LiquidationDetail } from "@/lib/liquidations";
 import { centsToDollarString } from "@/lib/money";
+import type { LiquidationPaymentPlanDetail } from "@/lib/payment-plans";
 import { routes } from "@/lib/routes";
 
 const PAGE_SIZE = 10;
@@ -104,10 +106,14 @@ export function LiquidationDetailClient({
   liquidation,
   paymentMethods,
   workshopName,
+  paymentPlan,
+  isOwner,
 }: {
   liquidation: LiquidationDetail;
   paymentMethods: WorkshopPaymentMethodRow[];
   workshopName: string;
+  paymentPlan: LiquidationPaymentPlanDetail | null;
+  isOwner: boolean;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -266,6 +272,15 @@ export function LiquidationDetailClient({
         </div>
       ) : null}
 
+      <PaymentPlanSection
+        liquidationId={liquidation.id}
+        liquidationStatus={liquidation.status}
+        orderTotalCents={liquidation.attachedTotalCents}
+        plan={paymentPlan}
+        isOwner={isOwner}
+        paymentMethods={paymentMethods}
+      />
+
       {liquidation.status === "in_review" ||
       liquidation.clientPaymentMethodKind ? (
         <div className="grid gap-2 border border-border p-4">
@@ -413,7 +428,8 @@ export function LiquidationDetailClient({
           </Button>
         ) : null}
 
-        {liquidation.status === "waiting_on_payment" ? (
+        {liquidation.status === "waiting_on_payment" &&
+        !(paymentPlan && paymentPlan.status === "active") ? (
           <>
             {!hasEnabledMethods ? (
               <p className="basis-full text-sm text-muted-foreground">

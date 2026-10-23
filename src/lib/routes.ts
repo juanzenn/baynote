@@ -71,6 +71,9 @@ export const routes = {
   /** Unauthenticated liquidation payment page. */
   publicLiquidation: (shareToken: string) =>
     `/t/l/${shareToken}` as const,
+  /** Unauthenticated installment (abono) payment page. */
+  publicLiquidationInstallment: (shareToken: string) =>
+    `/t/l/i/${shareToken}` as const,
   /** Mechanic print/PDF quote surface for a job. Pass `print: true` to auto-open the print dialog. */
   workQuote: (id: string, opts?: { print?: boolean }) =>
     opts?.print
