@@ -257,6 +257,7 @@ export default async function TrabajoDetailPage({
           parts={parts}
           defaultMarkupBps={markupBps}
           lineLocks={lineLocks.parts}
+          showPartsEconomics={isManager}
         />
 
         {isManager ? (

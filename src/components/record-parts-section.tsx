@@ -335,11 +335,14 @@ export function RecordPartsSection({
   parts,
   defaultMarkupBps,
   lineLocks = {},
+  showPartsEconomics = true,
 }: {
   recordId: string;
   parts: PartRow[];
   defaultMarkupBps: number;
   lineLocks?: Record<string, JobLineLockStatus>;
+  /** Managers see base/markup/delivery; members see quantity + folded line total only. */
+  showPartsEconomics?: boolean;
 }) {
   const [mode, setMode] = useState<"list" | "add" | string>("list");
 
@@ -419,24 +422,28 @@ export function RecordPartsSection({
                       {part.quantity}
                     </span>
                   </span>
-                  <span>
-                    {copy.parts.unitCost}:{" "}
-                    <span className="numeric text-foreground">
-                      {formatUsd(part.unitCostCents)}
-                    </span>
-                  </span>
-                  <span>
-                    {copy.parts.markup}:{" "}
-                    <span className="numeric text-foreground">
-                      {bpsToPercentString(part.markupBps)}%
-                    </span>
-                  </span>
-                  <span>
-                    {copy.parts.delivery}:{" "}
-                    <span className="numeric text-foreground">
-                      {formatUsd(part.deliveryCostCents)}
-                    </span>
-                  </span>
+                  {showPartsEconomics ? (
+                    <>
+                      <span>
+                        {copy.parts.unitCost}:{" "}
+                        <span className="numeric text-foreground">
+                          {formatUsd(part.unitCostCents)}
+                        </span>
+                      </span>
+                      <span>
+                        {copy.parts.markup}:{" "}
+                        <span className="numeric text-foreground">
+                          {bpsToPercentString(part.markupBps)}%
+                        </span>
+                      </span>
+                      <span>
+                        {copy.parts.delivery}:{" "}
+                        <span className="numeric text-foreground">
+                          {formatUsd(part.deliveryCostCents)}
+                        </span>
+                      </span>
+                    </>
+                  ) : null}
                   <span>
                     {copy.parts.lineTotal}:{" "}
                     <span className="numeric text-foreground">
