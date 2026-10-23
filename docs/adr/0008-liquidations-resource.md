@@ -19,7 +19,7 @@ Workshop clients pay unevenly (subset of part sub-lines or labor). Early drafts 
 3. **Cardinality:** at most **one non-completed** liquidación per `(workshop_id, customer_id)`.
 4. **Units:** part sub-lines `base` / `delivery` / `markup` and whole labor lines; whole cents only; statuses `free` | `attached` | `liquidated`.
 5. **Public access:** opaque `share_token` route `/t/l/[token]` via SECURITY DEFINER RPCs (same pattern as ADR 0003 job share). Form is **attestation** + destination instructions from Ajustes → Pagos — not Stripe or card capture. **Payment screenshot** (`client_payment_proof_path` in `workshop-media`) is **required for every method**, including efectivo; same requirement on owner manual report.
-6. **Access:** workshop liquidaciones UI and confirm/send actions are **owner-only** (`requireWorkshopOwner`). Members may sync units while editing jobs (member RLS on `liquidatable_units`). Public path is unauthenticated token.
+6. **Access:** workshop liquidaciones UI and confirm/send actions are **manager-only** — owner or administrator (`requireWorkshopManager`, ADR 0005). Members may sync units while editing jobs (member RLS on `liquidatable_units`). Public path is unauthenticated token.
 7. **Job line ↔ unit mirror / freeze:**
    - Job `draft`: no liquidatable units (sync drops free / drafting-attached).
    - Job `in_progress` / `completed`: sync creates/updates units from part/labor economics.

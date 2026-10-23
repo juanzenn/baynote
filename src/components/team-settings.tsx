@@ -7,11 +7,23 @@ import { SettingsSection } from "@/components/settings-section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   createWorkshopInvite,
   revokeWorkshopInvite,
+  updateMemberRole,
   type TeamMember,
 } from "@/lib/actions/team";
 import { copy } from "@/lib/copy";
+import {
+  assignableWorkshopRoles,
+  type AssignableWorkshopRole,
+} from "@/lib/workshop-roles";
 
 const inputClass = "h-10 text-base";
 
@@ -57,6 +69,59 @@ function writeStoredInviteLink(workshopId: string, invite: StoredInviteLink) {
 
 function clearStoredInviteLink(workshopId: string) {
   window.localStorage.removeItem(inviteStorageKey(workshopId));
+}
+
+const assignableRoleLabels: Record<AssignableWorkshopRole, string> = {
+  member: copy.team.roleMember,
+  administrator: copy.team.roleAdministrator,
+};
+
+function MemberRoleSelect({ member }: { member: TeamMember }) {
+  const [pending, startTransition] = useTransition();
+  const [role, setRole] = useState<AssignableWorkshopRole>(
+    member.role === "administrator" ? "administrator" : "member",
+  );
+
+  return (
+    <Select
+      value={role}
+      disabled={pending}
+      onValueChange={(next) => {
+        const nextRole = next as AssignableWorkshopRole;
+        if (nextRole === role) return;
+        const previous = role;
+        setRole(nextRole);
+        startTransition(async () => {
+          const result = await updateMemberRole({
+            userId: member.userId,
+            role: nextRole,
+          });
+          if ("error" in result) {
+            setRole(previous);
+            toast.error(result.error);
+            return;
+          }
+          toast.success(result.success);
+        });
+      }}
+    >
+      <SelectTrigger
+        className="h-8 w-40 text-xs"
+        aria-label={`${copy.team.roleLabel}: ${
+          member.displayName?.trim() || copy.settings.displayNamePlaceholder
+        }`}
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {assignableWorkshopRoles.map((value) => (
+          <SelectItem key={value} value={value}>
+            {assignableRoleLabels[value]}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
 }
 
 export function TeamSection({
@@ -117,14 +182,17 @@ export function TeamSection({
                     </span>
                   ) : null}
                 </div>
-                <span className="text-xs uppercase tracking-wide text-muted-foreground">
-                  {member.role === "owner"
-                    ? copy.team.roleOwner
-                    : copy.team.roleMember}
-                </span>
+                {member.role === "owner" ? (
+                  <span className="text-xs uppercase tracking-wide text-muted-foreground">
+                    {copy.team.roleOwner}
+                  </span>
+                ) : (
+                  <MemberRoleSelect member={member} />
+                )}
               </li>
             ))}
           </ul>
+          <p className="text-xs text-muted-foreground">{copy.team.roleHint}</p>
         </div>
 
         <div className="grid gap-3 border-t border-border pt-4">

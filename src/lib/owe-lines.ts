@@ -19,9 +19,10 @@ import type {
 } from "@/lib/owe-line-types";
 import { listWorkshopPaymentMethods } from "@/lib/payment-methods";
 import { listProviderPaymentMethods, listProviders } from "@/lib/providers";
+import { parseWorkshopRole, type WorkshopRole } from "@/lib/workshop-roles";
 import {
   requireWorkshop,
-  requireWorkshopOwner,
+  requireWorkshopManager,
 } from "@/lib/workshop";
 
 export type {
@@ -90,7 +91,7 @@ const OWE_SELECT =
 
 /** Owner Nómina: unpaid member-assigned lines grouped by member + recent paid. */
 export async function getNominaBoard(): Promise<NominaBoard> {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     throw new Error(auth.error);
   }
@@ -122,7 +123,7 @@ export async function getNominaBoard(): Promise<NominaBoard> {
 
   type MemberMeta = {
     displayName: string;
-    role: "owner" | "member";
+    role: WorkshopRole;
   };
   const memberMeta = new Map<string, MemberMeta>();
   for (const row of members ?? []) {
@@ -136,7 +137,7 @@ export async function getNominaBoard(): Promise<NominaBoard> {
       displayName:
         profile?.display_name?.trim() ||
         copy.oweLines.unnamedMember,
-      role: row.role as "owner" | "member",
+      role: parseWorkshopRole(row.role),
     });
   }
 
@@ -178,7 +179,7 @@ export async function getNominaBoard(): Promise<NominaBoard> {
 
 /** Owner Proveedores pay: free lines + unpaid provider-assigned groups. */
 export async function getProveedorPayBoard(): Promise<ProveedorPayBoard> {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     throw new Error(auth.error);
   }
@@ -285,7 +286,7 @@ export async function getProveedorPayBoard(): Promise<ProveedorPayBoard> {
 
 /** Recent provider payouts for Proveedores → Resumen. */
 export async function getProveedorRecentPaid(): Promise<ProveedorRecentPaid> {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     throw new Error(auth.error);
   }
@@ -313,7 +314,7 @@ export async function getProveedorRecentPaid(): Promise<ProveedorRecentPaid> {
  * Used for utilidad remainder math.
  */
 export async function getUnpaidPersonPayablesCents(): Promise<number> {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     throw new Error(auth.error);
   }
@@ -336,7 +337,7 @@ export async function getUnpaidPersonPayablesCents(): Promise<number> {
 
 /** Free (unassigned) owe lines + assignee options. */
 export async function getFreeOweBoard(): Promise<FreeOweBoard> {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     throw new Error(auth.error);
   }

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { copy } from "@/lib/copy";
 import { listCustomersWithFreeUnits } from "@/lib/liquidations";
 import { routes } from "@/lib/routes";
-import { requireWorkshopOwner } from "@/lib/workshop";
+import { requireWorkshopManager } from "@/lib/workshop";
 
 // @next-codemod-ignore Cache Components adoption: this segment temporarily allows blocking.
 // Remove this opt-out after verifying the segment passes validation without it.
@@ -16,7 +16,7 @@ export const instant = false;
 
 export const metadata = { title: copy.liquidations.createTitle };
 export default async function NuevaLiquidacionPage() {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     redirect(routes.home);
   }

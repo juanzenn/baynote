@@ -32,7 +32,7 @@ Do **not** use “Payroll” / “Nómina” as the umbrella for the whole loop.
 2. **Credit** when a liquidación reaches `completed` via owner confirm or manual report — amount = sum of liquidated units **excluding `part_base`** (shop recovery is not Caja cash). Idempotent per `liquidation_id`.
 3. **Debit** when the owner records a payout (nómina, proveedor, or utilidad retiro).
 4. **Backfill** credits for already-`completed` liquidaciones (shops already issuing receipts), still excluding `part_base`. Existing full-total credits: `db:backfill-caja-exclude-part-base`.
-5. Owner-only UI/actions (`requireWorkshopOwner`) until ADR 0005 / #116.
+5. Manager UI/actions (`requireWorkshopManager` — owner or administrator, ADR 0005). `utilidad_retiro` stays owner-only.
 
 ### Layer 2 — Payable owe lines + shop recovery lines
 
@@ -78,8 +78,8 @@ Created from **liquidated** `liquidatable_units` after a liquidación completes:
 - Do not debit Caja without a recorded payout tied to destinations (when pay slices land).
 - Do **not** assign or “pay” `part_base` shop lines; they are history for Resumen, not payables.
 - Do not put provider or member outbound destinations under Ajustes → Pagos.
-- Do not invent admin RBAC while ADR 0005 is Deferred.
-- Update ADR 0004’s owner-only table when Caja (and later pay modules) ship.
+- Access per role follows ADR 0005: administrators run Caja / Nómina / Proveedores like the owner; Utilidad retiro is owner-only.
+- Keep ADR 0004’s gate table in sync when pay modules change.
 - Update ADR 0008’s “next economics” pointer from “payroll (#141)” to this ADR / successor issues.
 
 ## Non-goals (this ADR)

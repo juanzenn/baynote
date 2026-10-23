@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 
 import { copy } from "@/lib/copy";
 import {
@@ -10,12 +11,17 @@ import {
 } from "@/lib/invite-token";
 import { routes } from "@/lib/routes";
 import { requireWorkshopOwner } from "@/lib/workshop";
+import {
+  assignableWorkshopRoles,
+  parseWorkshopRole,
+  type WorkshopRole,
+} from "@/lib/workshop-roles";
 
 export type TeamMember = {
   userId: string;
   displayName: string | null;
   email: string | null;
-  role: "owner" | "member";
+  role: WorkshopRole;
 };
 
 export type ActiveInvite = {
@@ -55,7 +61,7 @@ export async function listTeamMembers(): Promise<
       userId: row.user_id as string,
       displayName: typed?.display_name ?? null,
       email: typed?.email ?? null,
-      role: row.role as "owner" | "member",
+      role: parseWorkshopRole(row.role),
     };
   });
 
@@ -168,6 +174,45 @@ export async function revokeWorkshopInvite(): Promise<
 
   revalidatePath(routes.settings);
   return { success: copy.team.revoked };
+}
+
+const updateMemberRoleSchema = z.object({
+  userId: z.string().uuid(),
+  role: z.enum(assignableWorkshopRoles),
+});
+
+/** Owner-only: switch a teammate between member and administrator (ADR 0005). */
+export async function updateMemberRole(
+  input: unknown,
+): Promise<{ success: string } | { error: string }> {
+  const auth = await requireWorkshopOwner();
+  if ("error" in auth) {
+    return { error: auth.error };
+  }
+
+  const parsed = updateMemberRoleSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: copy.team.errors.role };
+  }
+
+  const { error } = await auth.supabase.rpc("set_workshop_member_role", {
+    p_user_id: parsed.data.userId,
+    p_role: parsed.data.role,
+  });
+
+  if (error) {
+    if (error.message.includes("cannot_change_owner")) {
+      return { error: copy.team.errors.cannotChangeOwner };
+    }
+    if (error.message.includes("forbidden")) {
+      return { error: copy.team.errors.ownerOnly };
+    }
+    return { error: copy.team.errors.role };
+  }
+
+  revalidatePath(routes.settingsSection("equipo"));
+  revalidatePath(routes.cuentas);
+  return { success: copy.team.roleUpdated };
 }
 
 function absoluteInviteUrl(token: string) {

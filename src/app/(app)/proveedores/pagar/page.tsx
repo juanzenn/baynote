@@ -19,7 +19,7 @@ import {
   type ProveedorPayGroup,
 } from "@/lib/owe-lines";
 import { routes } from "@/lib/routes";
-import { requireWorkshopOwner } from "@/lib/workshop";
+import { requireWorkshopManager } from "@/lib/workshop";
 
 export const instant = false;
 
@@ -94,7 +94,7 @@ function KindPaySection({
 }
 
 export default async function ProveedoresPagarPage() {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     redirect(routes.home);
   }

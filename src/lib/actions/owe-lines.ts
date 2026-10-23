@@ -15,7 +15,7 @@ import {
   payNominaSchema,
   payProveedorSchema,
 } from "@/lib/validations/owe-lines";
-import { requireWorkshopOwner } from "@/lib/workshop";
+import { requireWorkshopManager } from "@/lib/workshop";
 
 function revalidateOwePaths() {
   revalidatePath(routes.caja);
@@ -47,7 +47,7 @@ export async function assignOweLine(input: unknown) {
 }
 
 export async function assignOweLines(input: unknown) {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     return { error: auth.error };
   }
@@ -131,7 +131,7 @@ export async function assignOweLines(input: unknown) {
 }
 
 export async function payNomina(input: unknown) {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     return { error: auth.error };
   }
@@ -275,7 +275,7 @@ export async function payNomina(input: unknown) {
 }
 
 export async function payProveedor(input: unknown) {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     return { error: auth.error };
   }

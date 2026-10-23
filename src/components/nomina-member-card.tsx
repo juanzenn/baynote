@@ -25,7 +25,14 @@ function formatUsd(cents: number) {
   return `$${centsToDollarString(cents)}`;
 }
 
-export function NominaMemberCard({ group }: { group: NominaMemberGroup }) {
+export function NominaMemberCard({
+  group,
+  canEditWorkshopPagos,
+}: {
+  group: NominaMemberGroup;
+  /** Ajustes → Pagos is owner-only; administrators cannot fix the owner's destinations. */
+  canEditWorkshopPagos: boolean;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [selected, setSelected] = useState<Set<string>>(
@@ -130,19 +137,21 @@ export function NominaMemberCard({ group }: { group: NominaMemberGroup }) {
       {group.destinations.length === 0 ? (
         <div className="grid gap-2 text-sm text-muted-foreground">
           <p>{copy.nomina.noDestinations}</p>
-          <Button asChild variant="outline" className="w-fit">
-            <Link
-              href={
-                group.usesWorkshopPagos
-                  ? routes.settingsSection("pagos")
-                  : routes.cuentaMember(group.memberUserId)
-              }
-            >
-              {group.usesWorkshopPagos
-                ? copy.cuentas.openPagos
-                : copy.nomina.openCuentas}
-            </Link>
-          </Button>
+          {group.usesWorkshopPagos && !canEditWorkshopPagos ? null : (
+            <Button asChild variant="outline" className="w-fit">
+              <Link
+                href={
+                  group.usesWorkshopPagos
+                    ? routes.settingsSection("pagos")
+                    : routes.cuentaMember(group.memberUserId)
+                }
+              >
+                {group.usesWorkshopPagos
+                  ? copy.cuentas.openPagos
+                  : copy.nomina.openCuentas}
+              </Link>
+            </Button>
+          )}
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">

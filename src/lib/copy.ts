@@ -187,6 +187,7 @@ export const copy = {
     noneEnabled: "Sin cuentas activas",
     roles: {
       owner: "Propietario",
+      administrator: "Administrador",
       member: "Miembro",
     },
     errors: {
@@ -602,7 +603,7 @@ export const copy = {
       return: "No se pudo devolver la liquidación.",
       confirm: "No se pudo confirmar el pago.",
       reportManual: "No se pudo registrar el pago manual.",
-      forbidden: "Solo el propietario puede ver liquidaciones.",
+      forbidden: "Solo el propietario o un administrador puede ver liquidaciones.",
     },
   },
 
@@ -611,7 +612,12 @@ export const copy = {
     hint: "Invita a otra persona del taller con un enlace.",
     members: "Miembros",
     roleOwner: "Propietario",
+    roleAdministrator: "Administrador",
     roleMember: "Miembro",
+    roleLabel: "Rol",
+    roleHint:
+      "Los administradores manejan Finanzas como el propietario, pero no cambian los ajustes del taller, los roles de mano de obra ni el equipo.",
+    roleUpdated: "Rol actualizado.",
     invite: "Invitación",
     createInvite: "Crear enlace de invitación",
     regenerateInvite: "Regenerar enlace",
@@ -627,6 +633,10 @@ export const copy = {
     created: "Enlace listo. Cópialo y envíalo a tu equipo.",
     errors: {
       ownerOnly: "Solo el propietario del taller puede hacer eso.",
+      managerOnly:
+        "Solo el propietario o un administrador del taller puede hacer eso.",
+      role: "No se pudo cambiar el rol.",
+      cannotChangeOwner: "El rol del propietario no se puede cambiar.",
       load: "No se pudo cargar el equipo.",
       create: "No se pudo crear el enlace.",
       revoke: "No se pudo revocar el enlace.",

@@ -9,12 +9,13 @@ import {
   type PaymentMethodFormValues,
 } from "@/lib/validations/payment-methods";
 import { memberPaymentMethodsSchema } from "@/lib/validations/member-payment-methods";
-import { requireWorkshopOwner } from "@/lib/workshop";
+import { requireWorkshopManager } from "@/lib/workshop";
+import { parseWorkshopRole, type WorkshopRole } from "@/lib/workshop-roles";
 
 async function getMemberRole(
-  auth: Exclude<Awaited<ReturnType<typeof requireWorkshopOwner>>, { error: string }>,
+  auth: Exclude<Awaited<ReturnType<typeof requireWorkshopManager>>, { error: string }>,
   memberUserId: string,
-): Promise<"owner" | "member" | null> {
+): Promise<WorkshopRole | null> {
   const { data, error } = await auth.supabase
     .from("workshop_members")
     .select("user_id, role")
@@ -25,11 +26,11 @@ async function getMemberRole(
   if (error || !data) {
     return null;
   }
-  return data.role as "owner" | "member";
+  return parseWorkshopRole(data.role);
 }
 
 async function upsertOne(
-  auth: Exclude<Awaited<ReturnType<typeof requireWorkshopOwner>>, { error: string }>,
+  auth: Exclude<Awaited<ReturnType<typeof requireWorkshopManager>>, { error: string }>,
   memberUserId: string,
   values: PaymentMethodFormValues,
 ) {
@@ -67,7 +68,7 @@ async function upsertOne(
 }
 
 export async function upsertMemberPaymentMethods(input: unknown) {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     return { error: auth.error };
   }

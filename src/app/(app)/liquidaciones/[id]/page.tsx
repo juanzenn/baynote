@@ -6,7 +6,7 @@ import { listEnabledPaymentMethods } from "@/lib/payment-methods";
 import { getLiquidation } from "@/lib/liquidations";
 import { getWorkshopProfile, workshopDisplayName } from "@/lib/profile";
 import { routes } from "@/lib/routes";
-import { requireWorkshopOwner } from "@/lib/workshop";
+import { requireWorkshopManager } from "@/lib/workshop";
 
 // @next-codemod-ignore Cache Components adoption: this segment temporarily allows blocking.
 // Remove this opt-out after verifying the segment passes validation without it.
@@ -32,7 +32,7 @@ export default async function LiquidacionDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     redirect(routes.home);
   }

@@ -14,7 +14,7 @@ import {
 
 describe("buildShellNav", () => {
   it("gives members a Resumen Financiero leaf (no Finanzas section)", () => {
-    const entries = buildShellNav(false);
+    const entries = buildShellNav("member");
     expect(entries.every((entry) => entry.kind === "link")).toBe(true);
     const resumen = entries.find((entry) => entry.id === "resumen");
     expect(resumen).toEqual({
@@ -34,7 +34,7 @@ describe("buildShellNav", () => {
   });
 
   it("orders owner Finanzas: Resumen, Caja, Liquidaciones, Proveedores, Utilidad, Cuentas", () => {
-    const entries = buildShellNav(true);
+    const entries = buildShellNav("owner");
     const finances = entries.find((entry) => entry.id === "finances");
     expect(finances?.kind).toBe("section");
     if (finances?.kind !== "section") return;
@@ -95,9 +95,29 @@ describe("buildShellNav", () => {
   });
 });
 
+describe("buildShellNav for administrators", () => {
+  it("gives administrators Finanzas without the owner-only Utilidad leaf", () => {
+    const entries = buildShellNav("administrator");
+    const finances = entries.find((entry) => entry.id === "finances");
+    expect(finances?.kind).toBe("section");
+    if (finances?.kind !== "section") return;
+
+    expect(finances.items.map((item) => item.id)).toEqual([
+      "resumen",
+      "caja",
+      "liquidations",
+      "providers",
+      "cuentas",
+    ]);
+    expect(
+      flattenShellNav(entries).some((item) => item.href === routes.utilidad),
+    ).toBe(false);
+  });
+});
+
 describe("desktopShellNav", () => {
   it("keeps Finanzas as a section for the desktop mega menu (does not flatten)", () => {
-    const desktop = desktopShellNav(buildShellNav(true));
+    const desktop = desktopShellNav(buildShellNav("owner"));
     expect(desktop.map((entry) => entry.id)).toEqual([
       "home",
       "customers",
@@ -113,7 +133,7 @@ describe("desktopShellNav", () => {
 
 describe("mobile bar vs Más menu", () => {
   it("keeps three core tabs on the bar", () => {
-    const primary = mobilePrimaryLinks(buildShellNav(true));
+    const primary = mobilePrimaryLinks(buildShellNav("owner"));
     expect(primary.map((item) => item.id)).toEqual([
       "home",
       "customers",
@@ -122,7 +142,7 @@ describe("mobile bar vs Más menu", () => {
   });
 
   it("puts Vehículos, Finanzas, and Ajustes in Más for owners", () => {
-    const menu = mobileMenuEntries(buildShellNav(true));
+    const menu = mobileMenuEntries(buildShellNav("owner"));
     expect(menu.map((entry) => entry.id)).toEqual([
       "vehicles",
       "finances",
@@ -131,7 +151,7 @@ describe("mobile bar vs Más menu", () => {
   });
 
   it("puts Vehículos, Resumen Financiero, and Ajustes in Más for members (no Finanzas)", () => {
-    const menu = mobileMenuEntries(buildShellNav(false));
+    const menu = mobileMenuEntries(buildShellNav("member"));
     expect(menu.map((entry) => entry.id)).toEqual([
       "vehicles",
       "resumen",
@@ -154,7 +174,7 @@ describe("nav active helpers", () => {
   });
 
   it("marks a section active when any child matches", () => {
-    const finances = buildShellNav(true).find(
+    const finances = buildShellNav("owner").find(
       (entry) => entry.id === "finances",
     );
     expect(finances?.kind).toBe("section");

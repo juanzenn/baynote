@@ -34,7 +34,8 @@ type LaborRoleComboboxProps = {
   roles: LaborRoleRow[];
   value: string;
   onChange: (roleId: string, role?: LaborRoleRow) => void;
-  onRoleCreated: (role: LaborRoleRow) => void;
+  /** Omit to hide inline creation (labor roles catalog is owner-only). */
+  onRoleCreated?: (role: LaborRoleRow) => void;
   disabled?: boolean;
 };
 
@@ -67,7 +68,8 @@ export function LaborRoleCombobox({
   const exactMatch = roles.some(
     (role) => role.name.toLowerCase() === trimmedQuery.toLowerCase(),
   );
-  const canCreate = trimmedQuery.length > 0 && !exactMatch;
+  const canCreate =
+    Boolean(onRoleCreated) && trimmedQuery.length > 0 && !exactMatch;
 
   const resetCreate = () => {
     setCreating(false);
@@ -149,7 +151,7 @@ export function LaborRoleCombobox({
                   defaultShareBps: columns.default_share_bps,
                   status: "active",
                 };
-                onRoleCreated(role);
+                onRoleCreated?.(role);
                 onChange(role.id, role);
                 toast.success(result.success ?? copy.laborRoles.saved);
                 close();

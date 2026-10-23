@@ -249,6 +249,7 @@ export function RecordLaborSection({
   roles: initialRoles,
   members,
   canManageAssignments = false,
+  canCreateRoles = false,
   lineLocks = {},
 }: {
   recordId: string;
@@ -258,6 +259,8 @@ export function RecordLaborSection({
   roles: LaborRoleRow[];
   members: AssignmentMemberOption[];
   canManageAssignments?: boolean;
+  /** Inline labor-role creation is owner-only (ADR 0005). */
+  canCreateRoles?: boolean;
   lineLocks?: Record<string, JobLineLockStatus>;
 }) {
   const [mode, setMode] = useState<"list" | "add" | string>("list");
@@ -387,7 +390,7 @@ export function RecordLaborSection({
                     members={members}
                     laborLineCents={line}
                     canManageAssignments={canManageAssignments && !lock}
-                    onRoleCreated={handleRoleCreated}
+                    onRoleCreated={canCreateRoles ? handleRoleCreated : undefined}
                   />
                 ) : null}
               </li>

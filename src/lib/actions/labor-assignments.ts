@@ -9,7 +9,7 @@ import {
   laborAssignmentFormSchema,
   laborAssignmentToColumns,
 } from "@/lib/validations/labor-assignments";
-import { requireWorkshop, requireWorkshopOwner } from "@/lib/workshop";
+import { requireWorkshop, requireWorkshopManager } from "@/lib/workshop";
 
 async function loadOwnedRecord(
   supabase: Awaited<ReturnType<typeof createClient>>,
@@ -119,7 +119,7 @@ export async function createLaborAssignment(
   laborEntryId: string,
   input: unknown,
 ) {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     return { error: auth.error };
   }
@@ -221,7 +221,7 @@ export async function updateLaborAssignment(
   assignmentId: string,
   input: unknown,
 ) {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     return { error: auth.error };
   }
@@ -305,7 +305,7 @@ export async function updateLaborAssignment(
 }
 
 export async function deleteLaborAssignment(assignmentId: string) {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     return { error: auth.error };
   }

@@ -8,14 +8,14 @@ import {
   laborRoleFormSchema,
   laborRoleToColumns,
 } from "@/lib/validations/labor-roles";
-import { requireWorkshop } from "@/lib/workshop";
+import { requireWorkshopOwner } from "@/lib/workshop";
 
 function revalidateSettings() {
   revalidatePath(routes.settings);
 }
 
 export async function createLaborRole(input: unknown) {
-  const auth = await requireWorkshop();
+  const auth = await requireWorkshopOwner();
   if ("error" in auth) {
     return { error: auth.error };
   }
@@ -48,7 +48,7 @@ export async function createLaborRole(input: unknown) {
 }
 
 export async function updateLaborRole(roleId: string, input: unknown) {
-  const auth = await requireWorkshop();
+  const auth = await requireWorkshopOwner();
   if ("error" in auth) {
     return { error: auth.error };
   }
@@ -90,7 +90,7 @@ export async function updateLaborRole(roleId: string, input: unknown) {
 }
 
 export async function archiveLaborRole(roleId: string) {
-  const auth = await requireWorkshop();
+  const auth = await requireWorkshopOwner();
   if ("error" in auth) {
     return { error: auth.error };
   }
@@ -124,7 +124,7 @@ export async function archiveLaborRole(roleId: string) {
 }
 
 export async function restoreLaborRole(roleId: string) {
-  const auth = await requireWorkshop();
+  const auth = await requireWorkshopOwner();
   if ("error" in auth) {
     return { error: auth.error };
   }

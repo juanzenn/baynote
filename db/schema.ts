@@ -108,9 +108,11 @@ export const transmission = pgEnum("transmission", [
   "other",
 ]);
 
+/** ADR 0005. `administrator` is appended so `ALTER TYPE ... ADD VALUE` keeps existing order. */
 export const workshopMemberRole = pgEnum("workshop_member_role", [
   "owner",
   "member",
+  "administrator",
 ]);
 
 /**
@@ -124,6 +126,11 @@ function memberOfWorkshop(workshopIdColumn: unknown) {
 
 function ownerOfWorkshop(workshopIdColumn: unknown) {
   return sql`public.is_workshop_owner(${workshopIdColumn})`;
+}
+
+/** Owner or administrator (ADR 0005). */
+function managerOfWorkshop(workshopIdColumn: unknown) {
+  return sql`public.is_workshop_manager(${workshopIdColumn})`;
 }
 
 /** INSERT: member of workshop and row attributes the current user as creator. */
@@ -640,24 +647,25 @@ export const laborRoles = pgTable(
       to: authenticatedRole,
       using: memberOfWorkshop(table.workshopId),
     }),
-    pgPolicy("labor_roles_workshop_insert", {
+    /** Catalog is workshop configuration: owner writes, everyone reads (ADR 0005). */
+    pgPolicy("labor_roles_owner_insert", {
       as: "permissive",
       for: "insert",
       to: authenticatedRole,
-      withCheck: memberInsertAsSelf(table.workshopId, table.createdBy),
+      withCheck: sql`public.is_workshop_owner(${table.workshopId}) and ${table.createdBy} = ${authUid}`,
     }),
-    pgPolicy("labor_roles_workshop_update", {
+    pgPolicy("labor_roles_owner_update", {
       as: "permissive",
       for: "update",
       to: authenticatedRole,
-      using: memberOfWorkshop(table.workshopId),
-      withCheck: memberOfWorkshop(table.workshopId),
+      using: ownerOfWorkshop(table.workshopId),
+      withCheck: ownerOfWorkshop(table.workshopId),
     }),
-    pgPolicy("labor_roles_workshop_delete", {
+    pgPolicy("labor_roles_owner_delete", {
       as: "permissive",
       for: "delete",
       to: authenticatedRole,
-      using: memberOfWorkshop(table.workshopId),
+      using: ownerOfWorkshop(table.workshopId),
     }),
   ],
 ).enableRLS();
@@ -901,6 +909,13 @@ export const workshopPaymentMethods = pgTable(
       using: ownerOfWorkshop(table.workshopId),
       withCheck: ownerOfWorkshop(table.workshopId),
     }),
+    /** Administrators read the owner's payout destinations for nómina. */
+    pgPolicy("workshop_payment_methods_manager_select", {
+      as: "permissive",
+      for: "select",
+      to: authenticatedRole,
+      using: managerOfWorkshop(table.workshopId),
+    }),
   ],
 ).enableRLS();
 
@@ -965,37 +980,31 @@ export const liquidations = pgTable(
       "liquidations_proof_path_not_blank",
       sql`${table.clientPaymentProofPath} is null or btrim(${table.clientPaymentProofPath}) <> ''`,
     ),
-    pgPolicy("liquidations_owner_select", {
-      as: "permissive",
-      for: "select",
-      to: authenticatedRole,
-      using: ownerOfWorkshop(table.workshopId),
-    }),
-    /** Members need status for sync auto-attach; writes stay owner-only. */
+    /** Members need status for sync auto-attach; writes stay manager-only. */
     pgPolicy("liquidations_member_select", {
       as: "permissive",
       for: "select",
       to: authenticatedRole,
       using: memberOfWorkshop(table.workshopId),
     }),
-    pgPolicy("liquidations_owner_insert", {
+    pgPolicy("liquidations_manager_insert", {
       as: "permissive",
       for: "insert",
       to: authenticatedRole,
-      withCheck: sql`public.is_workshop_owner(${table.workshopId}) and ${table.createdBy} = ${authUid}`,
+      withCheck: sql`public.is_workshop_manager(${table.workshopId}) and ${table.createdBy} = ${authUid}`,
     }),
-    pgPolicy("liquidations_owner_update", {
+    pgPolicy("liquidations_manager_update", {
       as: "permissive",
       for: "update",
       to: authenticatedRole,
-      using: ownerOfWorkshop(table.workshopId),
-      withCheck: ownerOfWorkshop(table.workshopId),
+      using: managerOfWorkshop(table.workshopId),
+      withCheck: managerOfWorkshop(table.workshopId),
     }),
-    pgPolicy("liquidations_owner_delete", {
+    pgPolicy("liquidations_manager_delete", {
       as: "permissive",
       for: "delete",
       to: authenticatedRole,
-      using: ownerOfWorkshop(table.workshopId),
+      using: managerOfWorkshop(table.workshopId),
     }),
   ],
 ).enableRLS();
@@ -1159,12 +1168,13 @@ export const cajaMovements = pgTable(
         or (${table.direction} = 'debit')
       )`,
     ),
-    pgPolicy("caja_movements_owner_all", {
+    /** Managers run the ledger; utilidad retiro (owner profit) stays owner-only. */
+    pgPolicy("caja_movements_manager_all", {
       as: "permissive",
       for: "all",
       to: authenticatedRole,
-      using: ownerOfWorkshop(table.workshopId),
-      withCheck: ownerOfWorkshop(table.workshopId),
+      using: managerOfWorkshop(table.workshopId),
+      withCheck: sql`public.is_workshop_manager(${table.workshopId}) and (${table.kind} <> 'utilidad_retiro' or public.is_workshop_owner(${table.workshopId}))`,
     }),
   ],
 ).enableRLS();
@@ -1204,12 +1214,12 @@ export const memberPaymentMethods = pgTable(
       table.memberUserId,
       table.kind,
     ),
-    pgPolicy("member_payment_methods_owner_all", {
+    pgPolicy("member_payment_methods_manager_all", {
       as: "permissive",
       for: "all",
       to: authenticatedRole,
-      using: ownerOfWorkshop(table.workshopId),
-      withCheck: ownerOfWorkshop(table.workshopId),
+      using: managerOfWorkshop(table.workshopId),
+      withCheck: managerOfWorkshop(table.workshopId),
     }),
   ],
 ).enableRLS();
@@ -1249,12 +1259,12 @@ export const serviceProviders = pgTable(
       table.status,
     ),
     check("service_providers_name_not_blank", sql`btrim(${table.name}) <> ''`),
-    pgPolicy("service_providers_owner_all", {
+    pgPolicy("service_providers_manager_all", {
       as: "permissive",
       for: "all",
       to: authenticatedRole,
-      using: ownerOfWorkshop(table.workshopId),
-      withCheck: ownerOfWorkshop(table.workshopId),
+      using: managerOfWorkshop(table.workshopId),
+      withCheck: managerOfWorkshop(table.workshopId),
     }),
   ],
 ).enableRLS();
@@ -1292,12 +1302,12 @@ export const providerPaymentMethods = pgTable(
       table.providerId,
       table.kind,
     ),
-    pgPolicy("provider_payment_methods_owner_all", {
+    pgPolicy("provider_payment_methods_manager_all", {
       as: "permissive",
       for: "all",
       to: authenticatedRole,
-      using: ownerOfWorkshop(table.workshopId),
-      withCheck: ownerOfWorkshop(table.workshopId),
+      using: managerOfWorkshop(table.workshopId),
+      withCheck: managerOfWorkshop(table.workshopId),
     }),
   ],
 ).enableRLS();
@@ -1478,12 +1488,12 @@ export const payableOweLines = pgTable(
         )
       )`,
     ),
-    pgPolicy("payable_owe_lines_owner_all", {
+    pgPolicy("payable_owe_lines_manager_all", {
       as: "permissive",
       for: "all",
       to: authenticatedRole,
-      using: ownerOfWorkshop(table.workshopId),
-      withCheck: ownerOfWorkshop(table.workshopId),
+      using: managerOfWorkshop(table.workshopId),
+      withCheck: managerOfWorkshop(table.workshopId),
     }),
     pgPolicy("payable_owe_lines_member_select", {
       as: "permissive",

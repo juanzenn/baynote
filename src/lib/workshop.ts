@@ -7,6 +7,17 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { copy } from "@/lib/copy";
 import { getSupabasePublicEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
+import {
+  isManagerRole,
+  parseWorkshopRole,
+  type WorkshopRole,
+} from "@/lib/workshop-roles";
+
+export {
+  isManagerRole,
+  isOwnerRole,
+  type WorkshopRole,
+} from "@/lib/workshop-roles";
 
 function asSingleRelation<T>(value: T | T[] | null | undefined): T | null {
   if (value == null) {
@@ -14,8 +25,6 @@ function asSingleRelation<T>(value: T | T[] | null | undefined): T | null {
   }
   return Array.isArray(value) ? (value[0] ?? null) : value;
 }
-
-export type WorkshopRole = "owner" | "member";
 
 export type WorkshopContext = {
   supabase: SupabaseClient;
@@ -104,7 +113,7 @@ async function loadMembershipBundle(
 
   return {
     workshopId: membership.workshop_id as string,
-    role: membership.role as WorkshopRole,
+    role: parseWorkshopRole(membership.role),
     displayName: profile?.display_name ?? null,
     workshopName: workshop?.name ?? null,
     partsMarkupBps: workshop?.parts_markup_bps ?? 0,
@@ -190,6 +199,18 @@ export async function requireWorkshopOwner(): Promise<WorkshopContext | AuthErr>
   }
   if (ctx.role !== "owner") {
     return { error: copy.team.errors.ownerOnly };
+  }
+  return ctx;
+}
+
+/** Owner or administrator (ADR 0005): Finanzas and job labor money. */
+export async function requireWorkshopManager(): Promise<WorkshopContext | AuthErr> {
+  const ctx = await requireWorkshop();
+  if ("error" in ctx) {
+    return ctx;
+  }
+  if (!isManagerRole(ctx.role)) {
+    return { error: copy.team.errors.managerOnly };
   }
   return ctx;
 }

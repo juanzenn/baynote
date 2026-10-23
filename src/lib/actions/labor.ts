@@ -6,7 +6,7 @@ import { copy } from "@/lib/copy";
 import { routes } from "@/lib/routes";
 import { createClient } from "@/lib/supabase/server";
 import { laborFormSchema, laborToColumns } from "@/lib/validations/labor";
-import { requireWorkshopOwner } from "@/lib/workshop";
+import { requireWorkshopManager } from "@/lib/workshop";
 
 async function loadOwnedRecord(
   supabase: Awaited<ReturnType<typeof createClient>>,
@@ -53,7 +53,7 @@ function revalidateLaborPaths(
 }
 
 export async function createLaborEntry(recordId: string, input: unknown) {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     return { error: auth.error };
   }
@@ -117,7 +117,7 @@ export async function createLaborEntry(recordId: string, input: unknown) {
 }
 
 export async function updateLaborEntry(laborId: string, input: unknown) {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     return { error: auth.error };
   }
@@ -188,7 +188,7 @@ export async function updateLaborEntry(laborId: string, input: unknown) {
 }
 
 export async function deleteLaborEntry(laborId: string) {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     return { error: auth.error };
   }

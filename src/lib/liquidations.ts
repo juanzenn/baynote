@@ -11,7 +11,7 @@ import type {
   PaymentMethodKind,
 } from "@/lib/economics-types";
 import { getSignedMediaUrl } from "@/lib/media";
-import { requireWorkshopOwner } from "@/lib/workshop";
+import { requireWorkshopManager } from "@/lib/workshop";
 
 function asSingle<T>(value: T | T[] | null | undefined): T | null {
   if (value == null) {
@@ -157,7 +157,7 @@ async function unitTotalsForLiquidations(
 }
 
 export async function listLiquidations(): Promise<LiquidationSummary[]> {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     throw new Error(auth.error);
   }
@@ -189,7 +189,7 @@ export async function listLiquidations(): Promise<LiquidationSummary[]> {
 export async function getLiquidation(
   id: string,
 ): Promise<LiquidationDetail | null> {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     throw new Error(auth.error);
   }
@@ -243,7 +243,7 @@ export async function getLiquidation(
 export async function listFreeUnitsForCustomer(
   customerId: string,
 ): Promise<LiquidatableUnitRow[]> {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     throw new Error(auth.error);
   }
@@ -266,7 +266,7 @@ export async function listFreeUnitsForCustomer(
 export async function listCustomersWithFreeUnits(): Promise<
   { id: string; name: string; freeCount: number; freeTotalCents: number }[]
 > {
-  const auth = await requireWorkshopOwner();
+  const auth = await requireWorkshopManager();
   if ("error" in auth) {
     throw new Error(auth.error);
   }
