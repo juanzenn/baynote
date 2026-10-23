@@ -20,8 +20,10 @@ export type PublicLiquidationDisplayLine = {
   label: string;
   jobTitle: string;
   amountCents: number;
-  brand: string | null;
-  notes: string | null;
+  /** Part brand when enriched from `parts`; absent on labor / older fixtures. */
+  brand?: string | null;
+  /** Part notes when enriched from `parts`; absent on labor / older fixtures. */
+  notes?: string | null;
 };
 
 export type PublicLiquidationJobGroup = {
