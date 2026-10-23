@@ -32,6 +32,7 @@ type RpcPart = {
   unit_cost_cents: number;
   markup_bps: number;
   delivery_cost_cents: number;
+  notes: string | null;
 };
 
 type RpcLabor = {
@@ -109,6 +110,7 @@ export async function getPublicSharedJob(
       name: part.name,
       brand: part.brand,
       partNumber: part.part_number,
+      notes: part.notes,
       quantity: normalizeQuantity(part.quantity),
       unitCostCents: part.unit_cost_cents,
       markupBps: part.markup_bps,

@@ -1012,7 +1012,8 @@ begin
           'quantity', p.quantity,
           'unit_cost_cents', p.unit_cost_cents,
           'markup_bps', p.markup_bps,
-          'delivery_cost_cents', p.delivery_cost_cents
+          'delivery_cost_cents', p.delivery_cost_cents,
+          'notes', p.notes
         )
         order by p.sort_order, p.created_at
       )
@@ -1083,12 +1084,15 @@ begin
           'status', u.status,
           'job_title', mr.title,
           'part_id', u.part_id,
-          'labor_entry_id', u.labor_entry_id
+          'labor_entry_id', u.labor_entry_id,
+          'brand', p.brand,
+          'notes', p.notes
         )
         order by u.created_at
       )
       from public.liquidatable_units u
       join public.maintenance_records mr on mr.id = u.maintenance_record_id
+      left join public.parts p on p.id = u.part_id
       where u.liquidation_id = l.id
         and u.status in ('attached', 'liquidated')
     ), '[]'::jsonb),

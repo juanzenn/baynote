@@ -64,4 +64,40 @@ describe("buildClientQuote", () => {
     expect(quote).not.toHaveProperty("partsMarkup");
     expect(quote).not.toHaveProperty("partsDelivery");
   });
+
+  it("passes through part brand and notes", () => {
+    const quote = buildClientQuote(
+      [
+        {
+          name: "Filtro",
+          brand: "Mann",
+          notes: "Original OEM",
+          quantity: "1",
+          unitCostCents: 1000,
+          markupBps: 0,
+          deliveryCostCents: 0,
+        },
+        {
+          name: "Aceite",
+          notes: "   ",
+          quantity: "1",
+          unitCostCents: 500,
+          markupBps: 0,
+          deliveryCostCents: 0,
+        },
+      ],
+      [],
+    );
+
+    expect(quote.parts[0]).toMatchObject({
+      name: "Filtro",
+      brand: "Mann",
+      notes: "Original OEM",
+    });
+    expect(quote.parts[1]).toMatchObject({
+      name: "Aceite",
+      brand: null,
+      notes: null,
+    });
+  });
 });

@@ -9,6 +9,7 @@ function formatUsd(cents: number): string {
 /**
  * Customer-facing cost breakdown: item costs already include workshop markup
  * and delivery. No separate “Recargo” or “Entrega” row.
+ * Labor shows amount only (no duration). Parts show brand and notes when set.
  */
 export function ClientQuoteSummary({
   quote,
@@ -35,7 +36,12 @@ export function ClientQuoteSummary({
                 className="grid gap-1 py-3 text-sm"
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <p className="font-medium">{part.name}</p>
+                  <div className="grid gap-0.5">
+                    <p className="font-medium">{part.name}</p>
+                    {part.brand ? (
+                      <p className="text-muted-foreground">{part.brand}</p>
+                    ) : null}
+                  </div>
                   <p className="numeric font-medium">
                     {formatUsd(part.lineTotalCents)}
                   </p>
@@ -47,6 +53,11 @@ export function ClientQuoteSummary({
                   {copy.clientQuote.itemCost}:{" "}
                   <span className="numeric">{formatUsd(part.itemCostCents)}</span>
                 </p>
+                {part.notes ? (
+                  <p className="whitespace-pre-wrap text-muted-foreground">
+                    {part.notes}
+                  </p>
+                ) : null}
               </li>
             ))}
           </ul>
@@ -68,14 +79,7 @@ export function ClientQuoteSummary({
                 key={`${entry.description}-${index}`}
                 className="flex flex-wrap items-baseline justify-between gap-2 py-3 text-sm"
               >
-                <div className="grid gap-0.5">
-                  <p className="font-medium">{entry.description}</p>
-                  <p className="text-muted-foreground">
-                    {copy.clientQuote.duration}:{" "}
-                    <span className="numeric">{entry.durationMinutes}</span>{" "}
-                    {copy.clientQuote.minutes}
-                  </p>
-                </div>
+                <p className="font-medium">{entry.description}</p>
                 <p className="numeric font-medium">
                   {formatUsd(entry.lineTotalCents)}
                 </p>

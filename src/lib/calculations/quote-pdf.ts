@@ -3,6 +3,8 @@ import { formatDateDisplay } from "@/lib/validations/maintenance";
 
 export type QuotePdfPartLine = {
   name: string;
+  brand: string | null;
+  notes: string | null;
   quantity: string;
   itemCostCents: number;
   lineTotalCents: number;
@@ -10,7 +12,6 @@ export type QuotePdfPartLine = {
 
 export type QuotePdfLaborLine = {
   description: string;
-  durationMinutes: number;
   lineTotalCents: number;
 };
 
@@ -57,13 +58,14 @@ export function buildQuotePdfModel(input: BuildQuotePdfInput): QuotePdfModel {
     ownerNotes: input.ownerNotes?.trim() || null,
     parts: input.quote.parts.map((part) => ({
       name: part.name,
+      brand: part.brand,
+      notes: part.notes,
       quantity: part.quantity,
       itemCostCents: part.itemCostCents,
       lineTotalCents: part.lineTotalCents,
     })),
     labor: input.quote.labor.map((entry) => ({
       description: entry.description,
-      durationMinutes: entry.durationMinutes,
       lineTotalCents: entry.lineTotalCents,
     })),
     partsSubtotalCents: input.quote.partsSubtotalCents,

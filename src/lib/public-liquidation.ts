@@ -62,6 +62,8 @@ type RpcUnit = {
   job_title: string;
   part_id: string | null;
   labor_entry_id: string | null;
+  brand: string | null;
+  notes: string | null;
 };
 
 type RpcMethod = {
@@ -117,6 +119,8 @@ function mapRawUnits(units: RpcUnit[]): PublicLiquidationUnitRaw[] {
     jobTitle: unit.job_title,
     partId: unit.part_id,
     laborEntryId: unit.labor_entry_id,
+    brand: unit.brand,
+    notes: unit.notes,
   }));
 }
 

@@ -50,8 +50,6 @@ export type QuotePdfLabels = {
   laborEmpty: string;
   quantity: string;
   itemCost: string;
-  duration: string;
-  minutes: string;
   partsSubtotal: string;
   laborSubtotal: string;
   total: string;
@@ -161,9 +159,15 @@ export async function buildQuotePdf(
       });
       doc.setFont("helvetica", "normal");
       doc.setTextColor(80);
+      if (part.brand) {
+        writeWrapped(part.brand);
+      }
       writeWrapped(
         `${labels.quantity}: ${part.quantity} · ${labels.itemCost}: ${formatUsd(part.itemCostCents)}`,
       );
+      if (part.notes) {
+        writeWrapped(part.notes);
+      }
       doc.setTextColor(0);
       y += 4;
     }
@@ -182,7 +186,7 @@ export async function buildQuotePdf(
     writeWrapped(labels.laborEmpty);
   } else {
     for (const entry of model.labor) {
-      ensureSpace(32);
+      ensureSpace(18);
       doc.setFont("helvetica", "bold");
       doc.setFontSize(10);
       const labelWidth = contentWidth - 72;
@@ -196,12 +200,6 @@ export async function buildQuotePdf(
         }
         y += 14;
       });
-      doc.setFont("helvetica", "normal");
-      doc.setTextColor(80);
-      writeWrapped(
-        `${labels.duration}: ${entry.durationMinutes} ${labels.minutes}`,
-      );
-      doc.setTextColor(0);
       y += 4;
     }
   }

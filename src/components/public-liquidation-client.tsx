@@ -80,10 +80,20 @@ function PublicJobSection({
           {lines.map((line) => (
             <li
               key={line.key}
-              className="flex items-center justify-between gap-3 px-3 py-2"
+              className="flex items-start justify-between gap-3 px-3 py-2"
             >
-              <p className="text-sm text-muted-foreground">{line.label}</p>
-              <p className="numeric text-sm text-foreground">
+              <div className="grid min-w-0 gap-0.5">
+                <p className="text-sm text-muted-foreground">{line.label}</p>
+                {line.brand ? (
+                  <p className="text-xs text-muted-foreground">{line.brand}</p>
+                ) : null}
+                {line.notes ? (
+                  <p className="whitespace-pre-wrap text-xs text-muted-foreground">
+                    {line.notes}
+                  </p>
+                ) : null}
+              </div>
+              <p className="numeric shrink-0 text-sm text-foreground">
                 {formatUsd(line.amountCents)}
               </p>
             </li>

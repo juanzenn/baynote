@@ -23,8 +23,6 @@ function pdfLabels() {
     laborEmpty: copy.clientQuote.laborEmpty,
     quantity: copy.clientQuote.quantity,
     itemCost: copy.clientQuote.itemCost,
-    duration: copy.clientQuote.duration,
-    minutes: copy.clientQuote.minutes,
     partsSubtotal: copy.clientQuote.partsSubtotal,
     laborSubtotal: copy.clientQuote.laborSubtotal,
     total: copy.clientQuote.total,

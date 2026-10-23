@@ -10,6 +10,9 @@ export type LiquidationLineGroup = {
   maintenanceRecordId: string;
   units: LiquidatableUnitRow[];
   totalCents: number;
+  /** From live part join when this group is a part line. */
+  brand: string | null;
+  notes: string | null;
 };
 
 export type LiquidationJobGroup = {
@@ -65,6 +68,9 @@ export function groupLiquidationUnits(
     if (!first) {
       continue;
     }
+    const withMeta = sorted.find(
+      (unit) => unit.brand != null || unit.notes != null,
+    );
     groups.push({
       key,
       label: first.label,
@@ -72,6 +78,8 @@ export function groupLiquidationUnits(
       maintenanceRecordId: first.maintenanceRecordId,
       units: sorted,
       totalCents: sorted.reduce((sum, unit) => sum + unit.amountCents, 0),
+      brand: withMeta?.brand ?? first.brand ?? null,
+      notes: withMeta?.notes ?? first.notes ?? null,
     });
   }
 

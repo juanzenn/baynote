@@ -58,6 +58,7 @@ export default async function TrabajoQuotePage({
       name: part.name,
       brand: part.brand,
       partNumber: part.partNumber,
+      notes: part.notes,
       quantity: part.quantity,
       unitCostCents: part.unitCostCents,
       markupBps: part.markupBps,

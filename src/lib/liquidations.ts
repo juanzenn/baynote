@@ -224,6 +224,47 @@ export async function getLiquidation(
   }
 
   const mappedUnits = ((units ?? []) as unknown as UnitDbRow[]).map(mapUnit);
+  const partIds = [
+    ...new Set(
+      mappedUnits
+        .map((unit) => unit.partId)
+        .filter((id): id is string => typeof id === "string" && id.length > 0),
+    ),
+  ];
+
+  if (partIds.length > 0) {
+    const { data: parts, error: partsError } = await auth.supabase
+      .from("parts")
+      .select("id, brand, notes")
+      .eq("workshop_id", auth.workshopId)
+      .in("id", partIds);
+
+    if (partsError) {
+      throw new Error(partsError.message || copy.liquidations.errors.load);
+    }
+
+    const byId = new Map(
+      (parts ?? []).map((part) => [
+        part.id as string,
+        {
+          brand: (part.brand as string | null) ?? null,
+          notes: (part.notes as string | null) ?? null,
+        },
+      ]),
+    );
+
+    for (const unit of mappedUnits) {
+      if (!unit.partId) {
+        continue;
+      }
+      const meta = byId.get(unit.partId);
+      if (meta) {
+        unit.brand = meta.brand;
+        unit.notes = meta.notes;
+      }
+    }
+  }
+
   const attachedTotalCents = mappedUnits.reduce(
     (sum, unit) => sum + unit.amountCents,
     0,
