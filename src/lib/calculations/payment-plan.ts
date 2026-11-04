@@ -95,6 +95,55 @@ export function percentBpsFromAmounts(amountCentsList: number[]): number[] {
   return bpsList;
 }
 
+/**
+ * Split a bps budget across installment amounts (same round-half-up / last-gets
+ * remainder pattern as {@link percentBpsFromAmounts}).
+ */
+export function allocateBpsAcrossAmounts(
+  amountCentsList: number[],
+  budgetBps: number,
+): number[] {
+  if (amountCentsList.length === 0) {
+    throw new Error("invalid_allocation_input");
+  }
+  if (!Number.isInteger(budgetBps) || budgetBps <= 0 || budgetBps > FULL_PERCENT_BPS) {
+    throw new Error("invalid_bps_budget");
+  }
+
+  for (const amount of amountCentsList) {
+    if (!Number.isInteger(amount) || amount <= 0) {
+      throw new Error("invalid_installment_amount");
+    }
+  }
+
+  const total = amountCentsList.reduce((sum, amount) => sum + amount, 0);
+  if (total <= 0) {
+    throw new Error("invalid_allocation_input");
+  }
+
+  if (amountCentsList.length === 1) {
+    return [budgetBps];
+  }
+
+  const bpsList: number[] = [];
+  let allocated = 0;
+  for (let i = 0; i < amountCentsList.length - 1; i += 1) {
+    const bps = roundHalfUp(amountCentsList[i]! * budgetBps, total);
+    if (bps <= 0) {
+      throw new Error("installment_bps_non_positive");
+    }
+    bpsList.push(bps);
+    allocated += bps;
+  }
+
+  const last = budgetBps - allocated;
+  if (last <= 0) {
+    throw new Error("installment_bps_non_positive");
+  }
+  bpsList.push(last);
+  return bpsList;
+}
+
 /** Sum of paid installment amounts (whole cents). */
 export function paidToDateCents(
   installments: { status: string; amountCents: number; paidAmountCents?: number | null }[],

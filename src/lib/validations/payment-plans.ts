@@ -77,6 +77,63 @@ export function createPaymentPlanAmountCentsList(
   return values.installments.map((row) => dollarsToCents(row.amount)!);
 }
 
+const updatePercentInstallmentRowSchema = percentInstallmentRowSchema.extend({
+  id: z.string().uuid().optional(),
+});
+
+const updateAmountInstallmentRowSchema = amountInstallmentRowSchema.extend({
+  id: z.string().uuid().optional(),
+});
+
+const updatePercentPlanSchema = z.object({
+  mode: z.literal("percent"),
+  installments: z
+    .array(updatePercentInstallmentRowSchema)
+    .min(1, copy.liquidations.errors.planRows),
+});
+
+const updateAmountPlanSchema = z.object({
+  mode: z.literal("amount"),
+  installments: z
+    .array(updateAmountInstallmentRowSchema)
+    .min(1, copy.liquidations.errors.planRowsAmount),
+});
+
+/**
+ * Update unpaid installments on an existing plan. Percents are of the
+ * **remaining** balance (or the full order when nothing is paid yet).
+ */
+export const updatePaymentPlanSchema = z
+  .discriminatedUnion("mode", [updatePercentPlanSchema, updateAmountPlanSchema])
+  .superRefine((value, ctx) => {
+    if (value.mode !== "percent") {
+      return;
+    }
+    const bpsList = value.installments.map((row) => percentToBps(row.percent)!);
+    const sum = bpsList.reduce((acc, bps) => acc + bps, 0);
+    if (sum !== FULL_PERCENT_BPS) {
+      ctx.addIssue({
+        code: "custom",
+        message: copy.liquidations.errors.planPercent,
+        path: ["installments"],
+      });
+    }
+  });
+
+export type UpdatePaymentPlanValues = z.infer<typeof updatePaymentPlanSchema>;
+
+export function updatePaymentPlanBpsList(
+  values: Extract<UpdatePaymentPlanValues, { mode: "percent" }>,
+): number[] {
+  return values.installments.map((row) => percentToBps(row.percent)!);
+}
+
+export function updatePaymentPlanAmountCentsList(
+  values: Extract<UpdatePaymentPlanValues, { mode: "amount" }>,
+): number[] {
+  return values.installments.map((row) => dollarsToCents(row.amount)!);
+}
+
 export const confirmInstallmentSchema = z.object({
   notes: z.string().trim().max(2000).optional(),
 });

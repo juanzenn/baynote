@@ -1,6 +1,12 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import {
+  useMemo,
+  useState,
+  useTransition,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
@@ -10,6 +16,7 @@ import {
   reportFullPlanPayment,
   reportInstallmentPayment,
   returnInstallmentToWaiting,
+  updatePaymentPlan,
 } from "@/lib/actions/payment-plans";
 import { ImagePicker } from "@/components/image-picker";
 import { PaymentMethodDestinations } from "@/components/payment-method-destinations";
@@ -47,9 +54,14 @@ import {
 } from "@/lib/images/process";
 import { catchActionError } from "@/lib/images/safe-upload";
 import {
+  allocateBpsAcrossAmounts,
+  FULL_PERCENT_BPS,
+} from "@/lib/calculations/payment-plan";
+import {
   bpsToPercentString,
   centsToDollarString,
   dollarsToCents,
+  percentToBps,
 } from "@/lib/money";
 import type { LiquidationPaymentPlanDetail } from "@/lib/payment-plans";
 import { routes } from "@/lib/routes";
@@ -59,14 +71,59 @@ function formatUsd(cents: number) {
 }
 
 type PlanMode = "percent" | "amount";
-type DraftRow = { dueOn: string; percent: string; amount: string };
+type DraftRow = {
+  id?: string;
+  dueOn: string;
+  percent: string;
+  amount: string;
+};
 
 function emptyRow(defaults?: Partial<DraftRow>): DraftRow {
   return {
+    id: defaults?.id,
     dueOn: defaults?.dueOn ?? "",
     percent: defaults?.percent ?? "",
     amount: defaults?.amount ?? "",
   };
+}
+
+/** Prefill unpaid rows; percent mode is always of the remaining balance. */
+function unpaidDraftsFromPlan(
+  plan: LiquidationPaymentPlanDetail,
+  mode: PlanMode,
+): DraftRow[] {
+  const unpaid = plan.installments.filter(
+    (row) => row.status === "waiting_on_payment",
+  );
+  if (unpaid.length === 0) {
+    return [];
+  }
+
+  if (mode === "amount") {
+    return unpaid.map((row) =>
+      emptyRow({
+        id: row.id,
+        dueOn: row.dueOn,
+        amount: centsToDollarString(row.amountCents),
+      }),
+    );
+  }
+
+  const relativeBps =
+    plan.paidToDateCents > 0
+      ? allocateBpsAcrossAmounts(
+          unpaid.map((row) => row.amountCents),
+          FULL_PERCENT_BPS,
+        )
+      : unpaid.map((row) => row.percentBps);
+
+  return unpaid.map((row, index) =>
+    emptyRow({
+      id: row.id,
+      dueOn: row.dueOn,
+      percent: bpsToPercentString(relativeBps[index]!),
+    }),
+  );
 }
 
 export function PaymentPlanSection({
@@ -91,6 +148,7 @@ export function PaymentPlanSection({
     emptyRow({ percent: "50" }),
     emptyRow({ percent: "50" }),
   ]);
+  const [editing, setEditing] = useState(false);
   const [fullOpen, setFullOpen] = useState(false);
   const [reportInstallmentId, setReportInstallmentId] = useState<string | null>(
     null,
@@ -105,6 +163,10 @@ export function PaymentPlanSection({
     [paymentMethods, methodId],
   );
 
+  const editTargetCents = editing
+    ? (plan?.remainingCents ?? orderTotalCents)
+    : orderTotalCents;
+
   const amountSumCents = useMemo(() => {
     if (mode !== "amount") {
       return 0;
@@ -115,13 +177,41 @@ export function PaymentPlanSection({
     }, 0);
   }, [mode, rows]);
 
-  const amountRemainingCents = orderTotalCents - amountSumCents;
+  const amountRemainingCents = editTargetCents - amountSumCents;
+
+  const percentSumBps = useMemo(() => {
+    if (mode !== "percent") {
+      return 0;
+    }
+    return rows.reduce((sum, row) => {
+      const bps = percentToBps(row.percent);
+      return sum + (bps != null && bps > 0 ? bps : 0);
+    }, 0);
+  }, [mode, rows]);
+
+  const percentRemainingBps = FULL_PERCENT_BPS - percentSumBps;
 
   const canCreate =
     isOwner &&
     !plan &&
     liquidationStatus === "waiting_on_payment" &&
     orderTotalCents > 0;
+
+  const hasInReview =
+    plan?.installments.some((row) => row.status === "in_review") ?? false;
+  const hasUnpaidWaiting =
+    plan?.installments.some((row) => row.status === "waiting_on_payment") ??
+    false;
+  const canEdit =
+    isOwner &&
+    plan != null &&
+    plan.status === "active" &&
+    liquidationStatus === "waiting_on_payment" &&
+    hasUnpaidWaiting &&
+    !hasInReview;
+
+  const minEditableRows =
+    plan != null && plan.paidToDateCents > 0 ? 1 : 2;
 
   function resetClaimForm() {
     setReference("");
@@ -134,11 +224,31 @@ export function PaymentPlanSection({
 
   function switchMode(next: PlanMode) {
     setMode(next);
+    if (editing && plan) {
+      setRows(unpaidDraftsFromPlan(plan, next));
+      return;
+    }
     if (next === "percent") {
       setRows([emptyRow({ percent: "50" }), emptyRow({ percent: "50" })]);
     } else {
       setRows([emptyRow(), emptyRow()]);
     }
+  }
+
+  function startEditing() {
+    if (!plan) {
+      return;
+    }
+    const nextMode: PlanMode = plan.paidToDateCents > 0 ? "amount" : "percent";
+    setMode(nextMode);
+    setRows(unpaidDraftsFromPlan(plan, nextMode));
+    setEditing(true);
+  }
+
+  function cancelEditing() {
+    setEditing(false);
+    setMode("percent");
+    setRows([emptyRow({ percent: "50" }), emptyRow({ percent: "50" })]);
   }
 
   if (!plan && !canCreate) {
@@ -164,11 +274,13 @@ export function PaymentPlanSection({
           {copy.liquidations.plan.title}
         </p>
         <p className="text-sm text-muted-foreground">
-          {copy.liquidations.plan.hint}
+          {editing
+            ? copy.liquidations.plan.editHint
+            : copy.liquidations.plan.hint}
         </p>
       </div>
 
-      {plan ? (
+      {plan && !editing ? (
         <>
           <div className="flex flex-wrap gap-4 text-sm">
             <span>
@@ -355,23 +467,119 @@ export function PaymentPlanSection({
             </div>
           ) : null}
 
-          {isOwner &&
-          plan.status === "active" &&
-          liquidationStatus === "waiting_on_payment" &&
-          paymentMethods.length > 0 ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="h-10 w-fit"
-              onClick={() => {
-                resetClaimForm();
-                setFullOpen(true);
-              }}
-            >
-              {copy.liquidations.plan.reportFull}
-            </Button>
+          <div className="flex flex-wrap gap-2">
+            {canEdit ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="h-10 w-fit"
+                onClick={startEditing}
+              >
+                {copy.liquidations.plan.edit}
+              </Button>
+            ) : null}
+            {isOwner &&
+            plan.status === "active" &&
+            liquidationStatus === "waiting_on_payment" &&
+            paymentMethods.length > 0 ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="h-10 w-fit"
+                onClick={() => {
+                  resetClaimForm();
+                  setFullOpen(true);
+                }}
+              >
+                {copy.liquidations.plan.reportFull}
+              </Button>
+            ) : null}
+          </div>
+          {isOwner && hasInReview && hasUnpaidWaiting ? (
+            <p className="text-sm text-muted-foreground">
+              {copy.liquidations.errors.planEditInReview}
+            </p>
           ) : null}
         </>
+      ) : null}
+
+      {plan && editing ? (
+        <form
+          className="grid gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            startTransition(async () => {
+              const payload =
+                mode === "percent"
+                  ? {
+                      mode: "percent" as const,
+                      installments: rows.map((row) => ({
+                        id: row.id,
+                        dueOn: row.dueOn,
+                        percent: row.percent,
+                      })),
+                    }
+                  : {
+                      mode: "amount" as const,
+                      installments: rows.map((row) => ({
+                        id: row.id,
+                        dueOn: row.dueOn,
+                        amount: row.amount,
+                      })),
+                    };
+              const result = await updatePaymentPlan(liquidationId, payload);
+              if (result && "error" in result && result.error) {
+                toast.error(result.error);
+                return;
+              }
+              toast.success(
+                result && "success" in result
+                  ? result.success
+                  : copy.liquidations.plan.updated,
+              );
+              cancelEditing();
+              router.refresh();
+            });
+          }}
+        >
+          {plan.paidToDateCents > 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {copy.liquidations.plan.editRemainingHint}
+            </p>
+          ) : null}
+
+          {plan.installments.some((row) => row.status === "paid") ? (
+            <div className="grid gap-1 text-sm">
+              {plan.installments
+                .filter((row) => row.status === "paid")
+                .map((row) => (
+                  <p key={`locked-${row.id}`} className="text-muted-foreground">
+                    {copy.liquidations.plan.seq} {row.seq}:{" "}
+                    {formatUsd(row.amountCents)} ·{" "}
+                    {copy.liquidations.plan.paidLocked}
+                  </p>
+                ))}
+            </div>
+          ) : null}
+
+          <PlanDraftFields
+            mode={mode}
+            rows={rows}
+            setRows={setRows}
+            switchMode={switchMode}
+            targetCents={editTargetCents}
+            amountSumCents={amountSumCents}
+            amountRemainingCents={amountRemainingCents}
+            percentSumBps={percentSumBps}
+            percentRemainingBps={percentRemainingBps}
+            minRows={minEditableRows}
+            pending={pending}
+            submitLabel={copy.liquidations.plan.save}
+            onCancel={cancelEditing}
+            cancelLabel={copy.liquidations.plan.cancelEdit}
+            showOrderTotalLabel={plan.paidToDateCents > 0}
+          />
+        </form>
       ) : null}
 
       {canCreate ? (
@@ -410,148 +618,20 @@ export function PaymentPlanSection({
             });
           }}
         >
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant={mode === "percent" ? "default" : "outline"}
-              className="h-10"
-              onClick={() => switchMode("percent")}
-            >
-              {copy.liquidations.plan.modePercent}
-            </Button>
-            <Button
-              type="button"
-              variant={mode === "amount" ? "default" : "outline"}
-              className="h-10"
-              onClick={() => switchMode("amount")}
-            >
-              {copy.liquidations.plan.modeAmount}
-            </Button>
-          </div>
-
-          {mode === "amount" ? (
-            <div className="flex flex-wrap gap-4 text-sm">
-              <span>
-                {copy.liquidations.plan.orderTotal}:{" "}
-                <span className="numeric font-medium">
-                  {formatUsd(orderTotalCents)}
-                </span>
-              </span>
-              <span>
-                {copy.liquidations.plan.amountAllocated}:{" "}
-                <span className="numeric font-medium">
-                  {formatUsd(amountSumCents)}
-                </span>
-              </span>
-              <span>
-                {copy.liquidations.plan.amountRemaining}:{" "}
-                <span className="numeric font-medium">
-                  {formatUsd(amountRemainingCents)}
-                </span>
-              </span>
-            </div>
-          ) : null}
-
-          <div className="grid gap-2">
-            {rows.map((row, index) => (
-              <div
-                key={index}
-                className="grid gap-2 sm:grid-cols-[1fr_8rem_auto] sm:items-end"
-              >
-                <div className="grid gap-1.5">
-                  <Label htmlFor={`due-${index}`}>
-                    {copy.liquidations.plan.dueOn}
-                  </Label>
-                  <Input
-                    id={`due-${index}`}
-                    type="date"
-                    className="h-10 bg-field"
-                    value={row.dueOn}
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      setRows((prev) =>
-                        prev.map((item, i) =>
-                          i === index ? { ...item, dueOn: value } : item,
-                        ),
-                      );
-                    }}
-                    required
-                  />
-                </div>
-                {mode === "percent" ? (
-                  <div className="grid gap-1.5">
-                    <Label htmlFor={`pct-${index}`}>
-                      {copy.liquidations.plan.percent}
-                    </Label>
-                    <Input
-                      id={`pct-${index}`}
-                      className="h-10 bg-field"
-                      inputMode="decimal"
-                      value={row.percent}
-                      onChange={(event) => {
-                        const value = event.target.value;
-                        setRows((prev) =>
-                          prev.map((item, i) =>
-                            i === index ? { ...item, percent: value } : item,
-                          ),
-                        );
-                      }}
-                      required
-                    />
-                  </div>
-                ) : (
-                  <div className="grid gap-1.5">
-                    <Label htmlFor={`amt-${index}`}>
-                      {copy.liquidations.plan.amount}
-                    </Label>
-                    <Input
-                      id={`amt-${index}`}
-                      className="h-10 bg-field"
-                      inputMode="decimal"
-                      placeholder="0.00"
-                      value={row.amount}
-                      onChange={(event) => {
-                        const value = event.target.value;
-                        setRows((prev) =>
-                          prev.map((item, i) =>
-                            i === index ? { ...item, amount: value } : item,
-                          ),
-                        );
-                      }}
-                      required
-                    />
-                  </div>
-                )}
-                {rows.length > 2 ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-10"
-                    onClick={() =>
-                      setRows((prev) => prev.filter((_, i) => i !== index))
-                    }
-                  >
-                    {copy.liquidations.plan.removeRow}
-                  </Button>
-                ) : (
-                  <span />
-                )}
-              </div>
-            ))}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              className="h-10"
-              onClick={() => setRows((prev) => [...prev, emptyRow()])}
-            >
-              {copy.liquidations.plan.addRow}
-            </Button>
-            <Button type="submit" className="h-10" disabled={pending}>
-              {pending ? copy.common.loading : copy.liquidations.plan.create}
-            </Button>
-          </div>
+          <PlanDraftFields
+            mode={mode}
+            rows={rows}
+            setRows={setRows}
+            switchMode={switchMode}
+            targetCents={orderTotalCents}
+            amountSumCents={amountSumCents}
+            amountRemainingCents={amountRemainingCents}
+            percentSumBps={percentSumBps}
+            percentRemainingBps={percentRemainingBps}
+            minRows={2}
+            pending={pending}
+            submitLabel={copy.liquidations.plan.create}
+          />
         </form>
       ) : null}
 
@@ -722,6 +802,226 @@ export function PaymentPlanSection({
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+function formatPercent(bps: number) {
+  return `${bpsToPercentString(bps)}${copy.liquidations.plan.percentSuffix}`;
+}
+
+function PlanDraftFields({
+  mode,
+  rows,
+  setRows,
+  switchMode,
+  targetCents,
+  amountSumCents,
+  amountRemainingCents,
+  percentSumBps,
+  percentRemainingBps,
+  minRows,
+  pending,
+  submitLabel,
+  onCancel,
+  cancelLabel,
+  showOrderTotalLabel = false,
+}: {
+  mode: PlanMode;
+  rows: DraftRow[];
+  setRows: Dispatch<SetStateAction<DraftRow[]>>;
+  switchMode: (next: PlanMode) => void;
+  targetCents: number;
+  amountSumCents: number;
+  amountRemainingCents: number;
+  percentSumBps: number;
+  percentRemainingBps: number;
+  minRows: number;
+  pending: boolean;
+  submitLabel: string;
+  onCancel?: () => void;
+  cancelLabel?: string;
+  showOrderTotalLabel?: boolean;
+}) {
+  return (
+    <>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          variant={mode === "percent" ? "default" : "outline"}
+          className="h-10"
+          onClick={() => switchMode("percent")}
+        >
+          {copy.liquidations.plan.modePercent}
+        </Button>
+        <Button
+          type="button"
+          variant={mode === "amount" ? "default" : "outline"}
+          className="h-10"
+          onClick={() => switchMode("amount")}
+        >
+          {copy.liquidations.plan.modeAmount}
+        </Button>
+      </div>
+
+      {mode === "amount" ? (
+        <div className="flex flex-wrap gap-4 text-sm">
+          <span>
+            {showOrderTotalLabel
+              ? copy.liquidations.plan.remaining
+              : copy.liquidations.plan.orderTotal}
+            :{" "}
+            <span className="numeric font-medium">
+              {formatUsd(targetCents)}
+            </span>
+          </span>
+          <span>
+            {copy.liquidations.plan.amountAllocated}:{" "}
+            <span className="numeric font-medium">
+              {formatUsd(amountSumCents)}
+            </span>
+          </span>
+          <span>
+            {copy.liquidations.plan.amountRemaining}:{" "}
+            <span className="numeric font-medium">
+              {formatUsd(amountRemainingCents)}
+            </span>
+          </span>
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-4 text-sm">
+          <span>
+            {copy.liquidations.plan.percentTotal}:{" "}
+            <span className="numeric font-medium">
+              {formatPercent(FULL_PERCENT_BPS)}
+            </span>
+          </span>
+          <span>
+            {copy.liquidations.plan.amountAllocated}:{" "}
+            <span className="numeric font-medium">
+              {formatPercent(percentSumBps)}
+            </span>
+          </span>
+          <span>
+            {copy.liquidations.plan.amountRemaining}:{" "}
+            <span className="numeric font-medium">
+              {formatPercent(percentRemainingBps)}
+            </span>
+          </span>
+        </div>
+      )}
+
+      <div className="grid gap-2">
+        {rows.map((row, index) => (
+          <div
+            key={row.id ?? `new-${index}`}
+            className="grid gap-2 sm:grid-cols-[1fr_8rem_auto] sm:items-end"
+          >
+            <div className="grid gap-1.5">
+              <Label htmlFor={`due-${index}`}>
+                {copy.liquidations.plan.dueOn}
+              </Label>
+              <Input
+                id={`due-${index}`}
+                type="date"
+                className="h-10 bg-field"
+                value={row.dueOn}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setRows((prev) =>
+                    prev.map((item, i) =>
+                      i === index ? { ...item, dueOn: value } : item,
+                    ),
+                  );
+                }}
+                required
+              />
+            </div>
+            {mode === "percent" ? (
+              <div className="grid gap-1.5">
+                <Label htmlFor={`pct-${index}`}>
+                  {copy.liquidations.plan.percent}
+                </Label>
+                <Input
+                  id={`pct-${index}`}
+                  className="h-10 bg-field"
+                  inputMode="decimal"
+                  value={row.percent}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setRows((prev) =>
+                      prev.map((item, i) =>
+                        i === index ? { ...item, percent: value } : item,
+                      ),
+                    );
+                  }}
+                  required
+                />
+              </div>
+            ) : (
+              <div className="grid gap-1.5">
+                <Label htmlFor={`amt-${index}`}>
+                  {copy.liquidations.plan.amount}
+                </Label>
+                <Input
+                  id={`amt-${index}`}
+                  className="h-10 bg-field"
+                  inputMode="decimal"
+                  placeholder="0.00"
+                  value={row.amount}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setRows((prev) =>
+                      prev.map((item, i) =>
+                        i === index ? { ...item, amount: value } : item,
+                      ),
+                    );
+                  }}
+                  required
+                />
+              </div>
+            )}
+            {rows.length > minRows ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="h-10"
+                onClick={() =>
+                  setRows((prev) => prev.filter((_, i) => i !== index))
+                }
+              >
+                {copy.liquidations.plan.removeRow}
+              </Button>
+            ) : (
+              <span />
+            )}
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          className="h-10"
+          onClick={() => setRows((prev) => [...prev, emptyRow()])}
+        >
+          {copy.liquidations.plan.addRow}
+        </Button>
+        {onCancel && cancelLabel ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="h-10"
+            disabled={pending}
+            onClick={onCancel}
+          >
+            {cancelLabel}
+          </Button>
+        ) : null}
+        <Button type="submit" className="h-10" disabled={pending}>
+          {pending ? copy.common.loading : submitLabel}
+        </Button>
+      </div>
+    </>
   );
 }
 
