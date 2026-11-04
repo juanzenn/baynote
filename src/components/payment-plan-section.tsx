@@ -45,7 +45,12 @@ import {
   revokeProcessedPreview,
   type ProcessedWorkshopImage,
 } from "@/lib/images/process";
-import { bpsToPercentString, centsToDollarString } from "@/lib/money";
+import { catchActionError } from "@/lib/images/safe-upload";
+import {
+  bpsToPercentString,
+  centsToDollarString,
+  dollarsToCents,
+} from "@/lib/money";
 import type { LiquidationPaymentPlanDetail } from "@/lib/payment-plans";
 import { routes } from "@/lib/routes";
 
@@ -53,7 +58,16 @@ function formatUsd(cents: number) {
   return `$${centsToDollarString(cents)}`;
 }
 
-type DraftRow = { dueOn: string; percent: string };
+type PlanMode = "percent" | "amount";
+type DraftRow = { dueOn: string; percent: string; amount: string };
+
+function emptyRow(defaults?: Partial<DraftRow>): DraftRow {
+  return {
+    dueOn: defaults?.dueOn ?? "",
+    percent: defaults?.percent ?? "",
+    amount: defaults?.amount ?? "",
+  };
+}
 
 export function PaymentPlanSection({
   liquidationId,
@@ -72,9 +86,10 @@ export function PaymentPlanSection({
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const [mode, setMode] = useState<PlanMode>("percent");
   const [rows, setRows] = useState<DraftRow[]>([
-    { dueOn: "", percent: "50" },
-    { dueOn: "", percent: "50" },
+    emptyRow({ percent: "50" }),
+    emptyRow({ percent: "50" }),
   ]);
   const [fullOpen, setFullOpen] = useState(false);
   const [reportInstallmentId, setReportInstallmentId] = useState<string | null>(
@@ -90,6 +105,18 @@ export function PaymentPlanSection({
     [paymentMethods, methodId],
   );
 
+  const amountSumCents = useMemo(() => {
+    if (mode !== "amount") {
+      return 0;
+    }
+    return rows.reduce((sum, row) => {
+      const cents = dollarsToCents(row.amount);
+      return sum + (cents != null && cents > 0 ? cents : 0);
+    }, 0);
+  }, [mode, rows]);
+
+  const amountRemainingCents = orderTotalCents - amountSumCents;
+
   const canCreate =
     isOwner &&
     !plan &&
@@ -102,6 +129,15 @@ export function PaymentPlanSection({
     if (proof) {
       revokeProcessedPreview(proof);
       setProof(null);
+    }
+  }
+
+  function switchMode(next: PlanMode) {
+    setMode(next);
+    if (next === "percent") {
+      setRows([emptyRow({ percent: "50" }), emptyRow({ percent: "50" })]);
+    } else {
+      setRows([emptyRow(), emptyRow()]);
     }
   }
 
@@ -163,6 +199,7 @@ export function PaymentPlanSection({
                 <TableHead>{copy.liquidations.plan.amount}</TableHead>
                 <TableHead>{copy.liquidations.plan.columnStatus}</TableHead>
                 <TableHead>{copy.liquidations.plan.columnReference}</TableHead>
+                <TableHead>{copy.liquidations.plan.columnProof}</TableHead>
                 <TableHead />
               </TableRow>
             </TableHeader>
@@ -183,6 +220,20 @@ export function PaymentPlanSection({
                   </TableCell>
                   <TableCell>
                     {row.clientPaymentReference || "—"}
+                  </TableCell>
+                  <TableCell>
+                    {row.clientPaymentProofUrl ? (
+                      <a
+                        href={row.clientPaymentProofUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-sm underline underline-offset-2"
+                      >
+                        {copy.liquidations.plan.viewProof}
+                      </a>
+                    ) : (
+                      "—"
+                    )}
                   </TableCell>
                   <TableCell>
                     <div className="flex flex-wrap gap-2">
@@ -283,6 +334,27 @@ export function PaymentPlanSection({
             </TableBody>
           </Table>
 
+          {plan.installments.some((row) => row.clientPaymentProofUrl) ? (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {plan.installments
+                .filter((row) => row.clientPaymentProofUrl)
+                .map((row) => (
+                  <figure key={`proof-${row.id}`} className="grid gap-1.5">
+                    <figcaption className="text-xs text-muted-foreground">
+                      {copy.liquidations.plan.seq} {row.seq} ·{" "}
+                      {copy.liquidations.plan.columnProof}
+                    </figcaption>
+                    {/* eslint-disable-next-line @next/next/no-img-element -- signed storage URLs */}
+                    <img
+                      src={row.clientPaymentProofUrl!}
+                      alt={`${copy.liquidations.plan.columnProof} ${row.seq}`}
+                      className="max-h-48 w-full border border-border object-contain bg-muted/40"
+                    />
+                  </figure>
+                ))}
+            </div>
+          ) : null}
+
           {isOwner &&
           plan.status === "active" &&
           liquidationStatus === "waiting_on_payment" &&
@@ -308,9 +380,23 @@ export function PaymentPlanSection({
           onSubmit={(event) => {
             event.preventDefault();
             startTransition(async () => {
-              const result = await createPaymentPlan(liquidationId, {
-                installments: rows,
-              });
+              const payload =
+                mode === "percent"
+                  ? {
+                      mode: "percent" as const,
+                      installments: rows.map((row) => ({
+                        dueOn: row.dueOn,
+                        percent: row.percent,
+                      })),
+                    }
+                  : {
+                      mode: "amount" as const,
+                      installments: rows.map((row) => ({
+                        dueOn: row.dueOn,
+                        amount: row.amount,
+                      })),
+                    };
+              const result = await createPaymentPlan(liquidationId, payload);
               if (result && "error" in result && result.error) {
                 toast.error(result.error);
                 return;
@@ -324,6 +410,48 @@ export function PaymentPlanSection({
             });
           }}
         >
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant={mode === "percent" ? "default" : "outline"}
+              className="h-10"
+              onClick={() => switchMode("percent")}
+            >
+              {copy.liquidations.plan.modePercent}
+            </Button>
+            <Button
+              type="button"
+              variant={mode === "amount" ? "default" : "outline"}
+              className="h-10"
+              onClick={() => switchMode("amount")}
+            >
+              {copy.liquidations.plan.modeAmount}
+            </Button>
+          </div>
+
+          {mode === "amount" ? (
+            <div className="flex flex-wrap gap-4 text-sm">
+              <span>
+                {copy.liquidations.plan.orderTotal}:{" "}
+                <span className="numeric font-medium">
+                  {formatUsd(orderTotalCents)}
+                </span>
+              </span>
+              <span>
+                {copy.liquidations.plan.amountAllocated}:{" "}
+                <span className="numeric font-medium">
+                  {formatUsd(amountSumCents)}
+                </span>
+              </span>
+              <span>
+                {copy.liquidations.plan.amountRemaining}:{" "}
+                <span className="numeric font-medium">
+                  {formatUsd(amountRemainingCents)}
+                </span>
+              </span>
+            </div>
+          ) : null}
+
           <div className="grid gap-2">
             {rows.map((row, index) => (
               <div
@@ -350,26 +478,50 @@ export function PaymentPlanSection({
                     required
                   />
                 </div>
-                <div className="grid gap-1.5">
-                  <Label htmlFor={`pct-${index}`}>
-                    {copy.liquidations.plan.percent}
-                  </Label>
-                  <Input
-                    id={`pct-${index}`}
-                    className="h-10 bg-field"
-                    inputMode="decimal"
-                    value={row.percent}
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      setRows((prev) =>
-                        prev.map((item, i) =>
-                          i === index ? { ...item, percent: value } : item,
-                        ),
-                      );
-                    }}
-                    required
-                  />
-                </div>
+                {mode === "percent" ? (
+                  <div className="grid gap-1.5">
+                    <Label htmlFor={`pct-${index}`}>
+                      {copy.liquidations.plan.percent}
+                    </Label>
+                    <Input
+                      id={`pct-${index}`}
+                      className="h-10 bg-field"
+                      inputMode="decimal"
+                      value={row.percent}
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        setRows((prev) =>
+                          prev.map((item, i) =>
+                            i === index ? { ...item, percent: value } : item,
+                          ),
+                        );
+                      }}
+                      required
+                    />
+                  </div>
+                ) : (
+                  <div className="grid gap-1.5">
+                    <Label htmlFor={`amt-${index}`}>
+                      {copy.liquidations.plan.amount}
+                    </Label>
+                    <Input
+                      id={`amt-${index}`}
+                      className="h-10 bg-field"
+                      inputMode="decimal"
+                      placeholder="0.00"
+                      value={row.amount}
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        setRows((prev) =>
+                          prev.map((item, i) =>
+                            i === index ? { ...item, amount: value } : item,
+                          ),
+                        );
+                      }}
+                      required
+                    />
+                  </div>
+                )}
                 {rows.length > 2 ? (
                   <Button
                     type="button"
@@ -392,9 +544,7 @@ export function PaymentPlanSection({
               type="button"
               variant="outline"
               className="h-10"
-              onClick={() =>
-                setRows((prev) => [...prev, { dueOn: "", percent: "" }])
-              }
+              onClick={() => setRows((prev) => [...prev, emptyRow()])}
             >
               {copy.liquidations.plan.addRow}
             </Button>
@@ -414,7 +564,7 @@ export function PaymentPlanSection({
           }
         }}
       >
-        <DialogContent>
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{copy.liquidations.plan.reportFull}</DialogTitle>
             <DialogDescription>
@@ -460,9 +610,9 @@ export function PaymentPlanSection({
                 formData.set("notes", notes);
                 formData.set("proof", proof.file, proof.file.name);
                 startTransition(async () => {
-                  const result = await reportFullPlanPayment(
-                    liquidationId,
-                    formData,
+                  const result = await catchActionError(
+                    () => reportFullPlanPayment(liquidationId, formData),
+                    copy.liquidations.public.errors.proof,
                   );
                   if (result && "error" in result && result.error) {
                     toast.error(result.error);
@@ -495,7 +645,7 @@ export function PaymentPlanSection({
           }
         }}
       >
-        <DialogContent>
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>
               {copy.liquidations.plan.reportInstallment}
@@ -542,10 +692,11 @@ export function PaymentPlanSection({
                 formData.set("paymentReference", reference);
                 formData.set("notes", notes);
                 formData.set("proof", proof.file, proof.file.name);
+                const installmentId = reportInstallmentId;
                 startTransition(async () => {
-                  const result = await reportInstallmentPayment(
-                    reportInstallmentId,
-                    formData,
+                  const result = await catchActionError(
+                    () => reportInstallmentPayment(installmentId, formData),
+                    copy.liquidations.public.errors.proof,
                   );
                   if (result && "error" in result && result.error) {
                     toast.error(result.error);
@@ -642,12 +793,17 @@ function PaymentClaimFields({
           placeholder={copy.liquidations.notesPlaceholder}
         />
       </div>
-      <ImagePicker
-        label={copy.liquidations.public.proof}
-        value={proof}
-        onChange={setProof}
-        disabled={pending}
-      />
+      <div className="grid gap-1.5">
+        <ImagePicker
+          label={copy.liquidations.public.proof}
+          value={proof}
+          onChange={setProof}
+          disabled={pending}
+        />
+        <p className="text-sm text-muted-foreground">
+          {copy.liquidations.public.proofHint}
+        </p>
+      </div>
     </div>
   );
 }
