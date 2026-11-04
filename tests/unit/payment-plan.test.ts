@@ -4,6 +4,7 @@ import {
   allocateInstallmentCents,
   nextInstallmentDueOn,
   paidToDateCents,
+  percentBpsFromAmounts,
   remainingCents,
 } from "@/lib/calculations/payment-plan";
 
@@ -28,6 +29,25 @@ describe("allocateInstallmentCents", () => {
   it("rejects percentages that do not sum to 100%", () => {
     expect(() => allocateInstallmentCents(10_000, [5000, 4000])).toThrow(
       "percent_bps_must_sum_100",
+    );
+  });
+});
+
+describe("percentBpsFromAmounts", () => {
+  it("maps the client example ($300 → 100/50/50/20/20/20/40) to bps that sum 100%", () => {
+    const amounts = [10_000, 5_000, 5_000, 2_000, 2_000, 2_000, 4_000];
+    const bps = percentBpsFromAmounts(amounts);
+    expect(bps.reduce((sum, value) => sum + value, 0)).toBe(10_000);
+    expect(bps).toEqual([3333, 1667, 1667, 667, 667, 667, 1332]);
+  });
+
+  it("gives 100% to a single amount", () => {
+    expect(percentBpsFromAmounts([12_345])).toEqual([10_000]);
+  });
+
+  it("rejects non-positive amounts", () => {
+    expect(() => percentBpsFromAmounts([5000, 0])).toThrow(
+      "invalid_installment_amount",
     );
   });
 });

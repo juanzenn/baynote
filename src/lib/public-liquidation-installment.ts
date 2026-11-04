@@ -207,15 +207,20 @@ export async function submitPublicInstallmentPayment(args: {
     return { ok: false, error: "proof" };
   }
 
+  const proofBytes = new Uint8Array(await args.proofFile.arrayBuffer());
   const { error: uploadError } = await supabase.storage
     .from(WORKSHOP_MEDIA_BUCKET)
-    .upload(proofPath, args.proofFile, {
+    .upload(proofPath, proofBytes, {
       upsert: false,
       contentType: args.proofFile.type || "image/jpeg",
       cacheControl: "3600",
     });
 
   if (uploadError) {
+    console.error(
+      "[public-installment] proof upload failed:",
+      uploadError.message,
+    );
     return { ok: false, error: "proof" };
   }
 

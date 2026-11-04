@@ -2,12 +2,14 @@ import { z } from "zod";
 
 import { copy } from "@/lib/copy";
 import { FULL_PERCENT_BPS } from "@/lib/calculations/payment-plan";
-import { percentToBps } from "@/lib/money";
+import { dollarsToCents, percentToBps } from "@/lib/money";
 
-const installmentRowSchema = z.object({
-  dueOn: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, copy.liquidations.errors.planDueOn),
+const dueOnSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, copy.liquidations.errors.planDueOn);
+
+const percentInstallmentRowSchema = z.object({
+  dueOn: dueOnSchema,
   percent: z
     .string()
     .trim()
@@ -18,13 +20,38 @@ const installmentRowSchema = z.object({
     }, copy.liquidations.errors.planPercent),
 });
 
+const amountInstallmentRowSchema = z.object({
+  dueOn: dueOnSchema,
+  amount: z
+    .string()
+    .trim()
+    .min(1, copy.liquidations.errors.planAmount)
+    .refine((raw) => {
+      const cents = dollarsToCents(raw);
+      return cents != null && cents > 0;
+    }, copy.liquidations.errors.planAmount),
+});
+
+const percentPlanSchema = z.object({
+  mode: z.literal("percent"),
+  installments: z
+    .array(percentInstallmentRowSchema)
+    .min(2, copy.liquidations.errors.planRows),
+});
+
+const amountPlanSchema = z.object({
+  mode: z.literal("amount"),
+  installments: z
+    .array(amountInstallmentRowSchema)
+    .min(2, copy.liquidations.errors.planRowsAmount),
+});
+
 export const createPaymentPlanSchema = z
-  .object({
-    installments: z
-      .array(installmentRowSchema)
-      .min(2, copy.liquidations.errors.planRows),
-  })
+  .discriminatedUnion("mode", [percentPlanSchema, amountPlanSchema])
   .superRefine((value, ctx) => {
+    if (value.mode !== "percent") {
+      return;
+    }
     const bpsList = value.installments.map((row) => percentToBps(row.percent)!);
     const sum = bpsList.reduce((acc, bps) => acc + bps, 0);
     if (sum !== FULL_PERCENT_BPS) {
@@ -39,9 +66,15 @@ export const createPaymentPlanSchema = z
 export type CreatePaymentPlanValues = z.infer<typeof createPaymentPlanSchema>;
 
 export function createPaymentPlanBpsList(
-  values: CreatePaymentPlanValues,
+  values: Extract<CreatePaymentPlanValues, { mode: "percent" }>,
 ): number[] {
   return values.installments.map((row) => percentToBps(row.percent)!);
+}
+
+export function createPaymentPlanAmountCentsList(
+  values: Extract<CreatePaymentPlanValues, { mode: "amount" }>,
+): number[] {
+  return values.installments.map((row) => dollarsToCents(row.amount)!);
 }
 
 export const confirmInstallmentSchema = z.object({

@@ -10,6 +10,10 @@ import { createOweLinesForLiquidation } from "@/lib/owe-lines-create";
 import { cajaCreditCentsFromUnits } from "@/lib/calculations/caja";
 import { copy } from "@/lib/copy";
 import type { LiquidatableKind } from "@/lib/economics-types";
+import {
+  getProofFileFromFormData,
+  proofFileBytes,
+} from "@/lib/images/proof-file";
 import { attachFreeUnitsToLiquidation } from "@/lib/liquidatable-sync";
 import {
   cancelOpenInstallments,
@@ -543,8 +547,8 @@ export async function reportManualPayment(
     };
   }
 
-  const proof = formData.get("proof");
-  if (!(proof instanceof File) || proof.size === 0) {
+  const proof = getProofFileFromFormData(formData);
+  if (!proof) {
     return { error: copy.liquidations.public.errors.proof };
   }
 
@@ -588,15 +592,20 @@ export async function reportManualPayment(
     return { error: copy.liquidations.public.errors.proof };
   }
 
+  const proofBytes = await proofFileBytes(proof);
   const { error: uploadError } = await auth.supabase.storage
     .from(WORKSHOP_MEDIA_BUCKET)
-    .upload(proofPath, proof, {
+    .upload(proofPath, proofBytes, {
       upsert: false,
       contentType: proof.type || "image/jpeg",
       cacheControl: "3600",
     });
 
   if (uploadError) {
+    console.error(
+      "[liquidations] manual proof upload failed:",
+      uploadError.message,
+    );
     return { error: copy.liquidations.public.errors.proof };
   }
 

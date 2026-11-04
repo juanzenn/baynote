@@ -19,15 +19,30 @@ export async function submitInstallmentPaymentPublic(formData: FormData) {
 
   const shareToken = String(formData.get("shareToken") ?? "");
   const proof = formData.get("proof");
-  if (!(proof instanceof File) || proof.size === 0) {
+  // Keep a File for the public helper; fall back if duck-typed Blob arrives.
+  if (
+    proof == null ||
+    typeof proof === "string" ||
+    typeof (proof as Blob).size !== "number" ||
+    (proof as Blob).size === 0 ||
+    typeof (proof as Blob).arrayBuffer !== "function"
+  ) {
     return { error: copy.liquidations.public.errors.proof };
   }
+
+  const proofBlob = proof as Blob & { name?: string; type: string };
+  const proofFile =
+    proof instanceof File
+      ? proof
+      : new File([proofBlob], "comprobante.jpg", {
+          type: proofBlob.type || "image/jpeg",
+        });
 
   const result = await submitPublicInstallmentPayment({
     shareToken,
     paymentMethodId: parsed.data.paymentMethodId,
     paymentReference: parsed.data.paymentReference,
-    proofFile: proof,
+    proofFile,
   });
 
   if (!result.ok) {

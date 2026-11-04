@@ -51,6 +51,50 @@ export function allocateInstallmentCents(
   return amounts;
 }
 
+/**
+ * Derive percent bps from absolute installment amounts that already sum to the
+ * order total. Each row except the last uses round-half-up; the last gets the
+ * remainder so bps always sum to 100%.
+ */
+export function percentBpsFromAmounts(amountCentsList: number[]): number[] {
+  if (amountCentsList.length === 0) {
+    throw new Error("invalid_allocation_input");
+  }
+
+  for (const amount of amountCentsList) {
+    if (!Number.isInteger(amount) || amount <= 0) {
+      throw new Error("invalid_installment_amount");
+    }
+  }
+
+  const total = amountCentsList.reduce((sum, amount) => sum + amount, 0);
+  if (total <= 0) {
+    throw new Error("invalid_allocation_input");
+  }
+
+  if (amountCentsList.length === 1) {
+    return [FULL_PERCENT_BPS];
+  }
+
+  const bpsList: number[] = [];
+  let allocated = 0;
+  for (let i = 0; i < amountCentsList.length - 1; i += 1) {
+    const bps = roundHalfUp(amountCentsList[i]! * FULL_PERCENT_BPS, total);
+    if (bps <= 0) {
+      throw new Error("installment_bps_non_positive");
+    }
+    bpsList.push(bps);
+    allocated += bps;
+  }
+
+  const last = FULL_PERCENT_BPS - allocated;
+  if (last <= 0) {
+    throw new Error("installment_bps_non_positive");
+  }
+  bpsList.push(last);
+  return bpsList;
+}
+
 /** Sum of paid installment amounts (whole cents). */
 export function paidToDateCents(
   installments: { status: string; amountCents: number; paidAmountCents?: number | null }[],

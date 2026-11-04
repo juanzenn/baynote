@@ -7,9 +7,16 @@ import { revalidatePath } from "next/cache";
 import { creditCajaForLiquidation } from "@/lib/caja";
 import { createOweLinesForLiquidation } from "@/lib/owe-lines-create";
 import { cajaCreditCentsFromUnits } from "@/lib/calculations/caja";
-import { allocateInstallmentCents } from "@/lib/calculations/payment-plan";
+import {
+  allocateInstallmentCents,
+  percentBpsFromAmounts,
+} from "@/lib/calculations/payment-plan";
 import { copy } from "@/lib/copy";
 import type { LiquidatableKind } from "@/lib/economics-types";
+import {
+  getProofFileFromFormData,
+  proofFileBytes,
+} from "@/lib/images/proof-file";
 import {
   cancelOpenInstallments,
   settlePaymentPlan,
@@ -24,6 +31,7 @@ import {
 } from "@/lib/supabase/storage";
 import {
   confirmInstallmentSchema,
+  createPaymentPlanAmountCentsList,
   createPaymentPlanBpsList,
   createPaymentPlanSchema,
   reportInstallmentSchema,
@@ -98,12 +106,27 @@ export async function createPaymentPlan(
     return { error: copy.liquidations.errors.noUnits };
   }
 
-  const bpsList = createPaymentPlanBpsList(parsed.data);
+  let bpsList: number[];
   let amounts: number[];
   try {
-    amounts = allocateInstallmentCents(orderTotalCents, bpsList);
+    if (parsed.data.mode === "percent") {
+      bpsList = createPaymentPlanBpsList(parsed.data);
+      amounts = allocateInstallmentCents(orderTotalCents, bpsList);
+    } else {
+      amounts = createPaymentPlanAmountCentsList(parsed.data);
+      const amountSum = amounts.reduce((sum, value) => sum + value, 0);
+      if (amountSum !== orderTotalCents) {
+        return { error: copy.liquidations.errors.planAmountSum };
+      }
+      bpsList = percentBpsFromAmounts(amounts);
+    }
   } catch {
-    return { error: copy.liquidations.errors.planPercent };
+    return {
+      error:
+        parsed.data.mode === "amount"
+          ? copy.liquidations.errors.planAmountSum
+          : copy.liquidations.errors.planPercent,
+    };
   }
 
   const { data: plan, error: planError } = await auth.supabase
@@ -297,8 +320,8 @@ export async function reportInstallmentPayment(
     };
   }
 
-  const proof = formData.get("proof");
-  if (!(proof instanceof File) || proof.size === 0) {
+  const proof = getProofFileFromFormData(formData);
+  if (!proof) {
     return { error: copy.liquidations.public.errors.proof };
   }
 
@@ -352,15 +375,20 @@ export async function reportInstallmentPayment(
     return { error: copy.liquidations.public.errors.proof };
   }
 
+  const proofBytes = await proofFileBytes(proof);
   const { error: uploadError } = await auth.supabase.storage
     .from(WORKSHOP_MEDIA_BUCKET)
-    .upload(proofPath, proof, {
+    .upload(proofPath, proofBytes, {
       upsert: false,
       contentType: proof.type || "image/jpeg",
       cacheControl: "3600",
     });
 
   if (uploadError) {
+    console.error(
+      "[payment-plans] installment proof upload failed:",
+      uploadError.message,
+    );
     return { error: copy.liquidations.public.errors.proof };
   }
 
@@ -426,8 +454,8 @@ export async function reportFullPlanPayment(
     };
   }
 
-  const proof = formData.get("proof");
-  if (!(proof instanceof File) || proof.size === 0) {
+  const proof = getProofFileFromFormData(formData);
+  if (!proof) {
     return { error: copy.liquidations.public.errors.proof };
   }
 
@@ -483,15 +511,20 @@ export async function reportFullPlanPayment(
     return { error: copy.liquidations.public.errors.proof };
   }
 
+  const proofBytes = await proofFileBytes(proof);
   const { error: uploadError } = await auth.supabase.storage
     .from(WORKSHOP_MEDIA_BUCKET)
-    .upload(proofPath, proof, {
+    .upload(proofPath, proofBytes, {
       upsert: false,
       contentType: proof.type || "image/jpeg",
       cacheControl: "3600",
     });
 
   if (uploadError) {
+    console.error(
+      "[payment-plans] full-plan proof upload failed:",
+      uploadError.message,
+    );
     return { error: copy.liquidations.public.errors.proof };
   }
 
