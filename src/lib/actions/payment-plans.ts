@@ -8,7 +8,9 @@ import { creditCajaForLiquidation } from "@/lib/caja";
 import { createOweLinesForLiquidation } from "@/lib/owe-lines-create";
 import { cajaCreditCentsFromUnits } from "@/lib/calculations/caja";
 import {
+  allocateBpsAcrossAmounts,
   allocateInstallmentCents,
+  paidToDateCents,
   percentBpsFromAmounts,
 } from "@/lib/calculations/payment-plan";
 import { copy } from "@/lib/copy";
@@ -35,6 +37,9 @@ import {
   createPaymentPlanBpsList,
   createPaymentPlanSchema,
   reportInstallmentSchema,
+  updatePaymentPlanAmountCentsList,
+  updatePaymentPlanBpsList,
+  updatePaymentPlanSchema,
 } from "@/lib/validations/payment-plans";
 import { reportManualPaymentSchema } from "@/lib/validations/liquidations";
 import { requireWorkshopOwner } from "@/lib/workshop";
@@ -175,6 +180,238 @@ export async function createPaymentPlan(
 
   revalidatePlanPaths(liquidationId);
   return { success: copy.liquidations.plan.created, planId: plan.id as string };
+}
+
+/**
+ * Owner updates unpaid (`waiting_on_payment`) installments on an active plan.
+ * Paid / cancelled rows stay locked. Blocked while any cuota is `in_review`.
+ */
+export async function updatePaymentPlan(
+  liquidationId: string,
+  input: unknown,
+) {
+  const auth = await requireWorkshopOwner();
+  if ("error" in auth) {
+    return { error: auth.error };
+  }
+
+  const parsed = updatePaymentPlanSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      error:
+        parsed.error.issues[0]?.message ?? copy.liquidations.errors.planUpdate,
+    };
+  }
+
+  const { data: liquidation, error: liqError } = await auth.supabase
+    .from("liquidations")
+    .select("id, status")
+    .eq("id", liquidationId)
+    .eq("workshop_id", auth.workshopId)
+    .maybeSingle();
+
+  if (liqError || !liquidation) {
+    return { error: copy.liquidations.errors.notFound };
+  }
+  if (liquidation.status !== "waiting_on_payment") {
+    return { error: copy.liquidations.errors.wrongStatus };
+  }
+
+  const { data: plan, error: planError } = await auth.supabase
+    .from("liquidation_payment_plans")
+    .select("id, status, order_total_cents")
+    .eq("workshop_id", auth.workshopId)
+    .eq("liquidation_id", liquidationId)
+    .eq("status", "active")
+    .maybeSingle();
+
+  if (planError || !plan) {
+    return { error: copy.liquidations.errors.wrongStatus };
+  }
+
+  const { data: installmentRows, error: rowsError } = await auth.supabase
+    .from("liquidation_installments")
+    .select("id, seq, status, percent_bps, amount_cents, paid_amount_cents")
+    .eq("workshop_id", auth.workshopId)
+    .eq("plan_id", plan.id as string)
+    .order("seq", { ascending: true });
+
+  if (rowsError || !installmentRows) {
+    return { error: copy.liquidations.errors.planUpdate };
+  }
+
+  if (installmentRows.some((row) => row.status === "in_review")) {
+    return { error: copy.liquidations.errors.planEditInReview };
+  }
+
+  const waitingRows = installmentRows.filter(
+    (row) => row.status === "waiting_on_payment",
+  );
+  const lockedRows = installmentRows.filter(
+    (row) => row.status !== "waiting_on_payment",
+  );
+
+  if (waitingRows.length === 0) {
+    return { error: copy.liquidations.errors.planEditNoUnpaid };
+  }
+
+  const paidCount = installmentRows.filter((row) => row.status === "paid").length;
+  if (paidCount === 0 && parsed.data.installments.length < 2) {
+    return {
+      error:
+        parsed.data.mode === "amount"
+          ? copy.liquidations.errors.planRowsAmount
+          : copy.liquidations.errors.planRows,
+    };
+  }
+
+  const waitingById = new Map(
+    waitingRows.map((row) => [row.id as string, row]),
+  );
+  const payloadIds = new Set<string>();
+  for (const row of parsed.data.installments) {
+    if (!row.id) {
+      continue;
+    }
+    if (!waitingById.has(row.id)) {
+      return { error: copy.liquidations.errors.planEditPaidLocked };
+    }
+    if (payloadIds.has(row.id)) {
+      return { error: copy.liquidations.errors.planUpdate };
+    }
+    payloadIds.add(row.id);
+  }
+
+  const orderTotalCents = plan.order_total_cents as number;
+  const remainingBalanceCents = orderTotalCents - paidToDateCents(
+    installmentRows.map((row) => ({
+      status: row.status as string,
+      amountCents: row.amount_cents as number,
+      paidAmountCents: row.paid_amount_cents as number | null,
+    })),
+  );
+
+  if (remainingBalanceCents <= 0) {
+    return { error: copy.liquidations.errors.wrongStatus };
+  }
+
+  let unpaidAmounts: number[];
+  try {
+    if (parsed.data.mode === "percent") {
+      const bpsOfRemaining = updatePaymentPlanBpsList(parsed.data);
+      unpaidAmounts = allocateInstallmentCents(
+        remainingBalanceCents,
+        bpsOfRemaining,
+      );
+    } else {
+      unpaidAmounts = updatePaymentPlanAmountCentsList(parsed.data);
+      const amountSum = unpaidAmounts.reduce((sum, value) => sum + value, 0);
+      if (amountSum !== remainingBalanceCents) {
+        return { error: copy.liquidations.errors.planAmountSumRemaining };
+      }
+    }
+  } catch {
+    return {
+      error:
+        parsed.data.mode === "amount"
+          ? copy.liquidations.errors.planAmountSumRemaining
+          : copy.liquidations.errors.planPercent,
+    };
+  }
+
+  const lockedBps = lockedRows.reduce(
+    (sum, row) => sum + (row.percent_bps as number),
+    0,
+  );
+  const unpaidBpsBudget = 10_000 - lockedBps;
+  if (unpaidBpsBudget <= 0) {
+    return { error: copy.liquidations.errors.planUpdate };
+  }
+
+  let unpaidBps: number[];
+  try {
+    unpaidBps = allocateBpsAcrossAmounts(unpaidAmounts, unpaidBpsBudget);
+  } catch {
+    return { error: copy.liquidations.errors.planUpdate };
+  }
+
+  const now = new Date().toISOString();
+  const maxSeq = installmentRows.reduce(
+    (max, row) => Math.max(max, row.seq as number),
+    0,
+  );
+  let nextSeq = maxSeq;
+
+  const toDelete = waitingRows
+    .filter((row) => !payloadIds.has(row.id as string))
+    .map((row) => row.id as string);
+
+  if (toDelete.length > 0) {
+    const { error: deleteError } = await auth.supabase
+      .from("liquidation_installments")
+      .delete()
+      .eq("workshop_id", auth.workshopId)
+      .eq("plan_id", plan.id as string)
+      .in("id", toDelete)
+      .eq("status", "waiting_on_payment");
+
+    if (deleteError) {
+      return {
+        error: `${copy.liquidations.errors.planUpdate}${deleteError.message ? ` (${deleteError.message})` : ""}`,
+      };
+    }
+  }
+
+  for (let index = 0; index < parsed.data.installments.length; index += 1) {
+    const draft = parsed.data.installments[index]!;
+    const amountCents = unpaidAmounts[index]!;
+    const percentBps = unpaidBps[index]!;
+    const dueOn = draft.dueOn;
+
+    if (draft.id) {
+      const { error: updateError } = await auth.supabase
+        .from("liquidation_installments")
+        .update({
+          due_on: dueOn,
+          amount_cents: amountCents,
+          percent_bps: percentBps,
+          updated_at: now,
+        })
+        .eq("id", draft.id)
+        .eq("workshop_id", auth.workshopId)
+        .eq("status", "waiting_on_payment");
+
+      if (updateError) {
+        return {
+          error: `${copy.liquidations.errors.planUpdate}${updateError.message ? ` (${updateError.message})` : ""}`,
+        };
+      }
+      continue;
+    }
+
+    nextSeq += 1;
+    const { error: insertError } = await auth.supabase
+      .from("liquidation_installments")
+      .insert({
+        workshop_id: auth.workshopId,
+        plan_id: plan.id as string,
+        liquidation_id: liquidationId,
+        seq: nextSeq,
+        due_on: dueOn,
+        percent_bps: percentBps,
+        amount_cents: amountCents,
+        status: "waiting_on_payment",
+      });
+
+    if (insertError) {
+      return {
+        error: `${copy.liquidations.errors.planUpdate}${insertError.message ? ` (${insertError.message})` : ""}`,
+      };
+    }
+  }
+
+  revalidatePlanPaths(liquidationId);
+  return { success: copy.liquidations.plan.updated };
 }
 
 export async function confirmInstallmentPayment(

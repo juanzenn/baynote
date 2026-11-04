@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  allocateBpsAcrossAmounts,
   allocateInstallmentCents,
   nextInstallmentDueOn,
   paidToDateCents,
@@ -49,6 +50,20 @@ describe("percentBpsFromAmounts", () => {
     expect(() => percentBpsFromAmounts([5000, 0])).toThrow(
       "invalid_installment_amount",
     );
+  });
+});
+
+describe("allocateBpsAcrossAmounts", () => {
+  it("fills the remaining bps budget after a locked paid share", () => {
+    // $100 paid of $300 → remaining $200 as 50/50 of remaining → 3333 + 3334 of full order
+    const bps = allocateBpsAcrossAmounts([10_000, 10_000], 6667);
+    expect(bps.reduce((sum, value) => sum + value, 0)).toBe(6667);
+    // round-half-up puts 3334 on the first equal share; last gets remainder
+    expect(bps).toEqual([3334, 3333]);
+  });
+
+  it("gives the full budget to a single unpaid row", () => {
+    expect(allocateBpsAcrossAmounts([20_000], 7000)).toEqual([7000]);
   });
 });
 
