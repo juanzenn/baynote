@@ -585,9 +585,11 @@ export const copy = {
       modePercent: "Por porcentaje",
       modeAmount: "Por monto",
       orderTotal: "Total de la orden",
+      percentTotal: "Total",
       amountAllocated: "Asignado",
       amountRemaining: "Falta por asignar",
       amountSumOk: "La suma de montos cubre el total.",
+      percentSumOk: "La suma de porcentajes cubre el 100%.",
       seq: "Cuota",
       status: {
         waiting_on_payment: "Pendiente",

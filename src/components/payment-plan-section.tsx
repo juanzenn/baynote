@@ -61,6 +61,7 @@ import {
   bpsToPercentString,
   centsToDollarString,
   dollarsToCents,
+  percentToBps,
 } from "@/lib/money";
 import type { LiquidationPaymentPlanDetail } from "@/lib/payment-plans";
 import { routes } from "@/lib/routes";
@@ -177,6 +178,18 @@ export function PaymentPlanSection({
   }, [mode, rows]);
 
   const amountRemainingCents = editTargetCents - amountSumCents;
+
+  const percentSumBps = useMemo(() => {
+    if (mode !== "percent") {
+      return 0;
+    }
+    return rows.reduce((sum, row) => {
+      const bps = percentToBps(row.percent);
+      return sum + (bps != null && bps > 0 ? bps : 0);
+    }, 0);
+  }, [mode, rows]);
+
+  const percentRemainingBps = FULL_PERCENT_BPS - percentSumBps;
 
   const canCreate =
     isOwner &&
@@ -557,6 +570,8 @@ export function PaymentPlanSection({
             targetCents={editTargetCents}
             amountSumCents={amountSumCents}
             amountRemainingCents={amountRemainingCents}
+            percentSumBps={percentSumBps}
+            percentRemainingBps={percentRemainingBps}
             minRows={minEditableRows}
             pending={pending}
             submitLabel={copy.liquidations.plan.save}
@@ -611,6 +626,8 @@ export function PaymentPlanSection({
             targetCents={orderTotalCents}
             amountSumCents={amountSumCents}
             amountRemainingCents={amountRemainingCents}
+            percentSumBps={percentSumBps}
+            percentRemainingBps={percentRemainingBps}
             minRows={2}
             pending={pending}
             submitLabel={copy.liquidations.plan.create}
@@ -788,6 +805,10 @@ export function PaymentPlanSection({
   );
 }
 
+function formatPercent(bps: number) {
+  return `${bpsToPercentString(bps)}${copy.liquidations.plan.percentSuffix}`;
+}
+
 function PlanDraftFields({
   mode,
   rows,
@@ -796,6 +817,8 @@ function PlanDraftFields({
   targetCents,
   amountSumCents,
   amountRemainingCents,
+  percentSumBps,
+  percentRemainingBps,
   minRows,
   pending,
   submitLabel,
@@ -810,6 +833,8 @@ function PlanDraftFields({
   targetCents: number;
   amountSumCents: number;
   amountRemainingCents: number;
+  percentSumBps: number;
+  percentRemainingBps: number;
   minRows: number;
   pending: boolean;
   submitLabel: string;
@@ -862,7 +887,28 @@ function PlanDraftFields({
             </span>
           </span>
         </div>
-      ) : null}
+      ) : (
+        <div className="flex flex-wrap gap-4 text-sm">
+          <span>
+            {copy.liquidations.plan.percentTotal}:{" "}
+            <span className="numeric font-medium">
+              {formatPercent(FULL_PERCENT_BPS)}
+            </span>
+          </span>
+          <span>
+            {copy.liquidations.plan.amountAllocated}:{" "}
+            <span className="numeric font-medium">
+              {formatPercent(percentSumBps)}
+            </span>
+          </span>
+          <span>
+            {copy.liquidations.plan.amountRemaining}:{" "}
+            <span className="numeric font-medium">
+              {formatPercent(percentRemainingBps)}
+            </span>
+          </span>
+        </div>
+      )}
 
       <div className="grid gap-2">
         {rows.map((row, index) => (
