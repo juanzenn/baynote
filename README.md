@@ -123,9 +123,13 @@ npm run db:seed -- --email=demo@example.com --confirm-demo-seed
 
 Safety rails:
 
+- `npm run db:seed` alone does nothing useful — you must pass `--email` and `--confirm-demo-seed` yourself (they are not baked into the npm script).
 - Without `--confirm-demo-seed` the script exits immediately.
 - It seeds **only** the user matching `--email`.
 - If that user already has customers, it aborts unless you pass `--force` (force still does **not** delete existing rows).
+- Optional: set `ALLOW_SEED_PROJECT_REF` to your Supabase project ref so the script refuses any other `NEXT_PUBLIC_SUPABASE_URL`.
+
+Money backfills (`db:backfill-caja`, `db:backfill-caja-exclude-part-base`, `db:backfill-owe`) also require an explicit `--confirm-*` (or `--dry-run` to print a plan without writing). Optional `--workshop=<uuid>` scopes them.
 
 The seed creates 2 customers, 3 vehicles, mixed job statuses, and one completed job with parts, labor, before/after photos, and next-service fields. Money is USD cents; distance is km.
 

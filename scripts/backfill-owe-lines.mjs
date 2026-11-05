@@ -15,21 +15,36 @@
  * first; this script still repairs before insert so a lone backfill works.
  *
  * Usage:
- *   node --env-file=.env scripts/backfill-owe-lines.mjs --confirm-backfill-owe
+ *   node --env-file=.env scripts/backfill-owe-lines.mjs --dry-run
+ *   node --env-file=.env scripts/backfill-owe-lines.mjs \
+ *     --confirm-backfill-owe [--workshop=<uuid>]
  *
  * Requires DATABASE_URL (Session pooler, same as drizzle-kit).
  */
 
 import pg from "pg";
 
+function arg(name) {
+  const prefix = `--${name}=`;
+  const hit = process.argv.find((a) => a.startsWith(prefix));
+  if (hit) return hit.slice(prefix.length);
+  return process.argv.includes(`--${name}`) ? true : null;
+}
+
 function fail(message) {
   console.error(`backfill-owe: ${message}`);
   process.exit(1);
 }
 
-if (!process.argv.includes("--confirm-backfill-owe")) {
+const dryRun = Boolean(arg("dry-run"));
+const confirmed = Boolean(arg("confirm-backfill-owe"));
+const workshopId = arg("workshop");
+if (workshopId === true || (workshopId != null && typeof workshopId !== "string")) {
+  fail("Pass --workshop=<uuid>.");
+}
+if (!dryRun && !confirmed) {
   fail(
-    "Refusing to run. Pass --confirm-backfill-owe after reviewing liquidated units.",
+    "Refusing to write. Pass --confirm-backfill-owe, or --dry-run to inspect.",
   );
 }
 
@@ -331,7 +346,6 @@ async function printReview() {
 
 async function main() {
   await client.connect();
-  await client.query("begin");
 
   for (const name of [
     "payable_owe_lines",
@@ -343,14 +357,11 @@ async function main() {
     }
   }
 
-  await healOweSchema();
+  if (workshopId) console.log(`scoped to workshop: ${workshopId}`);
+  if (dryRun) console.log("dry-run: no writes");
 
-  if (!(await enumHasLabel("payable_owe_kind", "part_base"))) {
-    fail('enum payable_owe_kind is still missing "part_base" after heal.');
-  }
-  if (!(await enumHasLabel("payable_owe_status", "shop"))) {
-    fail('enum payable_owe_status is still missing "shop" after heal.');
-  }
+  const unitParams = workshopId ? [workshopId] : [];
+  const unitScope = workshopId ? " and u.workshop_id = $1" : "";
 
   const units = await client.query(
     `select
@@ -378,9 +389,33 @@ async function main() {
      where u.status = 'liquidated'
        and u.liquidation_id is not null
        and u.kind in ('labor', 'part_markup', 'part_delivery', 'part_base')
-       and u.amount_cents > 0`,
+       and u.amount_cents > 0${unitScope}`,
+    unitParams,
   );
   console.log(`liquidated units eligible: ${units.rowCount}`);
+
+  if (dryRun) {
+    for (const unit of units.rows.slice(0, 20)) {
+      console.log(
+        `  unit=${unit.id} workshop=${unit.workshop_id} kind=${unit.kind} amount_cents=${unit.amount_cents}`,
+      );
+    }
+    if (units.rowCount > 20) {
+      console.log(`  … ${units.rowCount - 20} more`);
+    }
+    return;
+  }
+
+  await client.query("begin");
+
+  await healOweSchema();
+
+  if (!(await enumHasLabel("payable_owe_kind", "part_base"))) {
+    fail('enum payable_owe_kind is still missing "part_base" after heal.');
+  }
+  if (!(await enumHasLabel("payable_owe_status", "shop"))) {
+    fail('enum payable_owe_status is still missing "shop" after heal.');
+  }
 
   let inserted = 0;
   let skipped = 0;

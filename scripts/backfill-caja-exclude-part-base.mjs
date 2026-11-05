@@ -10,22 +10,36 @@
  * lines exist, though this script only needs liquidatable_units).
  *
  * Usage:
+ *   node --env-file=.env scripts/backfill-caja-exclude-part-base.mjs --dry-run
  *   node --env-file=.env scripts/backfill-caja-exclude-part-base.mjs \
- *     --confirm-backfill-caja-exclude-part-base
+ *     --confirm-backfill-caja-exclude-part-base [--workshop=<uuid>]
  *
  * Requires DATABASE_URL (Session pooler, same as drizzle-kit).
  */
 
 import pg from "pg";
 
+function arg(name) {
+  const prefix = `--${name}=`;
+  const hit = process.argv.find((a) => a.startsWith(prefix));
+  if (hit) return hit.slice(prefix.length);
+  return process.argv.includes(`--${name}`) ? true : null;
+}
+
 function fail(message) {
   console.error(`backfill-caja-exclude-part-base: ${message}`);
   process.exit(1);
 }
 
-if (!process.argv.includes("--confirm-backfill-caja-exclude-part-base")) {
+const dryRun = Boolean(arg("dry-run"));
+const confirmed = Boolean(arg("confirm-backfill-caja-exclude-part-base"));
+const workshopId = arg("workshop");
+if (workshopId === true || (workshopId != null && typeof workshopId !== "string")) {
+  fail("Pass --workshop=<uuid>.");
+}
+if (!dryRun && !confirmed) {
   fail(
-    "Refusing to run. Pass --confirm-backfill-caja-exclude-part-base after reviewing Caja credits.",
+    "Refusing to write. Pass --confirm-backfill-caja-exclude-part-base, or --dry-run to inspect.",
   );
 }
 
@@ -54,13 +68,20 @@ async function main() {
     }
   }
 
+  if (workshopId) console.log(`scoped to workshop: ${workshopId}`);
+  if (dryRun) console.log("dry-run: no writes");
+
+  const scopeParams = workshopId ? [workshopId] : [];
+  const scopeSql = workshopId ? " and m.workshop_id = $1" : "";
+
   const before = await client.query(
     `select
        count(*)::int as n,
        coalesce(sum(amount_cents), 0)::bigint as total
-     from caja_movements
-     where kind = 'liquidation_credit'
-       and liquidation_id is not null`,
+     from caja_movements m
+     where m.kind = 'liquidation_credit'
+       and m.liquidation_id is not null${scopeSql}`,
+    scopeParams,
   );
   console.log(
     `liquidation credits before: ${before.rows[0].n} (sum ${before.rows[0].total})`,
@@ -69,6 +90,7 @@ async function main() {
   const targets = await client.query(
     `select
        m.id,
+       m.workshop_id,
        m.amount_cents as old_amount,
        coalesce(
          (
@@ -83,12 +105,14 @@ async function main() {
        ) as new_amount
      from caja_movements m
      where m.kind = 'liquidation_credit'
-       and m.liquidation_id is not null`,
+       and m.liquidation_id is not null${scopeSql}`,
+    scopeParams,
   );
 
-  let updated = 0;
-  let deleted = 0;
+  let wouldUpdate = 0;
+  let wouldDelete = 0;
   let unchanged = 0;
+  const sample = [];
 
   for (const row of targets.rows) {
     const newAmount = Number(row.new_amount);
@@ -98,30 +122,66 @@ async function main() {
       continue;
     }
     if (newAmount <= 0) {
-      await client.query(`delete from caja_movements where id = $1`, [row.id]);
-      deleted += 1;
+      wouldDelete += 1;
+      if (sample.length < 20) {
+        sample.push(`  delete id=${row.id} workshop=${row.workshop_id} old=${oldAmount}`);
+      }
       continue;
     }
-    await client.query(
-      `update caja_movements
-       set amount_cents = $2, updated_at = now()
-       where id = $1`,
-      [row.id, newAmount],
-    );
-    updated += 1;
+    wouldUpdate += 1;
+    if (sample.length < 20) {
+      sample.push(
+        `  update id=${row.id} workshop=${row.workshop_id} ${oldAmount} -> ${newAmount}`,
+      );
+    }
   }
 
-  console.log(`updated credits: ${updated}`);
-  console.log(`deleted zero-credit rows: ${deleted}`);
+  console.log(`would update: ${wouldUpdate}`);
+  console.log(`would delete (zero credit): ${wouldDelete}`);
   console.log(`unchanged: ${unchanged}`);
+  for (const line of sample) console.log(line);
+
+  if (dryRun) return;
+
+  await client.query("begin");
+  try {
+    let updated = 0;
+    let deleted = 0;
+
+    for (const row of targets.rows) {
+      const newAmount = Number(row.new_amount);
+      const oldAmount = Number(row.old_amount);
+      if (newAmount === oldAmount) continue;
+      if (newAmount <= 0) {
+        await client.query(`delete from caja_movements where id = $1`, [row.id]);
+        deleted += 1;
+        continue;
+      }
+      await client.query(
+        `update caja_movements
+         set amount_cents = $2, updated_at = now()
+         where id = $1`,
+        [row.id, newAmount],
+      );
+      updated += 1;
+    }
+
+    await client.query("commit");
+    console.log(`updated credits: ${updated}`);
+    console.log(`deleted zero-credit rows: ${deleted}`);
+  } catch (err) {
+    await client.query("rollback");
+    throw err;
+  }
 
   const after = await client.query(
     `select
        count(*)::int as n,
        coalesce(sum(amount_cents), 0)::bigint as total
-     from caja_movements
-     where kind = 'liquidation_credit'
-       and liquidation_id is not null`,
+     from caja_movements m
+     where m.kind = 'liquidation_credit'
+       and m.liquidation_id is not null${scopeSql}`,
+    scopeParams,
   );
   console.log(
     `liquidation credits after: ${after.rows[0].n} (sum ${after.rows[0].total})`,

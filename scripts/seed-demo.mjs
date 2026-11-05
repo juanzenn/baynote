@@ -11,6 +11,9 @@
  *   node scripts/seed-demo.mjs \
  *     --email=demo@example.com --confirm-demo-seed
  *
+ * Optional: set ALLOW_SEED_PROJECT_REF to the Supabase project ref
+ * (`https://<ref>.supabase.co`) so the script refuses other projects.
+ *
  * Requires SUPABASE_SERVICE_ROLE_KEY + NEXT_PUBLIC_SUPABASE_URL.
  * Does not wipe other workshops. Prefer a dedicated demo account.
  */
@@ -47,6 +50,24 @@ const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!url || !serviceKey) {
   fail("Need NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.");
+}
+
+const allowRef = process.env.ALLOW_SEED_PROJECT_REF?.trim();
+if (allowRef) {
+  let host;
+  try {
+    host = new URL(url).hostname;
+  } catch {
+    fail("NEXT_PUBLIC_SUPABASE_URL is not a valid URL.");
+  }
+  const projectRef = host.endsWith(".supabase.co")
+    ? host.slice(0, -".supabase.co".length)
+    : host;
+  if (projectRef !== allowRef) {
+    fail(
+      `Refusing to seed: project ref "${projectRef}" does not match ALLOW_SEED_PROJECT_REF="${allowRef}".`,
+    );
+  }
 }
 
 const admin = createClient(url, serviceKey, {

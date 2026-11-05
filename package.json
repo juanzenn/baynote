@@ -13,10 +13,10 @@
     "test:e2e": "playwright test",
     "db:push": "drizzle-kit push && node --env-file=.env scripts/apply-db-extras.mjs",
     "db:migrate-labor-assignments": "node --env-file=.env scripts/migrate-labor-assignments-to-entries.mjs --confirm-migrate-labor-assignments",
-    "db:backfill-caja": "node --env-file=.env scripts/backfill-caja-liquidation-credits.mjs --confirm-backfill-caja",
-    "db:backfill-caja-exclude-part-base": "node --env-file=.env scripts/backfill-caja-exclude-part-base.mjs --confirm-backfill-caja-exclude-part-base",
-    "db:backfill-owe": "node --env-file=.env scripts/backfill-owe-lines.mjs --confirm-backfill-owe",
-    "db:seed": "node --env-file=.env scripts/seed-demo.mjs --email=demo@gmail.com --confirm-demo-seed"
+    "db:backfill-caja": "node --env-file=.env scripts/backfill-caja-liquidation-credits.mjs",
+    "db:backfill-caja-exclude-part-base": "node --env-file=.env scripts/backfill-caja-exclude-part-base.mjs",
+    "db:backfill-owe": "node --env-file=.env scripts/backfill-owe-lines.mjs",
+    "db:seed": "node --env-file=.env scripts/seed-demo.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.9.1",
