@@ -4,6 +4,7 @@
 | --- | --- |
 | [patterns.md](./patterns.md) | Living house style + Known debt |
 | [adr/](./adr/) | Architecture Decision Records |
+| [roadmap-finance-gaps.md](./roadmap-finance-gaps.md) | Finance-first corrective gap issues (drafts to file) |
 | [deploy.md](./deploy.md) | Vercel + Supabase production setup |
 | [e2e.md](./e2e.md) | Playwright strategy and env |
 | [seed.md](./seed.md) | Demo seed safety and usage |
