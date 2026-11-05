@@ -1570,3 +1570,257 @@ $$;
 
 revoke all on function public.submit_installment_payment(uuid, uuid, text, text) from public;
 grant execute on function public.submit_installment_payment(uuid, uuid, text, text) to anon, authenticated;
+
+-- pay_owe_lines:start
+-- One transaction: lock owe lines, debit Caja, mark paid.
+-- Overlapping pays take those locks in id order; the loser sees them already paid and aborts.
+drop function if exists public.pay_owe_lines(text, uuid[], uuid, uuid, text);
+
+create or replace function public.pay_owe_lines(
+  p_kind text,
+  p_line_ids uuid[],
+  p_payee_id uuid,
+  p_destination_id uuid,
+  p_notes text
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $pay_owe$
+declare
+  uid uuid := auth.uid();
+  workshop uuid;
+  expected integer;
+  locked_count integer;
+  total integer;
+  movement_id uuid;
+  dest_source public.payable_owe_destination_source;
+  dest_kind public.payment_method_kind;
+  member_role text;
+  note_text text;
+  v_updated integer;
+begin
+  if uid is null then
+    raise exception 'not_authenticated';
+  end if;
+
+  if p_kind is null or p_kind not in ('nomina_payout', 'proveedor_payout') then
+    raise exception 'pay_failed';
+  end if;
+
+  if p_line_ids is null or cardinality(p_line_ids) < 1 then
+    raise exception 'lines_required';
+  end if;
+
+  expected := cardinality(p_line_ids);
+  if (
+    select count(distinct x)::integer from unnest(p_line_ids) as t(x)
+  ) <> expected then
+    raise exception 'lines_not_found';
+  end if;
+
+  select wm.workshop_id into workshop
+  from public.workshop_members wm
+  where wm.user_id = uid
+    and wm.role::text in ('owner', 'administrator');
+
+  if workshop is null then
+    raise exception 'forbidden';
+  end if;
+
+  perform pol.id
+  from public.payable_owe_lines pol
+  where pol.workshop_id = workshop
+    and pol.id = any(p_line_ids)
+  order by pol.id
+  for update;
+
+  select count(*)::integer into locked_count
+  from public.payable_owe_lines pol
+  where pol.workshop_id = workshop
+    and pol.id = any(p_line_ids);
+
+  if locked_count <> expected then
+    raise exception 'lines_not_found';
+  end if;
+
+  if p_kind = 'nomina_payout' then
+    if exists (
+      select 1
+      from public.payable_owe_lines pol
+      where pol.workshop_id = workshop
+        and pol.id = any(p_line_ids)
+        and pol.status = 'assigned'
+        and (
+          pol.assignee_kind is distinct from 'member'
+          or pol.member_user_id is distinct from p_payee_id
+        )
+    ) then
+      raise exception 'member_mismatch';
+    end if;
+
+    if exists (
+      select 1
+      from public.payable_owe_lines pol
+      where pol.workshop_id = workshop
+        and pol.id = any(p_line_ids)
+        and not (
+          pol.status = 'assigned'
+          and pol.assignee_kind = 'member'
+          and pol.member_user_id = p_payee_id
+        )
+    ) then
+      raise exception 'wrong_status';
+    end if;
+
+    select wm.role::text into member_role
+    from public.workshop_members wm
+    where wm.workshop_id = workshop
+      and wm.user_id = p_payee_id;
+
+    if member_role is null then
+      raise exception 'pay_failed';
+    end if;
+
+    if member_role = 'owner' then
+      select method.kind into dest_kind
+      from public.workshop_payment_methods method
+      where method.id = p_destination_id
+        and method.workshop_id = workshop
+        and method.enabled;
+      dest_source := 'workshop_method';
+    else
+      select method.kind into dest_kind
+      from public.member_payment_methods method
+      where method.id = p_destination_id
+        and method.workshop_id = workshop
+        and method.member_user_id = p_payee_id
+        and method.enabled;
+      dest_source := 'member_method';
+    end if;
+  else
+    if exists (
+      select 1
+      from public.payable_owe_lines pol
+      where pol.workshop_id = workshop
+        and pol.id = any(p_line_ids)
+        and pol.status = 'assigned'
+        and (
+          pol.assignee_kind is distinct from 'provider'
+          or pol.provider_id is distinct from p_payee_id
+        )
+    ) then
+      raise exception 'provider_mismatch';
+    end if;
+
+    if exists (
+      select 1
+      from public.payable_owe_lines pol
+      where pol.workshop_id = workshop
+        and pol.id = any(p_line_ids)
+        and not (
+          pol.status = 'free'
+          or (
+            pol.status = 'assigned'
+            and pol.assignee_kind = 'provider'
+            and pol.provider_id = p_payee_id
+          )
+        )
+    ) then
+      raise exception 'wrong_status';
+    end if;
+
+    perform 1
+    from public.service_providers sp
+    where sp.id = p_payee_id
+      and sp.workshop_id = workshop;
+
+    if not found then
+      raise exception 'provider_not_found';
+    end if;
+
+    select method.kind into dest_kind
+    from public.provider_payment_methods method
+    where method.id = p_destination_id
+      and method.workshop_id = workshop
+      and method.provider_id = p_payee_id
+      and method.enabled;
+    dest_source := 'provider_method';
+  end if;
+
+  if dest_kind is null then
+    raise exception 'destination';
+  end if;
+
+  select coalesce(sum(pol.amount_cents), 0)::integer into total
+  from public.payable_owe_lines pol
+  where pol.workshop_id = workshop
+    and pol.id = any(p_line_ids);
+
+  if total <= 0 then
+    raise exception 'pay_failed';
+  end if;
+
+  note_text := nullif(btrim(coalesce(p_notes, '')), '');
+
+  insert into public.caja_movements (
+    workshop_id,
+    created_by,
+    direction,
+    kind,
+    amount_cents,
+    liquidation_id,
+    notes
+  ) values (
+    workshop,
+    uid,
+    'debit',
+    p_kind::public.caja_movement_kind,
+    total,
+    null,
+    note_text
+  )
+  returning id into movement_id;
+
+  update public.payable_owe_lines pol
+  set
+    status = 'paid',
+    assignee_kind = case
+      when p_kind = 'proveedor_payout' then 'provider'::public.payable_owe_assignee_kind
+      else pol.assignee_kind
+    end,
+    provider_id = case
+      when p_kind = 'proveedor_payout' then p_payee_id
+      else pol.provider_id
+    end,
+    member_user_id = case
+      when p_kind = 'proveedor_payout' then null
+      else pol.member_user_id
+    end,
+    paid_at = now(),
+    paid_by = uid,
+    caja_movement_id = movement_id,
+    payment_destination_source = dest_source,
+    payment_destination_id = p_destination_id,
+    payment_destination_kind = dest_kind,
+    updated_at = now()
+  where pol.workshop_id = workshop
+    and pol.id = any(p_line_ids)
+    and (
+      (p_kind = 'nomina_payout' and pol.status = 'assigned')
+      or (p_kind = 'proveedor_payout' and pol.status in ('free', 'assigned'))
+    );
+
+  get diagnostics v_updated = row_count;
+  if v_updated <> expected then
+    raise exception 'lines_changed';
+  end if;
+
+  return movement_id;
+end;
+$pay_owe$;
+
+revoke all on function public.pay_owe_lines(text, uuid[], uuid, uuid, text) from public;
+grant execute on function public.pay_owe_lines(text, uuid[], uuid, uuid, text) to authenticated;
+-- pay_owe_lines:end

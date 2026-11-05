@@ -2,12 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 
-import { debitCajaPayout } from "@/lib/caja";
 import { copy } from "@/lib/copy";
-import type {
-  PayableOweDestinationSource,
-  PaymentMethodKind,
-} from "@/lib/economics-types";
+import type { PaymentMethodKind } from "@/lib/economics-types";
 import { routes } from "@/lib/routes";
 import {
   assignOweLineSchema,
@@ -16,6 +12,36 @@ import {
   payProveedorSchema,
 } from "@/lib/validations/owe-lines";
 import { requireWorkshopManager } from "@/lib/workshop";
+
+function payOweRpcError(message: string): string {
+  const codes = new Set(message.split(/[^a-z_]+/).filter(Boolean));
+  const has = (code: string) => codes.has(code);
+  if (has("lines_required")) {
+    return copy.oweLines.errors.selectLines;
+  }
+  if (has("lines_not_found")) {
+    return copy.oweLines.errors.notFound;
+  }
+  if (has("member_mismatch")) {
+    return copy.oweLines.errors.memberMismatch;
+  }
+  if (has("provider_mismatch")) {
+    return copy.oweLines.errors.providerMismatch;
+  }
+  if (has("provider_not_found")) {
+    return copy.providers.errors.notFound;
+  }
+  if (has("wrong_status") || has("lines_changed")) {
+    return copy.oweLines.errors.wrongStatus;
+  }
+  if (has("destination")) {
+    return copy.oweLines.errors.destination;
+  }
+  if (has("forbidden") || has("not_authenticated")) {
+    return copy.team.errors.managerOnly;
+  }
+  return copy.oweLines.errors.pay;
+}
 
 function revalidateOwePaths() {
   revalidatePath(routes.caja);
@@ -157,7 +183,6 @@ export async function payNomina(input: unknown) {
   }
 
   const isOwnerMember = member.role === "owner";
-  let destinationSource: PayableOweDestinationSource;
   let destinationKind: PaymentMethodKind;
   let destinationNotes: string;
 
@@ -172,7 +197,6 @@ export async function payNomina(input: unknown) {
     if (methodError || !method || !method.enabled) {
       return { error: copy.oweLines.errors.destination };
     }
-    destinationSource = "workshop_method";
     destinationKind = method.kind as PaymentMethodKind;
     destinationNotes = `${copy.paymentMethods.kinds[destinationKind]}${
       method.banco ? ` · ${method.banco}` : ""
@@ -189,43 +213,10 @@ export async function payNomina(input: unknown) {
     if (methodError || !method || !method.enabled) {
       return { error: copy.oweLines.errors.destination };
     }
-    destinationSource = "member_method";
     destinationKind = method.kind as PaymentMethodKind;
     destinationNotes = `${copy.paymentMethods.kinds[destinationKind]}${
       method.banco ? ` · ${method.banco}` : ""
     }`;
-  }
-
-  const { data: lines, error: linesError } = await auth.supabase
-    .from("payable_owe_lines")
-    .select("id, amount_cents, status, member_user_id, assignee_kind")
-    .eq("workshop_id", auth.workshopId)
-    .in("id", lineIds);
-
-  if (linesError || !lines || lines.length === 0) {
-    return { error: copy.oweLines.errors.notFound };
-  }
-
-  if (lines.length !== lineIds.length) {
-    return { error: copy.oweLines.errors.notFound };
-  }
-
-  for (const line of lines) {
-    if (
-      line.status !== "assigned" ||
-      line.assignee_kind !== "member" ||
-      line.member_user_id !== memberUserId
-    ) {
-      return { error: copy.oweLines.errors.memberMismatch };
-    }
-  }
-
-  const totalCents = lines.reduce(
-    (sum, line) => sum + (line.amount_cents as number),
-    0,
-  );
-  if (totalCents <= 0) {
-    return { error: copy.oweLines.errors.pay };
   }
 
   const profile = Array.isArray(member.profiles)
@@ -235,39 +226,19 @@ export async function payNomina(input: unknown) {
     (profile as { display_name?: string | null } | null)?.display_name?.trim() ||
     copy.oweLines.unnamedMember;
 
-  const debit = await debitCajaPayout(auth.supabase, {
-    workshopId: auth.workshopId,
-    createdBy: auth.user.id,
-    kind: "nomina_payout",
-    amountCents: totalCents,
-    notes: `${memberName} · ${destinationNotes}`,
-  });
+  const { data: movementId, error: payError } = await auth.supabase.rpc(
+    "pay_owe_lines",
+    {
+      p_kind: "nomina_payout",
+      p_line_ids: lineIds,
+      p_payee_id: memberUserId,
+      p_destination_id: destinationId,
+      p_notes: `${memberName} · ${destinationNotes}`,
+    },
+  );
 
-  if (debit.error || !debit.movementId) {
-    return { error: debit.error ?? copy.caja.errors.debit };
-  }
-
-  const now = new Date().toISOString();
-  const { error: payError } = await auth.supabase
-    .from("payable_owe_lines")
-    .update({
-      status: "paid",
-      paid_at: now,
-      paid_by: auth.user.id,
-      caja_movement_id: debit.movementId,
-      payment_destination_source: destinationSource,
-      payment_destination_id: destinationId,
-      payment_destination_kind: destinationKind,
-      updated_at: now,
-    })
-    .eq("workshop_id", auth.workshopId)
-    .eq("member_user_id", memberUserId)
-    .eq("status", "assigned")
-    .in("id", lineIds);
-
-  if (payError) {
-    console.error("[nomina] mark paid failed after caja debit:", payError);
-    return { error: copy.oweLines.errors.pay };
+  if (payError || !movementId) {
+    return { error: payOweRpcError(payError?.message ?? "") };
   }
 
   revalidateOwePaths();
@@ -317,77 +288,22 @@ export async function payProveedor(input: unknown) {
     method.banco ? ` · ${method.banco}` : ""
   }`;
 
-  const { data: lines, error: linesError } = await auth.supabase
-    .from("payable_owe_lines")
-    .select("id, amount_cents, status, provider_id, assignee_kind")
-    .eq("workshop_id", auth.workshopId)
-    .in("id", lineIds);
-
-  if (linesError || !lines || lines.length === 0) {
-    return { error: copy.oweLines.errors.notFound };
-  }
-
-  if (lines.length !== lineIds.length) {
-    return { error: copy.oweLines.errors.notFound };
-  }
-
-  for (const line of lines) {
-    const freeOk = line.status === "free";
-    const assignedOk =
-      line.status === "assigned" &&
-      line.assignee_kind === "provider" &&
-      line.provider_id === providerId;
-    if (!freeOk && !assignedOk) {
-      return { error: copy.oweLines.errors.providerMismatch };
-    }
-  }
-
-  const totalCents = lines.reduce(
-    (sum, line) => sum + (line.amount_cents as number),
-    0,
-  );
-  if (totalCents <= 0) {
-    return { error: copy.oweLines.errors.pay };
-  }
-
   const providerName =
     (provider.name as string)?.trim() || copy.providers.title;
 
-  const debit = await debitCajaPayout(auth.supabase, {
-    workshopId: auth.workshopId,
-    createdBy: auth.user.id,
-    kind: "proveedor_payout",
-    amountCents: totalCents,
-    notes: `${providerName} · ${destinationNotes}`,
-  });
+  const { data: movementId, error: payError } = await auth.supabase.rpc(
+    "pay_owe_lines",
+    {
+      p_kind: "proveedor_payout",
+      p_line_ids: lineIds,
+      p_payee_id: providerId,
+      p_destination_id: destinationId,
+      p_notes: `${providerName} · ${destinationNotes}`,
+    },
+  );
 
-  if (debit.error || !debit.movementId) {
-    return { error: debit.error ?? copy.caja.errors.debit };
-  }
-
-  const now = new Date().toISOString();
-  const { error: payError } = await auth.supabase
-    .from("payable_owe_lines")
-    .update({
-      status: "paid",
-      assignee_kind: "provider",
-      provider_id: providerId,
-      member_user_id: null,
-      paid_at: now,
-      paid_by: auth.user.id,
-      caja_movement_id: debit.movementId,
-      payment_destination_source: "provider_method" satisfies PayableOweDestinationSource,
-      payment_destination_id: destinationId,
-      payment_destination_kind: destinationKind,
-      updated_at: now,
-    })
-    .eq("workshop_id", auth.workshopId)
-    .in("id", lineIds)
-    .in("status", ["free", "assigned"]);
-
-  if (payError) {
-    console.error("[proveedor] mark paid failed after caja debit:", payError);
-    return { error: copy.oweLines.errors.pay };
+  if (payError || !movementId) {
+    return { error: payOweRpcError(payError?.message ?? "") };
   }
 
   revalidateOwePaths();
