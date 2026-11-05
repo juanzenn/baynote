@@ -12,8 +12,10 @@ Fill **one** workshop (one auth user) with believable sample data for demos and 
 
 ```bash
 # 1. Create the demo user in the app (Crear cuenta) first.
-# 2. Then:
+# 2. Then (flags are required on the CLI — not baked into npm run db:seed):
 npm run db:seed -- --email=YOUR_DEMO_EMAIL --confirm-demo-seed
 ```
+
+Optional allowlist: set `ALLOW_SEED_PROJECT_REF` in `.env` to the Supabase project ref (`https://<ref>.supabase.co`). If set, the script refuses when `NEXT_PUBLIC_SUPABASE_URL` points elsewhere.
 
 See the root [README](../README.md#demo-seed-optional) for env requirements and what gets created.
