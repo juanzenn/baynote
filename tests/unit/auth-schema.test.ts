@@ -86,12 +86,19 @@ describe("safeAuthNextPath", () => {
     expect(safeAuthNextPath(routes.updatePassword, routes.home)).toBe(
       routes.updatePassword,
     );
+    expect(safeAuthNextPath("/inicio?x=1#y", routes.home)).toBe("/inicio?x=1#y");
   });
 
   it("rejects absolute and protocol-relative URLs", () => {
     expect(safeAuthNextPath("https://evil.example", routes.home)).toBe(routes.home);
     expect(safeAuthNextPath("//evil.example", routes.home)).toBe(routes.home);
     expect(safeAuthNextPath(null, routes.home)).toBe(routes.home);
+  });
+
+  it("rejects backslash and control-char open redirects", () => {
+    expect(safeAuthNextPath("/\\evil.com", routes.home)).toBe(routes.home);
+    expect(safeAuthNextPath("/\u0000/evil.com", routes.home)).toBe(routes.home);
+    expect(safeAuthNextPath("/%5Cevil.com", routes.home)).toBe(routes.home);
   });
 });
 
