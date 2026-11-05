@@ -96,9 +96,13 @@ export const authExchangeRoutes = [
   routes.authConfirm,
 ] as const;
 
+/** Dummy base so `new URL(next, base)` can detect open redirects (e.g. `/\\evil`). */
+const AUTH_NEXT_BASE = "https://baynote.invalid";
+
 /**
  * Allow only same-origin relative paths for `next` after Auth redirects.
- * Rejects protocol-relative (`//evil`) and absolute URLs.
+ * Rejects protocol-relative (`//evil`), absolute URLs, backslash / control
+ * chars, and anything whose URL-parsed origin leaves AUTH_NEXT_BASE.
  */
 export function safeAuthNextPath(
   next: string | null | undefined,
@@ -107,7 +111,19 @@ export function safeAuthNextPath(
   if (!next || !next.startsWith("/") || next.startsWith("//")) {
     return fallback;
   }
-  return next;
+  // `\` / controls / encoded `\` — URL parsers treat `/\\host` as https://host
+  if (/[\u0000-\u001F\u007F\\]|%5c/i.test(next)) {
+    return fallback;
+  }
+  try {
+    const url = new URL(next, AUTH_NEXT_BASE);
+    if (url.origin !== AUTH_NEXT_BASE) {
+      return fallback;
+    }
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return fallback;
+  }
 }
 
 export const appRoutes = [

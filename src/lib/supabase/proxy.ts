@@ -26,6 +26,18 @@ function isAuthExchangePath(pathname: string) {
   return authExchangeRoutes.some((route) => pathname === route);
 }
 
+/** Redirect without dropping cookies set while refreshing the Supabase session. */
+function redirectWithSessionCookies(
+  url: URL,
+  supabaseResponse: NextResponse,
+) {
+  const redirect = NextResponse.redirect(url);
+  supabaseResponse.cookies.getAll().forEach(({ name, value }) => {
+    redirect.cookies.set(name, value);
+  });
+  return redirect;
+}
+
 export async function updateSession(request: NextRequest) {
   const env = getSupabasePublicEnv();
   if (!env) {
@@ -65,19 +77,19 @@ export async function updateSession(request: NextRequest) {
   if (pathname === routes.root) {
     const url = request.nextUrl.clone();
     url.pathname = user ? defaultSignedInRoute : routes.signIn;
-    return NextResponse.redirect(url);
+    return redirectWithSessionCookies(url, supabaseResponse);
   }
 
   if (!user && !isAuthRoute && !isPublicUnauthed) {
     const url = request.nextUrl.clone();
     url.pathname = routes.signIn;
-    return NextResponse.redirect(url);
+    return redirectWithSessionCookies(url, supabaseResponse);
   }
 
   if (user && isAuthRoute) {
     const url = request.nextUrl.clone();
     url.pathname = defaultSignedInRoute;
-    return NextResponse.redirect(url);
+    return redirectWithSessionCookies(url, supabaseResponse);
   }
 
   return supabaseResponse;
