@@ -1,0 +1,189 @@
+#!/usr/bin/env bash
+# Launch / doctor / teardown helpers for Baynote UI verification.
+# Never kill by process name. Never delete evidence under artifacts/.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
+cd "$ROOT"
+
+VERIFY_PORT="${VERIFY_PORT:-3100}"
+VERIFY_BASE_URL="${VERIFY_BASE_URL:-http://127.0.0.1:${VERIFY_PORT}}"
+RUN_ID="${VERIFY_RUN_ID:-$(date +%Y%m%d-%H%M%S)-$$}"
+STATE_DIR="${VERIFY_STATE_DIR:-/tmp/baynote-verify-${RUN_ID}}"
+PID_FILE="${STATE_DIR}/next.pid"
+LOG_FILE="${STATE_DIR}/next.log"
+ARTIFACT_ROOT="${VERIFY_ARTIFACT_ROOT:-${ROOT}/.cursor/skills/verify-baynote/artifacts}"
+ARTIFACT_DIR="${ARTIFACT_ROOT}/${RUN_ID}"
+
+usage() {
+  cat <<EOF
+Usage: verify-baynote <command>
+
+Commands:
+  launch     Start Next.js on VERIFY_PORT (default 3100); print RUN_ID / URLs
+  doctor     Read-only health check against VERIFY_BASE_URL
+  evidence   Print / create the artifact directory for this RUN_ID
+  cleanup    Stop the Next.js process started by launch (keeps artifacts/)
+  env        Print non-secret status of required env (no values)
+
+Env:
+  VERIFY_PORT          listen port (default 3100)
+  VERIFY_BASE_URL      override base URL
+  VERIFY_RUN_ID        reuse a prior run id (required for cleanup after launch)
+  VERIFY_STATE_DIR     override /tmp state dir
+  VERIFY_ARTIFACT_ROOT override artifacts root
+  E2E_EMAIL / E2E_PASSWORD  optional fixed auth for drive recipes
+EOF
+}
+
+require_env_file() {
+  if [[ ! -f "$ROOT/.env" ]]; then
+    echo "doctor/launch: missing .env (copy from .env.example and fill Supabase values)" >&2
+    exit 1
+  fi
+}
+
+cmd_env() {
+  require_env_file
+  node --env-file=.env -e '
+    const keys = [
+      "NEXT_PUBLIC_SUPABASE_URL",
+      "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+      "DATABASE_URL",
+    ];
+    for (const k of keys) {
+      const v = process.env[k];
+      console.log(k + "=" + (v && v.length > 0 && !v.includes("YOUR-PROJECT") ? "set" : "MISSING"));
+    }
+    console.log("E2E_EMAIL=" + (process.env.E2E_EMAIL ? "set" : "unset (sign-up path)"));
+    console.log("E2E_PASSWORD=" + (process.env.E2E_PASSWORD ? "set" : "unset"));
+  '
+}
+
+cmd_evidence() {
+  mkdir -p "$ARTIFACT_DIR"
+  echo "$ARTIFACT_DIR"
+}
+
+wait_ready() {
+  local url="$1"
+  local tries=90
+  local i
+  for ((i = 1; i <= tries; i++)); do
+    if curl -fsS -o /dev/null "$url/iniciar-sesion"; then
+      return 0
+    fi
+    sleep 1
+  done
+  echo "launch: timed out waiting for $url/iniciar-sesion" >&2
+  return 1
+}
+
+cmd_launch() {
+  require_env_file
+  mkdir -p "$STATE_DIR" "$ARTIFACT_DIR"
+
+  if [[ -f "$PID_FILE" ]] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
+    echo "launch: already running pid=$(cat "$PID_FILE") url=$VERIFY_BASE_URL run=$RUN_ID" >&2
+    echo "RUN_ID=$RUN_ID"
+    echo "VERIFY_BASE_URL=$VERIFY_BASE_URL"
+    echo "ARTIFACT_DIR=$ARTIFACT_DIR"
+    echo "STATE_DIR=$STATE_DIR"
+    exit 0
+  fi
+
+  # Bind only this verification instance; do not reuse a foreign :3000 session.
+  # nohup + disown so the server survives the launching shell exiting (agent tool calls).
+  nohup env PORT="$VERIFY_PORT" npm run dev >"$LOG_FILE" 2>&1 &
+  echo $! >"$PID_FILE"
+  disown "$!" 2>/dev/null || true
+
+  if ! wait_ready "$VERIFY_BASE_URL"; then
+    echo "---- next log (tail) ----" >&2
+    tail -n 80 "$LOG_FILE" >&2 || true
+    cmd_cleanup || true
+    exit 1
+  fi
+
+  {
+    echo "RUN_ID=$RUN_ID"
+    echo "VERIFY_BASE_URL=$VERIFY_BASE_URL"
+    echo "ARTIFACT_DIR=$ARTIFACT_DIR"
+    echo "STATE_DIR=$STATE_DIR"
+    echo "PID_FILE=$PID_FILE"
+    echo "LOG_FILE=$LOG_FILE"
+  } | tee "$STATE_DIR/launch.env"
+
+  echo "launch: ready at $VERIFY_BASE_URL (pid=$(cat "$PID_FILE"))"
+}
+
+cmd_doctor() {
+  require_env_file
+  local code
+  code="$(curl -sS -o /tmp/baynote-verify-doctor-body-$$.html -w '%{http_code}' "$VERIFY_BASE_URL/iniciar-sesion" || true)"
+  if [[ "$code" != "200" ]]; then
+    echo "doctor: FAIL http=$code url=$VERIFY_BASE_URL/iniciar-sesion" >&2
+    exit 1
+  fi
+  if ! grep -q 'Iniciar sesión' /tmp/baynote-verify-doctor-body-$$.html; then
+    echo "doctor: FAIL page did not contain Spanish heading copy 'Iniciar sesión'" >&2
+    rm -f /tmp/baynote-verify-doctor-body-$$.html
+    exit 1
+  fi
+  rm -f /tmp/baynote-verify-doctor-body-$$.html
+
+  if [[ -f "$PID_FILE" ]]; then
+    local pid
+    pid="$(cat "$PID_FILE")"
+    if ! kill -0 "$pid" 2>/dev/null; then
+      echo "doctor: FAIL pid file present but process $pid is dead" >&2
+      exit 1
+    fi
+    echo "doctor: OK url=$VERIFY_BASE_URL pid=$pid run=${VERIFY_RUN_ID:-unknown}"
+  else
+    echo "doctor: OK url=$VERIFY_BASE_URL (no pid file — ensure this is YOUR verify instance, not a shared :3000)"
+  fi
+
+  # Port owner check when lsof exists
+  if command -v lsof >/dev/null 2>&1; then
+    lsof -iTCP:"$VERIFY_PORT" -sTCP:LISTEN -n -P 2>/dev/null | head -n 5 || true
+  fi
+}
+
+cmd_cleanup() {
+  if [[ ! -f "$PID_FILE" ]]; then
+    echo "cleanup: no pid file at $PID_FILE (nothing to stop)"
+    return 0
+  fi
+  local pid
+  pid="$(cat "$PID_FILE")"
+  if kill -0 "$pid" 2>/dev/null; then
+    kill "$pid" 2>/dev/null || true
+    # Next may spawn children; give them a moment then stop the process group if still up
+    sleep 1
+    if kill -0 "$pid" 2>/dev/null; then
+      kill -9 "$pid" 2>/dev/null || true
+    fi
+    echo "cleanup: stopped pid=$pid"
+  else
+    echo "cleanup: pid $pid already gone"
+  fi
+  rm -f "$PID_FILE"
+  # Keep LOG_FILE and ARTIFACT_DIR for post-mortems / proof
+  echo "cleanup: evidence retained under $ARTIFACT_DIR (and log $LOG_FILE)"
+}
+
+main() {
+  local cmd="${1:-}"
+  case "$cmd" in
+    launch) cmd_launch ;;
+    doctor) cmd_doctor ;;
+    evidence) cmd_evidence ;;
+    cleanup) cmd_cleanup ;;
+    env) cmd_env ;;
+    -h|--help|help|"") usage; [[ -n "$cmd" ]] || exit 1 ;;
+    *) echo "unknown command: $cmd" >&2; usage; exit 1 ;;
+  esac
+}
+
+main "$@"

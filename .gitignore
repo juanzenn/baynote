@@ -17,6 +17,9 @@
 /blob-report/
 /playwright/.cache/
 
+# verify-baynote proof runs (skill keeps the directory; artifacts are local)
+.cursor/skills/verify-baynote/artifacts/*/
+
 # next.js
 /.next/
 /out/
