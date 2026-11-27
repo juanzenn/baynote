@@ -1570,3 +1570,160 @@ $$;
 
 revoke all on function public.submit_installment_payment(uuid, uuid, text, text) from public;
 grant execute on function public.submit_installment_payment(uuid, uuid, text, text) to anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Caja / utilidad aggregates (#209)
+-- PostgREST caps unpaginated selects at ~1000 rows; JS sum/length silently
+-- under-counts. These SQL aggregates have no row cap.
+-- ---------------------------------------------------------------------------
+
+create or replace function public.caja_workshop_ledger_totals(p_workshop_id uuid)
+returns table (balance_cents bigint, movement_count bigint)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  if p_workshop_id is null or not public.is_workshop_manager(p_workshop_id) then
+    raise exception 'forbidden';
+  end if;
+
+  return query
+  select
+    coalesce(
+      sum(
+        case
+          when cm.direction = 'credit' then cm.amount_cents
+          else -cm.amount_cents
+        end
+      ),
+      0
+    )::bigint as balance_cents,
+    count(*)::bigint as movement_count
+  from public.caja_movements cm
+  where cm.workshop_id = p_workshop_id;
+end;
+$$;
+
+revoke all on function public.caja_workshop_ledger_totals(uuid) from public;
+grant execute on function public.caja_workshop_ledger_totals(uuid) to authenticated;
+
+create or replace function public.unpaid_person_payables_cents(p_workshop_id uuid)
+returns bigint
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  total bigint;
+begin
+  if p_workshop_id is null or not public.is_workshop_manager(p_workshop_id) then
+    raise exception 'forbidden';
+  end if;
+
+  select coalesce(sum(pol.amount_cents), 0)::bigint
+  into total
+  from public.payable_owe_lines pol
+  where pol.workshop_id = p_workshop_id
+    and pol.status::text in ('free', 'assigned');
+
+  return total;
+end;
+$$;
+
+revoke all on function public.unpaid_person_payables_cents(uuid) from public;
+grant execute on function public.unpaid_person_payables_cents(uuid) to authenticated;
+
+-- Owner utilidad retiro: advisory lock + aggregate check + debit in one txn.
+-- Closes check-then-debit TOCTOU. Nómina/proveedor floors stay on #208.
+create or replace function public.withdraw_utilidad(
+  p_workshop_id uuid,
+  p_amount_cents integer,
+  p_notes text default null
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_balance bigint;
+  v_unpaid bigint;
+  v_available bigint;
+  v_movement_id uuid;
+  v_notes text;
+begin
+  if v_uid is null then
+    raise exception 'not_authenticated';
+  end if;
+
+  if p_workshop_id is null or not public.is_workshop_owner(p_workshop_id) then
+    raise exception 'forbidden';
+  end if;
+
+  if p_amount_cents is null or p_amount_cents <= 0 then
+    raise exception 'invalid_amount';
+  end if;
+
+  perform pg_advisory_xact_lock(
+    hashtext('withdraw_utilidad'),
+    hashtext(p_workshop_id::text)
+  );
+
+  -- Same formulas as the read RPCs; inlined so the lock+check path stays owner-only.
+  select coalesce(
+    sum(
+      case
+        when cm.direction = 'credit' then cm.amount_cents
+        else -cm.amount_cents
+      end
+    ),
+    0
+  )::bigint
+  into v_balance
+  from public.caja_movements cm
+  where cm.workshop_id = p_workshop_id;
+
+  select coalesce(sum(pol.amount_cents), 0)::bigint
+  into v_unpaid
+  from public.payable_owe_lines pol
+  where pol.workshop_id = p_workshop_id
+    and pol.status::text in ('free', 'assigned');
+
+  v_available := greatest(0, coalesce(v_balance, 0) - greatest(0, coalesce(v_unpaid, 0)));
+
+  if p_amount_cents > v_available then
+    raise exception 'over_available';
+  end if;
+
+  v_notes := nullif(btrim(coalesce(p_notes, '')), '');
+
+  insert into public.caja_movements (
+    workshop_id,
+    created_by,
+    direction,
+    kind,
+    amount_cents,
+    liquidation_id,
+    notes
+  )
+  values (
+    p_workshop_id,
+    v_uid,
+    'debit',
+    'utilidad_retiro',
+    p_amount_cents,
+    null,
+    v_notes
+  )
+  returning id into v_movement_id;
+
+  return v_movement_id;
+end;
+$$;
+
+revoke all on function public.withdraw_utilidad(uuid, integer, text) from public;
+grant execute on function public.withdraw_utilidad(uuid, integer, text) to authenticated;

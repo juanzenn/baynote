@@ -2,23 +2,30 @@
 
 import { revalidatePath } from "next/cache";
 
-import { debitCajaPayout } from "@/lib/caja";
-import { utilidadAvailableCents } from "@/lib/calculations/utilidad";
 import { copy } from "@/lib/copy";
 import type { PaymentMethodKind } from "@/lib/economics-types";
-import { getUnpaidPersonPayablesCents } from "@/lib/owe-lines";
 import { routes } from "@/lib/routes";
 import {
   withdrawUtilidadSchema,
   withdrawUtilidadToCents,
 } from "@/lib/validations/utilidad";
 import { requireWorkshopOwner } from "@/lib/workshop";
-import { cajaBalanceCents } from "@/lib/calculations/caja";
 
 function revalidateUtilidadPaths() {
   revalidatePath(routes.caja);
   revalidatePath(routes.utilidad);
   revalidatePath(routes.resumen);
+}
+
+function mapWithdrawError(message: string | undefined): string {
+  const text = message ?? "";
+  if (text.includes("over_available")) {
+    return copy.utilidad.errors.overAvailable;
+  }
+  if (text.includes("invalid_amount")) {
+    return copy.utilidad.errors.amount;
+  }
+  return copy.utilidad.errors.withdraw;
 }
 
 export async function withdrawUtilidad(input: unknown) {
@@ -51,31 +58,6 @@ export async function withdrawUtilidad(input: unknown) {
     return { error: copy.oweLines.errors.destination };
   }
 
-  const { data: amountRows, error: amountError } = await auth.supabase
-    .from("caja_movements")
-    .select("direction, amount_cents")
-    .eq("workshop_id", auth.workshopId);
-
-  if (amountError) {
-    return { error: copy.utilidad.errors.load };
-  }
-
-  const balance = cajaBalanceCents(
-    (amountRows ?? []).map((row) => ({
-      direction: row.direction as "credit" | "debit",
-      amountCents: row.amount_cents as number,
-    })),
-  );
-  const reserved = await getUnpaidPersonPayablesCents();
-  const available = utilidadAvailableCents({
-    cajaBalanceCents: balance,
-    unpaidPersonPayablesCents: reserved,
-  });
-
-  if (amountCents > available) {
-    return { error: copy.utilidad.errors.overAvailable };
-  }
-
   const destinationKind = method.kind as PaymentMethodKind;
   const destinationNotes = `${copy.paymentMethods.kinds[destinationKind]}${
     method.banco ? ` · ${method.banco}` : ""
@@ -87,16 +69,17 @@ export async function withdrawUtilidad(input: unknown) {
     .filter(Boolean)
     .join(" · ");
 
-  const debit = await debitCajaPayout(auth.supabase, {
-    workshopId: auth.workshopId,
-    createdBy: auth.user.id,
-    kind: "utilidad_retiro",
-    amountCents,
-    notes,
-  });
+  const { data: movementId, error } = await auth.supabase.rpc(
+    "withdraw_utilidad",
+    {
+      p_workshop_id: auth.workshopId,
+      p_amount_cents: amountCents,
+      p_notes: notes || null,
+    },
+  );
 
-  if (debit.error || !debit.movementId) {
-    return { error: debit.error ?? copy.utilidad.errors.withdraw };
+  if (error || !movementId) {
+    return { error: mapWithdrawError(error?.message) };
   }
 
   revalidateUtilidadPaths();

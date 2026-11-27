@@ -311,7 +311,7 @@ export async function getProveedorRecentPaid(): Promise<ProveedorRecentPaid> {
 
 /**
  * Sum of free + assigned person payables (excludes shop part_base and paid).
- * Used for utilidad remainder math.
+ * Used for utilidad remainder math. SQL aggregate — no PostgREST row cap.
  */
 export async function getUnpaidPersonPayablesCents(): Promise<number> {
   const auth = await requireWorkshopManager();
@@ -319,20 +319,16 @@ export async function getUnpaidPersonPayablesCents(): Promise<number> {
     throw new Error(auth.error);
   }
 
-  const { data, error } = await auth.supabase
-    .from("payable_owe_lines")
-    .select("amount_cents")
-    .eq("workshop_id", auth.workshopId)
-    .in("status", ["free", "assigned"]);
+  const { data, error } = await auth.supabase.rpc(
+    "unpaid_person_payables_cents",
+    { p_workshop_id: auth.workshopId },
+  );
 
   if (error) {
     throw new Error(error.message || copy.oweLines.errors.load);
   }
 
-  return (data ?? []).reduce(
-    (sum, row) => sum + (row.amount_cents as number),
-    0,
-  );
+  return Number(data ?? 0);
 }
 
 /** Free (unassigned) owe lines + assignee options. */

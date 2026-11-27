@@ -3,11 +3,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { copy } from "@/lib/copy";
-import {
-  cajaBalanceCents,
-  clampCajaPage,
-  parseCajaPage,
-} from "@/lib/calculations/caja";
+import { clampCajaPage, parseCajaPage } from "@/lib/calculations/caja";
 import type {
   CajaMovementDirection,
   CajaMovementKind,
@@ -157,6 +153,37 @@ function mapMovement(row: MovementDbRow): CajaMovementRow {
   };
 }
 
+export type CajaLedgerTotals = {
+  balanceCents: number;
+  movementCount: number;
+};
+
+/**
+ * Workshop Caja balance + movement count via SQL aggregate (no PostgREST row cap).
+ */
+export async function getCajaLedgerTotals(
+  supabase: SupabaseClient,
+  workshopId: string,
+): Promise<CajaLedgerTotals> {
+  const { data, error } = await supabase.rpc("caja_workshop_ledger_totals", {
+    p_workshop_id: workshopId,
+  });
+
+  if (error) {
+    throw new Error(error.message || copy.caja.errors.load);
+  }
+
+  const row = Array.isArray(data) ? data[0] : data;
+  return {
+    balanceCents: Number(
+      (row as { balance_cents?: number | string } | null)?.balance_cents ?? 0,
+    ),
+    movementCount: Number(
+      (row as { movement_count?: number | string } | null)?.movement_count ?? 0,
+    ),
+  };
+}
+
 export async function getCajaLedger(pageInput = 1): Promise<CajaLedger> {
   const auth = await requireWorkshopManager();
   if ("error" in auth) {
@@ -164,24 +191,10 @@ export async function getCajaLedger(pageInput = 1): Promise<CajaLedger> {
   }
 
   const pageSize = CAJA_PAGE_SIZE;
-
-  const { data: amountRows, error: amountError } = await auth.supabase
-    .from("caja_movements")
-    .select("direction, amount_cents")
-    .eq("workshop_id", auth.workshopId);
-
-  if (amountError) {
-    throw new Error(amountError.message || copy.caja.errors.load);
-  }
-
-  const balanceCents = cajaBalanceCents(
-    (amountRows ?? []).map((row) => ({
-      direction: row.direction as CajaMovementDirection,
-      amountCents: row.amount_cents as number,
-    })),
+  const { balanceCents, movementCount: totalCount } = await getCajaLedgerTotals(
+    auth.supabase,
+    auth.workshopId,
   );
-
-  const totalCount = amountRows?.length ?? 0;
   const { page, totalPages } = clampCajaPage(pageInput, totalCount, pageSize);
   const from = (page - 1) * pageSize;
   const to = from + pageSize - 1;
