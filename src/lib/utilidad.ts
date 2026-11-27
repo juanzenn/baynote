@@ -1,6 +1,9 @@
 import "server-only";
 
-import { getCajaLedger, type CajaMovementRow } from "@/lib/caja";
+import {
+  getCajaLedgerTotals,
+  type CajaMovementRow,
+} from "@/lib/caja";
 import { utilidadAvailableCents } from "@/lib/calculations/utilidad";
 import { copy } from "@/lib/copy";
 import type { PaymentDestinationRow } from "@/lib/economics-types";
@@ -22,14 +25,14 @@ export async function getUtilidadView(): Promise<UtilidadView> {
     throw new Error(auth.error);
   }
 
-  const [ledger, reservedCents, methods] = await Promise.all([
-    getCajaLedger(1),
+  const [totals, reservedCents, methods] = await Promise.all([
+    getCajaLedgerTotals(auth.supabase, auth.workshopId),
     getUnpaidPersonPayablesCents(),
     listWorkshopPaymentMethods(),
   ]);
 
   const availableCents = utilidadAvailableCents({
-    cajaBalanceCents: ledger.balanceCents,
+    cajaBalanceCents: totals.balanceCents,
     unpaidPersonPayablesCents: reservedCents,
   });
 
@@ -72,7 +75,7 @@ export async function getUtilidadView(): Promise<UtilidadView> {
   });
 
   return {
-    cajaBalanceCents: ledger.balanceCents,
+    cajaBalanceCents: totals.balanceCents,
     reservedCents,
     availableCents,
     destinations: methods.filter((m) => m.enabled && m.id),
