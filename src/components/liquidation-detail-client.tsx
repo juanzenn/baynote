@@ -470,26 +470,6 @@ export function LiquidationDetailClient({
           </>
         ) : null}
 
-        {liquidation.status === "in_review" ? (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={pending}
-            onClick={() => {
-              startTransition(async () => {
-                const result = await returnLiquidationToWaiting(liquidation.id);
-                if (result && "error" in result && result.error) {
-                  toast.error(result.error);
-                  return;
-                }
-                toast.success(result.success);
-                router.refresh();
-              });
-            }}
-          >
-            {pending ? copy.common.loading : copy.liquidations.return}
-          </Button>
-        ) : null}
       </div>
 
       {canConfirm ? (
@@ -517,36 +497,60 @@ export function LiquidationDetailClient({
             ) : (
               <span />
             )}
-            <Button
-              type="button"
-              disabled={
-                pending ||
-                (canSelect ? selected.size === 0 : liquidation.units.length === 0)
-              }
-              onClick={() => {
-                const unitIds = canSelect
-                  ? [...selected]
-                  : liquidation.units.map((unit) => unit.id);
-                if (unitIds.length === 0) {
-                  toast.error(copy.liquidations.errors.selectUnits);
-                  return;
-                }
-                startTransition(async () => {
-                  const result = await confirmLiquidation(liquidation.id, {
-                    unitIds,
-                    notes,
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={pending}
+                onClick={() => {
+                  startTransition(async () => {
+                    const result = await returnLiquidationToWaiting(
+                      liquidation.id,
+                    );
+                    if (result && "error" in result && result.error) {
+                      toast.error(result.error);
+                      return;
+                    }
+                    toast.success(result.success);
+                    router.refresh();
                   });
-                  if (result && "error" in result && result.error) {
-                    toast.error(result.error);
+                }}
+              >
+                {pending ? copy.common.loading : copy.liquidations.return}
+              </Button>
+              <Button
+                type="button"
+                disabled={
+                  pending ||
+                  (canSelect
+                    ? selected.size === 0
+                    : liquidation.units.length === 0)
+                }
+                onClick={() => {
+                  const unitIds = canSelect
+                    ? [...selected]
+                    : liquidation.units.map((unit) => unit.id);
+                  if (unitIds.length === 0) {
+                    toast.error(copy.liquidations.errors.selectUnits);
                     return;
                   }
-                  toast.success(result.success);
-                  router.refresh();
-                });
-              }}
-            >
-              {pending ? copy.common.loading : copy.liquidations.confirm}
-            </Button>
+                  startTransition(async () => {
+                    const result = await confirmLiquidation(liquidation.id, {
+                      unitIds,
+                      notes,
+                    });
+                    if (result && "error" in result && result.error) {
+                      toast.error(result.error);
+                      return;
+                    }
+                    toast.success(result.success);
+                    router.refresh();
+                  });
+                }}
+              >
+                {pending ? copy.common.loading : copy.liquidations.confirm}
+              </Button>
+            </div>
           </div>
         </div>
       ) : null}
