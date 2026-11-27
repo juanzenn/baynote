@@ -40,6 +40,7 @@ export const liquidationStatuses = [
   "waiting_on_payment",
   "in_review",
   "completed",
+  "cancelled",
 ] as const;
 
 export type LiquidationStatus = (typeof liquidationStatuses)[number];

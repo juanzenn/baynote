@@ -33,6 +33,7 @@ describe("liquidationReceiptAvailable", () => {
     expect(liquidationReceiptAvailable("waiting_on_payment")).toBe(false);
     expect(liquidationReceiptAvailable("in_review")).toBe(true);
     expect(liquidationReceiptAvailable("completed")).toBe(true);
+    expect(liquidationReceiptAvailable("cancelled")).toBe(false);
   });
 });
 

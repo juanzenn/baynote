@@ -1,5 +1,6 @@
 import {
   CircleCheck,
+  CircleX,
   ClipboardList,
   Clock,
   Search,
@@ -33,6 +34,10 @@ const STATUS_META: Record<
   completed: {
     icon: CircleCheck,
     variant: "outline",
+  },
+  cancelled: {
+    icon: CircleX,
+    variant: "secondary",
   },
 };
 

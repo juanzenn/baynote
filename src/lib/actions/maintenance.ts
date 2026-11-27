@@ -355,6 +355,16 @@ export async function discardDraftMaintenanceRecord(id: string) {
     ? vehicleJoin[0]?.customer_id
     : vehicleJoin?.customer_id;
 
+  if (customerId) {
+    const { autoCancelEmptyDraftingForCustomer } = await import(
+      "@/lib/liquidation-cancel"
+    );
+    await autoCancelEmptyDraftingForCustomer(auth.supabase, {
+      workshopId: auth.workshopId,
+      customerId,
+    });
+  }
+
   revalidateWorkPaths(id, existing.vehicle_id, customerId);
   return {
     success: copy.maintenance.discarded,

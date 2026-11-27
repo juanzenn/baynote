@@ -111,6 +111,9 @@ function statusBanner(status: PublicSharedLiquidation["status"]) {
   if (status === "completed") {
     return copy.liquidations.public.completed;
   }
+  if (status === "cancelled") {
+    return copy.liquidations.public.cancelled;
+  }
   if (status !== "waiting_on_payment") {
     return copy.liquidations.public.notAccepting;
   }

@@ -7,6 +7,7 @@
 | [deploy.md](./deploy.md) | Vercel + Supabase production setup |
 | [e2e.md](./e2e.md) | Playwright strategy and env |
 | [seed.md](./seed.md) | Demo seed safety and usage |
+| [job-to-liquidation-lifecycle.md](./job-to-liquidation-lifecycle.md) | Job → liquidación confidence map (through client claim) → #200 |
 
 ## ADR index
 

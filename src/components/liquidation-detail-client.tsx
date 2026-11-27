@@ -7,18 +7,21 @@ import { toast } from "sonner";
 
 import {
   confirmLiquidation,
+  discardLiquidation,
   reopenLiquidation,
   reportManualPayment,
   returnLiquidationToWaiting,
   sendLiquidationForPayment,
 } from "@/lib/actions/liquidations";
 import { CollapseChevron } from "@/components/collapse-chevron";
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
 import { ImagePicker } from "@/components/image-picker";
 import { LiquidationReceiptActions } from "@/components/liquidation-receipt-actions";
 import { LiquidationStatusBadge } from "@/components/liquidation-status-badge";
 import { PaymentMethodDestinations } from "@/components/payment-method-destinations";
 import { PaymentPlanSection } from "@/components/payment-plan-section";
 import { Button } from "@/components/ui/button";
+import { canDiscardLiquidation } from "@/lib/liquidation-discard";
 import {
   Dialog,
   DialogContent,
@@ -130,6 +133,7 @@ export function LiquidationDetailClient({
   const hasEnabledMethods = paymentMethods.length > 0;
   const canSelect = liquidation.status === "in_progress";
   const canConfirm = liquidation.status === "in_review";
+  const canDiscard = canDiscardLiquidation(liquidation.status);
 
   const selectedMethod = useMemo(
     () => paymentMethods.find((method) => method.id === methodId),
@@ -489,6 +493,28 @@ export function LiquidationDetailClient({
           >
             {pending ? copy.common.loading : copy.liquidations.return}
           </Button>
+        ) : null}
+
+        {canDiscard ? (
+          <ConfirmDeleteDialog
+            title={copy.liquidations.discardConfirmTitle}
+            description={copy.liquidations.discardConfirmBody}
+            actionLabel={copy.liquidations.discardConfirmAction}
+            fallbackError={copy.liquidations.errors.discard}
+            trigger={
+              <Button type="button" variant="outline" disabled={pending}>
+                {copy.liquidations.discard}
+              </Button>
+            }
+            onConfirm={async () => {
+              const result = await discardLiquidation(liquidation.id);
+              if (result && "error" in result && result.error) {
+                return { error: result.error };
+              }
+              router.push(routes.liquidations);
+              return { success: result.success };
+            }}
+          />
         ) : null}
       </div>
 

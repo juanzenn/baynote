@@ -4,6 +4,7 @@ import { partSublineCents } from "@/lib/calculations/part-sublines";
 import { laborLineCents } from "@/lib/calculations/labor";
 import type { LiquidatableKind } from "@/lib/economics-types";
 import { isDraftingAttachedUnit } from "@/lib/job-line-lock-status";
+import { autoCancelEmptyDraftingLiquidations } from "@/lib/liquidation-cancel";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 type DesiredUnit = {
@@ -148,17 +149,19 @@ async function syncRecordLiquidatableUnitsUnsafe(
       .eq("maintenance_record_id", recordId)
       .eq("status", "attached");
 
-    const dropAttachedIds = (attachedRows ?? [])
-      .filter((row) =>
-        isDraftingAttachedUnit({
-          status: "attached",
-          liquidations: row.liquidations as
-            | { status: string }
-            | { status: string }[]
-            | null,
-        }),
-      )
-      .map((row) => row.id as string);
+    const draftingRows = (attachedRows ?? []).filter((row) =>
+      isDraftingAttachedUnit({
+        status: "attached",
+        liquidations: row.liquidations as
+          | { status: string }
+          | { status: string }[]
+          | null,
+      }),
+    );
+    const dropAttachedIds = draftingRows.map((row) => row.id as string);
+    const droppedLiquidationIds = draftingRows.map(
+      (row) => row.liquidation_id as string | null,
+    );
 
     const { error: deleteFreeError } = await supabase
       .from("liquidatable_units")
@@ -180,6 +183,11 @@ async function syncRecordLiquidatableUnitsUnsafe(
         throw new Error(deleteAttachedError.message);
       }
     }
+
+    await autoCancelEmptyDraftingLiquidations(supabase, {
+      workshopId,
+      liquidationIds: droppedLiquidationIds,
+    });
     return;
   }
 
@@ -263,8 +271,10 @@ async function syncRecordLiquidatableUnitsUnsafe(
     throw new Error(existingError.message);
   }
 
+  type DraftingUnit = MutableUnit & { liquidation_id: string | null };
+
   const freeByKey = new Map<string, MutableUnit>();
-  const draftingAttachedByKey = new Map<string, MutableUnit>();
+  const draftingAttachedByKey = new Map<string, DraftingUnit>();
   const heldKeys = new Set<string>();
 
   for (const row of existing ?? []) {
@@ -294,7 +304,10 @@ async function syncRecordLiquidatableUnitsUnsafe(
           | null,
       })
     ) {
-      draftingAttachedByKey.set(key, mutable);
+      draftingAttachedByKey.set(key, {
+        ...mutable,
+        liquidation_id: row.liquidation_id as string | null,
+      });
       continue;
     }
 
@@ -372,9 +385,10 @@ async function syncRecordLiquidatableUnitsUnsafe(
   const staleFreeIds = [...freeByKey.entries()]
     .filter(([key]) => !seen.has(key))
     .map(([, row]) => row.id);
-  const staleDraftingIds = [...draftingAttachedByKey.entries()]
+  const staleDrafting = [...draftingAttachedByKey.entries()]
     .filter(([key]) => !seen.has(key))
-    .map(([, row]) => row.id);
+    .map(([, row]) => row);
+  const staleDraftingIds = staleDrafting.map((row) => row.id);
   const staleIds = [...staleFreeIds, ...staleDraftingIds];
 
   if (staleIds.length > 0) {
@@ -387,6 +401,11 @@ async function syncRecordLiquidatableUnitsUnsafe(
       throw new Error(error.message);
     }
   }
+
+  await autoCancelEmptyDraftingLiquidations(supabase, {
+    workshopId,
+    liquidationIds: staleDrafting.map((row) => row.liquidation_id),
+  });
 }
 
 export async function syncRecordLiquidatableUnits(
