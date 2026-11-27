@@ -134,6 +134,27 @@ export function LiquidationDetailClient({
   const canSelect = liquidation.status === "in_progress";
   const canConfirm = liquidation.status === "in_review";
   const canDiscard = canDiscardLiquidation(liquidation.status);
+  const discardControl = canDiscard ? (
+    <ConfirmDeleteDialog
+      title={copy.liquidations.discardConfirmTitle}
+      description={copy.liquidations.discardConfirmBody}
+      actionLabel={copy.liquidations.discardConfirmAction}
+      fallbackError={copy.liquidations.errors.discard}
+      trigger={
+        <Button type="button" variant="outline" disabled={pending}>
+          {copy.liquidations.discard}
+        </Button>
+      }
+      onConfirm={async () => {
+        const result = await discardLiquidation(liquidation.id);
+        if (result && "error" in result && result.error) {
+          return { error: result.error };
+        }
+        router.push(routes.liquidations);
+        return { success: result.success };
+      }}
+    />
+  ) : null;
 
   const selectedMethod = useMemo(
     () => paymentMethods.find((method) => method.id === methodId),
@@ -403,63 +424,24 @@ export function LiquidationDetailClient({
 
       <div className="flex flex-wrap gap-2">
         {liquidation.status === "in_progress" ? (
-          <Button
-            type="button"
-            disabled={pending || !hasEnabledMethods || selected.size === 0}
-            onClick={() => {
-              if (!hasEnabledMethods) {
-                toast.error(copy.liquidations.noMethods);
-                return;
-              }
-              if (selected.size === 0) {
-                toast.error(copy.liquidations.errors.selectUnits);
-                return;
-              }
-              startTransition(async () => {
-                const result = await sendLiquidationForPayment(liquidation.id, {
-                  unitIds: [...selected],
-                });
-                if (result && "error" in result && result.error) {
-                  toast.error(result.error);
-                  return;
-                }
-                toast.success(result.success);
-                router.refresh();
-              });
-            }}
-          >
-            {pending ? copy.common.loading : copy.liquidations.send}
-          </Button>
-        ) : null}
-
-        {liquidation.status === "waiting_on_payment" &&
-        !(paymentPlan && paymentPlan.status === "active") ? (
           <>
-            {!hasEnabledMethods ? (
-              <p className="basis-full text-sm text-muted-foreground">
-                {copy.liquidations.noMethods}
-              </p>
-            ) : null}
             <Button
               type="button"
-              disabled={pending || !hasEnabledMethods}
+              disabled={pending || !hasEnabledMethods || selected.size === 0}
               onClick={() => {
                 if (!hasEnabledMethods) {
                   toast.error(copy.liquidations.noMethods);
                   return;
                 }
-                setManualOpen(true);
-              }}
-            >
-              {copy.liquidations.reportManual}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={pending}
-              onClick={() => {
+                if (selected.size === 0) {
+                  toast.error(copy.liquidations.errors.selectUnits);
+                  return;
+                }
                 startTransition(async () => {
-                  const result = await reopenLiquidation(liquidation.id);
+                  const result = await sendLiquidationForPayment(
+                    liquidation.id,
+                    { unitIds: [...selected] },
+                  );
                   if (result && "error" in result && result.error) {
                     toast.error(result.error);
                     return;
@@ -469,52 +451,56 @@ export function LiquidationDetailClient({
                 });
               }}
             >
-              {pending ? copy.common.loading : copy.liquidations.reopen}
+              {pending ? copy.common.loading : copy.liquidations.send}
             </Button>
+            {discardControl}
           </>
         ) : null}
 
-        {liquidation.status === "in_review" ? (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={pending}
-            onClick={() => {
-              startTransition(async () => {
-                const result = await returnLiquidationToWaiting(liquidation.id);
-                if (result && "error" in result && result.error) {
-                  toast.error(result.error);
-                  return;
-                }
-                toast.success(result.success);
-                router.refresh();
-              });
-            }}
-          >
-            {pending ? copy.common.loading : copy.liquidations.return}
-          </Button>
-        ) : null}
-
-        {canDiscard ? (
-          <ConfirmDeleteDialog
-            title={copy.liquidations.discardConfirmTitle}
-            description={copy.liquidations.discardConfirmBody}
-            actionLabel={copy.liquidations.discardConfirmAction}
-            fallbackError={copy.liquidations.errors.discard}
-            trigger={
-              <Button type="button" variant="outline" disabled={pending}>
-                {copy.liquidations.discard}
-              </Button>
-            }
-            onConfirm={async () => {
-              const result = await discardLiquidation(liquidation.id);
-              if (result && "error" in result && result.error) {
-                return { error: result.error };
-              }
-              router.push(routes.liquidations);
-              return { success: result.success };
-            }}
-          />
+        {liquidation.status === "waiting_on_payment" ? (
+          <>
+            {!(paymentPlan && paymentPlan.status === "active") ? (
+              <>
+                {!hasEnabledMethods ? (
+                  <p className="basis-full text-sm text-muted-foreground">
+                    {copy.liquidations.noMethods}
+                  </p>
+                ) : null}
+                <Button
+                  type="button"
+                  disabled={pending || !hasEnabledMethods}
+                  onClick={() => {
+                    if (!hasEnabledMethods) {
+                      toast.error(copy.liquidations.noMethods);
+                      return;
+                    }
+                    setManualOpen(true);
+                  }}
+                >
+                  {copy.liquidations.reportManual}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={pending}
+                  onClick={() => {
+                    startTransition(async () => {
+                      const result = await reopenLiquidation(liquidation.id);
+                      if (result && "error" in result && result.error) {
+                        toast.error(result.error);
+                        return;
+                      }
+                      toast.success(result.success);
+                      router.refresh();
+                    });
+                  }}
+                >
+                  {pending ? copy.common.loading : copy.liquidations.reopen}
+                </Button>
+              </>
+            ) : null}
+            {discardControl}
+          </>
         ) : null}
       </div>
 
@@ -522,7 +508,8 @@ export function LiquidationDetailClient({
         <div className="grid gap-3 border border-border p-4">
           {canSelect ? null : (
             <p className="numeric text-sm font-medium">
-              {copy.liquidations.total}: {formatUsd(liquidation.attachedTotalCents)}
+              {copy.liquidations.total}:{" "}
+              {formatUsd(liquidation.attachedTotalCents)}
             </p>
           )}
           <div className="grid gap-1.5">
@@ -543,36 +530,61 @@ export function LiquidationDetailClient({
             ) : (
               <span />
             )}
-            <Button
-              type="button"
-              disabled={
-                pending ||
-                (canSelect ? selected.size === 0 : liquidation.units.length === 0)
-              }
-              onClick={() => {
-                const unitIds = canSelect
-                  ? [...selected]
-                  : liquidation.units.map((unit) => unit.id);
-                if (unitIds.length === 0) {
-                  toast.error(copy.liquidations.errors.selectUnits);
-                  return;
-                }
-                startTransition(async () => {
-                  const result = await confirmLiquidation(liquidation.id, {
-                    unitIds,
-                    notes,
+            <div className="flex flex-wrap items-center gap-2">
+              {discardControl}
+              <Button
+                type="button"
+                variant="outline"
+                disabled={pending}
+                onClick={() => {
+                  startTransition(async () => {
+                    const result = await returnLiquidationToWaiting(
+                      liquidation.id,
+                    );
+                    if (result && "error" in result && result.error) {
+                      toast.error(result.error);
+                      return;
+                    }
+                    toast.success(result.success);
+                    router.refresh();
                   });
-                  if (result && "error" in result && result.error) {
-                    toast.error(result.error);
+                }}
+              >
+                {pending ? copy.common.loading : copy.liquidations.return}
+              </Button>
+              <Button
+                type="button"
+                disabled={
+                  pending ||
+                  (canSelect
+                    ? selected.size === 0
+                    : liquidation.units.length === 0)
+                }
+                onClick={() => {
+                  const unitIds = canSelect
+                    ? [...selected]
+                    : liquidation.units.map((unit) => unit.id);
+                  if (unitIds.length === 0) {
+                    toast.error(copy.liquidations.errors.selectUnits);
                     return;
                   }
-                  toast.success(result.success);
-                  router.refresh();
-                });
-              }}
-            >
-              {pending ? copy.common.loading : copy.liquidations.confirm}
-            </Button>
+                  startTransition(async () => {
+                    const result = await confirmLiquidation(liquidation.id, {
+                      unitIds,
+                      notes,
+                    });
+                    if (result && "error" in result && result.error) {
+                      toast.error(result.error);
+                      return;
+                    }
+                    toast.success(result.success);
+                    router.refresh();
+                  });
+                }}
+              >
+                {pending ? copy.common.loading : copy.liquidations.confirm}
+              </Button>
+            </div>
           </div>
         </div>
       ) : null}
