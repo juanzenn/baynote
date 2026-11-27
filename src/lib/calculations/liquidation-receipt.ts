@@ -40,7 +40,12 @@ export type BuildLiquidationReceiptInput = {
 };
 
 export function liquidationReceiptAvailable(
-  status: "in_progress" | "waiting_on_payment" | "in_review" | "completed",
+  status:
+    | "in_progress"
+    | "waiting_on_payment"
+    | "in_review"
+    | "completed"
+    | "cancelled",
 ): boolean {
   return status === "in_review" || status === "completed";
 }

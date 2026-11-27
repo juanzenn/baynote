@@ -928,6 +928,7 @@ export const liquidationStatus = pgEnum("liquidation_status", [
   "waiting_on_payment",
   "in_review",
   "completed",
+  "cancelled",
 ]);
 
 export const liquidations = pgTable(
@@ -971,7 +972,9 @@ export const liquidations = pgTable(
     uniqueIndex("liquidations_share_token_uidx").on(table.shareToken),
     uniqueIndex("liquidations_one_open_per_customer_uidx")
       .on(table.workshopId, table.customerId)
-      .where(sql`${table.status} <> 'completed'`),
+      .where(
+        sql`${table.status} in ('in_progress', 'waiting_on_payment', 'in_review')`,
+      ),
     check(
       "liquidations_total_positive_when_set",
       sql`${table.totalCents} is null or ${table.totalCents} > 0`,

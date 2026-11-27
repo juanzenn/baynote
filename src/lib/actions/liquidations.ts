@@ -15,6 +15,11 @@ import {
   proofFileBytes,
 } from "@/lib/images/proof-file";
 import { attachFreeUnitsToLiquidation } from "@/lib/liquidatable-sync";
+import { markLiquidationCancelled } from "@/lib/liquidation-cancel";
+import {
+  canDiscardLiquidation,
+  openLiquidationStatuses,
+} from "@/lib/liquidation-discard";
 import {
   cancelOpenInstallments,
   settlePaymentPlan,
@@ -114,7 +119,7 @@ export async function createLiquidation(input: unknown) {
     .select("id")
     .eq("workshop_id", auth.workshopId)
     .eq("customer_id", parsed.data.customerId)
-    .neq("status", "completed")
+    .in("status", [...openLiquidationStatuses])
     .maybeSingle();
 
   if (existingOpen?.id) {
@@ -238,6 +243,81 @@ export async function sendLiquidationForPayment(
 
   revalidateLiquidationPaths(liquidationId);
   return { success: copy.liquidations.sent };
+}
+
+export async function discardLiquidation(liquidationId: string) {
+  const auth = await requireWorkshopManager();
+  if ("error" in auth) {
+    return { error: auth.error };
+  }
+
+  const { data: existing, error: existingError } = await auth.supabase
+    .from("liquidations")
+    .select("id, status, client_payment_proof_path")
+    .eq("id", liquidationId)
+    .eq("workshop_id", auth.workshopId)
+    .maybeSingle();
+
+  if (existingError || !existing) {
+    return { error: copy.liquidations.errors.notFound };
+  }
+  if (!canDiscardLiquidation(existing.status as string)) {
+    return { error: copy.liquidations.errors.wrongStatus };
+  }
+
+  const now = new Date().toISOString();
+  const settled = await settleActivePlanIfAny(auth.supabase, {
+    workshopId: auth.workshopId,
+    liquidationId,
+    now,
+    reason: copy.liquidations.plan.cancelledReasonDiscard,
+  });
+  if (settled.error) {
+    return { error: copy.liquidations.errors.discard };
+  }
+
+  const { error: releaseError } = await auth.supabase
+    .from("liquidatable_units")
+    .update({
+      status: "free",
+      liquidation_id: null,
+      updated_at: now,
+    })
+    .eq("workshop_id", auth.workshopId)
+    .eq("liquidation_id", liquidationId)
+    .eq("status", "attached");
+
+  if (releaseError) {
+    return { error: copy.liquidations.errors.discard };
+  }
+
+  const proofPath =
+    typeof existing.client_payment_proof_path === "string"
+      ? existing.client_payment_proof_path
+      : null;
+
+  const cancelled = await markLiquidationCancelled(auth.supabase, {
+    workshopId: auth.workshopId,
+    liquidationId,
+    extra: {
+      client_payment_method_id: null,
+      client_payment_method_kind: null,
+      client_payment_reference: null,
+      client_payment_proof_path: null,
+      client_submitted_at: null,
+    },
+  });
+
+  if (cancelled.error) {
+    return { error: copy.liquidations.errors.discard };
+  }
+
+  if (proofPath) {
+    await auth.supabase.storage.from(WORKSHOP_MEDIA_BUCKET).remove([proofPath]);
+  }
+
+  revalidateLiquidationPaths(liquidationId);
+  return { success: copy.liquidations.discarded };
 }
 
 export async function reopenLiquidation(liquidationId: string) {

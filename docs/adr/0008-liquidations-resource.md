@@ -16,7 +16,8 @@ Workshop clients pay unevenly (subset of part sub-lines or labor). Early drafts 
    - `waiting_on_payment` — owner sent the order; **frozen** (no new attach; attached lines stay held so another liquidación cannot take them); public share link is live.
    - `in_review` — client submitted the public form (method + reference claim); still frozen; awaiting admin.
    - `completed` — **admin confirms** (partial OK): paid units → `liquidated`, unpaid attached → `free`.
-3. **Cardinality:** at most **one non-completed** liquidación per `(workshop_id, customer_id)`.
+   - `cancelled` — manager discard (or auto-cancel of an empty `in_progress` after job sync); attached units released to `free` (or already dropped); share token rotated; terminal.
+3. **Cardinality:** at most **one open** liquidación (`in_progress` / `waiting_on_payment` / `in_review`) per `(workshop_id, customer_id)`.
 4. **Units:** part sub-lines `base` / `delivery` / `markup` and whole labor lines; whole cents only; statuses `free` | `attached` | `liquidated`.
 5. **Public access:** opaque `share_token` route `/t/l/[token]` via SECURITY DEFINER RPCs (same pattern as ADR 0003 job share). Form is **attestation** + destination instructions from Ajustes → Pagos — not Stripe or card capture. **Payment screenshot** (`client_payment_proof_path` in `workshop-media`) is **required for every method**, including efectivo; same requirement on owner manual report.
 6. **Access:** workshop liquidaciones UI and confirm/send actions are **manager-only** — owner or administrator (`requireWorkshopManager`, ADR 0005). Members may sync units while editing jobs (member RLS on `liquidatable_units`). Public path is unauthenticated token.
@@ -35,6 +36,7 @@ Workshop clients pay unevenly (subset of part sub-lines or labor). Early drafts 
 - Do not reintroduce one-shot “pick free lines → mark paid” as the primary model.
 - Do not auto-complete on client submit; confirm stays administrative.
 - Owner may reopen `waiting_on_payment` → `in_progress` (resume attach + live mirror) or return `in_review` → `waiting_on_payment` (clear claim, keep freeze).
+- Owner may **discard** any open liquidación → `cancelled` (releases attached units; settles open payment-plan installments). Job `draft`/`cancelled` sync that empties an `in_progress` liquidación auto-cancels it — frozen waiting/in_review orders need an explicit discard.
 - Bills/receipts (#140) and the Caja / owe-lines loop ([ADR 0009](./0009-caja-and-payable-lines.md)) build on this resource later — they are out of scope here. Do not implement #141-style bucket payroll against this ADR.
 - Update ADR 0004’s v0 owner-only table when this ships (liquidaciones + Pagos settings).
 
