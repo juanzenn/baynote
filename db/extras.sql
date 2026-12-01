@@ -277,6 +277,13 @@ begin
       using (public.is_workshop_manager(workshop_id));
 
     grant select, insert, update, delete on table public.liquidations to authenticated;
+
+    -- drizzle-kit push often misses partial-index predicate changes. Old form was
+    -- status <> 'completed', which kept cancelled rows in the unique slot.
+    drop index if exists public.liquidations_one_open_per_customer_uidx;
+    create unique index liquidations_one_open_per_customer_uidx
+      on public.liquidations (workshop_id, customer_id)
+      where status in ('in_progress', 'waiting_on_payment', 'in_review');
   end if;
 
   -- Economics: liquidatable units — members sync from job edits.
